@@ -14,7 +14,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, TimestampMixin
 
@@ -38,7 +38,9 @@ class Prescription(TimestampMixin, Base):
     image_storage: Mapped[str] = mapped_column(String(20), nullable=False)
     image_content_type: Mapped[str] = mapped_column(String(40), nullable=False)
     image_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
-    cloud_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cloud_consent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # A cloud run marks the prescription as processing with a token; a crash leaves
     # the token behind and it is reclaimed once it is older than the stale window.
     processing_token: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
@@ -71,6 +73,11 @@ class PrescriptionExtraction(TimestampMixin, Base):
     selected_candidate_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
     member_medication_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("member_medications.id", ondelete="SET NULL"), nullable=True
+    )
+    candidates: Mapped[list["ExtractionCandidate"]] = relationship(
+        order_by="ExtractionCandidate.rank",
+        passive_deletes=True,
+        viewonly=False,
     )
 
 

@@ -33,9 +33,7 @@ class MedicineMaster(TimestampMixin, Base):
 
 class MemberMedication(TimestampMixin, Base):
     __tablename__ = "member_medications"
-    __table_args__ = (
-        Index("ix_member_medications_member_status", "family_member_id", "status"),
-    )
+    __table_args__ = (Index("ix_member_medications_member_status", "family_member_id", "status"),)
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     family_member_id: Mapped[UUID] = mapped_column(
@@ -59,6 +57,4 @@ class MemberMedication(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
     start_date: Mapped[date] = mapped_column(nullable=False)
     end_date: Mapped[date | None] = mapped_column(nullable=True)
-    created_by_user_id: Mapped[UUID] = mapped_column(
-        Uuid, ForeignKey("users.id"), nullable=False
-    )
+    created_by_user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
