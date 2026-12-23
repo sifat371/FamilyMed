@@ -183,12 +183,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         )
                       : Text(l10n.createAccount),
                 ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  key: const Key('googleSignInButton'),
-                  onPressed: _submitting ? null : _googleSignIn,
-                  child: Text(l10n.continueWithGoogle),
-                ),
+                if (ref.watch(googleSignInEnabledProvider)) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    key: const Key('googleSignInButton'),
+                    onPressed: _submitting ? null : _googleSignIn,
+                    child: Text(l10n.continueWithGoogle),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: _submitting

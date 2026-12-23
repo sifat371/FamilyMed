@@ -1,5 +1,6 @@
 import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
+import 'package:familymed/features/medications/presentation/medicine_suggestions.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,16 @@ class AddManualMedicationScreen extends ConsumerStatefulWidget {
 }
 
 class _AddManualMedicationScreenState
-    extends ConsumerState<AddManualMedicationScreen> {
+    extends ConsumerState<AddManualMedicationScreen>
+    with MedicineSuggestionsMixin<AddManualMedicationScreen> {
+  @override
+  TextEditingController get medicineNameController => _nameController;
+  @override
+  TextEditingController get medicineStrengthController => _strengthController;
+  @override
+  TextEditingController get medicineDosageFormController =>
+      _dosageFormController;
+
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _strengthController = TextEditingController();
@@ -28,15 +38,16 @@ class _AddManualMedicationScreenState
   final String _creationId = const Uuid().v4();
   bool _submitting = false;
   String? _errorMessage;
-
   @override
   void initState() {
     super.initState();
     _startDateController.text = _dateOnly(DateTime.now());
+    initSuggestions();
   }
 
   @override
   void dispose() {
+    disposeSuggestions();
     _nameController.dispose();
     _strengthController.dispose();
     _dosageFormController.dispose();
@@ -170,6 +181,7 @@ class _AddManualMedicationScreenState
                     return null;
                   },
                 ),
+                suggestionPanel(),
                 const SizedBox(height: 16),
                 TextFormField(
                   key: const Key('medicationStrength'),
@@ -248,3 +260,5 @@ class _AddManualMedicationScreenState
     );
   }
 }
+
+

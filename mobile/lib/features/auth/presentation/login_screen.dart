@@ -168,12 +168,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         )
                       : Text(l10n.signIn),
                 ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  key: const Key('googleSignInButton'),
-                  onPressed: _submitting ? null : _googleSignIn,
-                  child: Text(l10n.continueWithGoogle),
-                ),
+                if (ref.watch(googleSignInEnabledProvider)) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    key: const Key('googleSignInButton'),
+                    onPressed: _submitting ? null : _googleSignIn,
+                    child: Text(l10n.continueWithGoogle),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: _submitting

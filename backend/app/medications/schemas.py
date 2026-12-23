@@ -65,6 +65,17 @@ class ManualMedicationUpdate(BaseModel):
         return self
 
 
+class MedicineSearchItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    brand_name: str | None
+    generic_name: str | None
+    strength: str | None
+    dosage_form: str | None
+    manufacturer: str | None
+
+
 class MemberMedicationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -77,3 +88,7 @@ class MemberMedicationResponse(BaseModel):
     status: str
     start_date: date
     end_date: date | None
+    prescription_id: UUID | None = None
+    extraction_id: UUID | None = None
+    raw_instruction: str | None = None
+    meal_relation: str | None = None

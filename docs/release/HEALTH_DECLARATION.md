@@ -1,0 +1,20 @@
+# Play Console health apps declaration (draft)
+
+Google requires a health apps declaration for apps in health categories. Answer from what the app really does.
+
+## Summary answers
+- **Does the app provide health services or features?** Yes: medicine reminders, dose records, and family-care history.
+- **Is it a medical device or does it diagnose, treat, cure, or prevent disease?** No. FamilyMed does not diagnose, treat or prevent disease, and does not recommend doses. It is a record and reminder tool, and the app says so on the Me screen and in the listing.
+- **Does it provide medical advice?** No.
+- **Does it use health data?** Yes: medicine names, strengths, schedules and dose status entered by the user.
+- **Is health data shared with third parties?** No, unless the owner enables cloud prescription reading, and then only per scan with the user's consent (see DATA_SAFETY.md).
+- **Is the app for children?** Not designed for children. Adult caregivers record family members' medicines. Confirm this with the owner before answering the target-audience questions.
+
+## Notes for the reviewer
+- Test account: use only fictional records. Describe the reminder check on the Me screen and the test reminder button.
+- Medication suggestions come from a medicine list. Suggestions are never activated without user confirmation.
+
+## Exact alarm permission
+The app declares `SCHEDULE_EXACT_ALARM` only, not `USE_EXACT_ALARM`. Play's exact-alarm policy (https://support.google.com/googleplay/android-developer/answer/16558241) allows `USE_EXACT_ALARM` only for alarm, timer and calendar apps. See PERMISSIONS.md.
+
+Verify the current Console wording and any new questions before submitting.

@@ -1,6 +1,8 @@
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/api/api_config.dart';
 import 'package:familymed/core/database/app_database.dart';
+import 'package:familymed/core/notifications/reminder_check_card.dart';
+import 'package:familymed/features/account/presentation/about_card.dart';
 import 'package:familymed/core/notifications/reminder_coordinator.dart';
 import 'package:familymed/features/account/data/account_deletion_repository.dart';
 import 'package:familymed/features/account/data/account_repository.dart';
@@ -109,6 +111,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     if (_saving || _deleting) return;
     final l10n = AppLocalizations.of(context);
     final googleOnly = ref.read(authControllerProvider).user?.hasPassword == false;
+    if (googleOnly && !ref.read(googleSignInEnabledProvider)) {
+      // This build cannot obtain a Google token, so do not start a deletion
+      // that is bound to fail. Point the user to the public deletion help.
+      setState(() => _error = l10n.ctGoogleOnlyDeleteUnavailable);
+      try {
+        final destination = Uri.parse(apiBaseUrl)
+            .replace(path: '/account-deletion', query: null);
+        await launchUrl(destination, mode: LaunchMode.externalApplication);
+      } on Object {
+        // The explanation above already tells the user what to do.
+      }
+      return;
+    }
     String? password;
     if (googleOnly) {
       final approved = await showDialog<bool>(
@@ -240,6 +255,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 child: Text(l10n.saveAccount),
               ),
               const SizedBox(height: 20),
+              const ReminderCheckCard(),
+              const SizedBox(height: 20),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.notifications_outlined),
@@ -280,6 +297,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 icon: const Icon(Icons.privacy_tip_outlined),
                 label: Text(l10n.privacyPolicy),
               ),
+              const SizedBox(height: 12),
+              const AboutCard(),
               TextButton(
                 key: const Key('accountDeletionHelpButton'),
                 onPressed: _deleting ? null : () => _openLegalPage('/account-deletion'),
@@ -296,14 +315,14 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (user?.googleLinked == false)
+              if (ref.watch(googleSignInEnabledProvider) && user?.googleLinked == false)
                 OutlinedButton.icon(
                   key: const Key('linkGoogleButton'),
                   onPressed: _saving || _deleting ? null : _linkGoogle,
                   icon: const Icon(Icons.account_circle_outlined),
                   label: Text(l10n.linkGoogle),
                 )
-              else
+              else if (user?.googleLinked == true)
                 ListTile(
                   leading: const Icon(Icons.verified_user_outlined),
                   title: Text(l10n.googleLinked),

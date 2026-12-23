@@ -24,3 +24,9 @@ services:
         sync: false # Owner-approved public support/privacy inbox.
       - key: FAMILYMED_CORS_ORIGINS
         value: ""
+      # Free tier has no persistent disk, so prescription photos live in PostgreSQL.
+      - key: FAMILYMED_PRESCRIPTION_STORAGE
+        value: database
+      # Optional cloud reading. Leave unset to keep cloud reading unavailable.
+      - key: FAMILYMED_ANTHROPIC_API_KEY
+        sync: false
