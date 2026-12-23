@@ -220,8 +220,9 @@ final memberPrescriptionsProvider =
   return ref.watch(prescriptionRepositoryProvider).listForMember(memberId);
 });
 
+/// Never kept between visits: review changes it, and a stale copy would hide confirmed medicines.
 final prescriptionDetailProvider =
-    FutureProvider.family<Prescription, String>((ref, prescriptionId) {
+    FutureProvider.autoDispose.family<Prescription, String>((ref, prescriptionId) {
   ref.watch(authControllerProvider.select((auth) => auth.user?.id));
   return ref.watch(prescriptionRepositoryProvider).getPrescription(prescriptionId);
 });

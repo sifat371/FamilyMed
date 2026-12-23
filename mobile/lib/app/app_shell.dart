@@ -13,13 +13,15 @@ class AppShell extends StatelessWidget {
       ? 3
       : location == '/history' || location.endsWith('/history')
       ? 2
-      : location.startsWith('/family')
+      : location.startsWith('/family') ||
+            location.startsWith('/prescriptions')
       ? 1
       : 0;
 
   bool get _showBottomNavigation {
     if (location.endsWith('/edit') ||
         location.endsWith('/routine') ||
+        location.contains('/routines/') ||
         location.endsWith('/reminders') ||
         location.endsWith('/correct') ||
         location.contains('/medications/new')) {

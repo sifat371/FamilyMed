@@ -253,6 +253,7 @@ class _ReviewPrescriptionScreenState
       if (memberId != null) context.go('/family/$memberId');
       return;
     }
+    ref.invalidate(prescriptionDetailProvider(id));
     context.go('/prescriptions/$id/routines/0');
   }
 
@@ -689,7 +690,10 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
             ],
             if (extraction.candidates.isNotEmpty && !confirmed) ...[
               const SizedBox(height: 14),
-              Text(l10n.rxSuggestedMatches, style: textTheme.labelLarge),
+              Text(
+                l10n.rxSuggestedMatches,
+                style: textTheme.labelLarge?.copyWith(color: FamilyMedColors.textPrimary),
+              ),
               const SizedBox(height: 6),
               for (final candidate in extraction.candidates)
                 _ChoiceTile(
@@ -697,6 +701,11 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
                   label: [candidate.name, candidate.strength]
                       .whereType<String>()
                       .join(' '),
+                  // Same name and strength can be a tablet or a suppository.
+                  detail: [candidate.dosageForm, candidate.genericName]
+                      .whereType<String>()
+                      .where((value) => value.isNotEmpty)
+                      .join(' · '),
                   selected: extraction.selectedCandidateId == candidate.id,
                   enabled: !card.busy,
                   onTap: () => widget.onSelect(candidate.id),
@@ -921,9 +930,11 @@ class _ChoiceTile extends StatelessWidget {
     required this.enabled,
     required this.onTap,
     this.icon,
+    this.detail = '',
   });
 
   final String label;
+  final String detail;
   final bool selected;
   final bool enabled;
   final VoidCallback onTap;
@@ -960,7 +971,21 @@ class _ChoiceTile extends StatelessWidget {
                   color: FamilyMedColors.primary,
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: Text(label)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label),
+                      if (detail.isNotEmpty)
+                        Text(
+                          detail,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: FamilyMedColors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

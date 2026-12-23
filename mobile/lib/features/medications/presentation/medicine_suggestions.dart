@@ -1,3 +1,4 @@
+import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/features/medications/data/medicine_search_repository.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -93,7 +94,9 @@ class MedicineSuggestionList extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
               l10n.ctMedicineSuggestionsLabel,
-              style: Theme.of(context).textTheme.labelLarge,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: FamilyMedColors.textPrimary,
+              ),
             ),
           ),
           Padding(

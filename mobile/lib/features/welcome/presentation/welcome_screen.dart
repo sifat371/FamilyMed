@@ -26,7 +26,7 @@ class WelcomeScreen extends StatelessWidget {
                   children: [
                     const SizedBox(height: 44),
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.center,
                       child: Container(
                         width: 72,
                         height: 72,

@@ -35,6 +35,8 @@ class PrescriptionRoutineScreen extends ConsumerWidget {
     final detail = ref.watch(prescriptionDetailProvider(prescriptionId));
 
     return detail.when(
+      // Wait for fresh data after review; the previous copy has nothing confirmed yet.
+      skipLoadingOnRefresh: false,
       loading: () => Scaffold(
         appBar: AppBar(),
         body: const Center(child: CircularProgressIndicator()),
