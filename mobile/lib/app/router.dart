@@ -21,6 +21,7 @@ import 'package:familymed/features/history/presentation/correct_record_screen.da
 import 'package:familymed/features/history/presentation/member_history_screen.dart';
 import 'package:familymed/features/medications/presentation/add_manual_medication_screen.dart';
 import 'package:familymed/features/medications/presentation/edit_medication_screen.dart';
+import 'package:familymed/features/prescriptions/data/prescription_temp_store.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/prescriptions/presentation/prescription_detail_screen.dart';
 import 'package:familymed/features/prescriptions/presentation/prescription_list_screen.dart';
@@ -44,6 +45,8 @@ class _RouterRefreshNotifier extends ChangeNotifier {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  // Leftover prescription photo copies from an earlier session. Best effort.
+  unawaited(ref.read(prescriptionTempStoreProvider).clearStale());
   final refreshNotifier = _RouterRefreshNotifier();
   ref.onDispose(refreshNotifier.dispose);
   ref.listen<AuthState>(authControllerProvider, (_, _) {
@@ -104,8 +107,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) =>
-            AppShell(location: GoRouter.of(context).state.uri.path, child: child),
+        builder: (context, state, child) => AppShell(
+          location: GoRouter.of(context).state.uri.path,
+          child: child,
+        ),
         routes: [
           GoRoute(
             path: '/history',
@@ -221,7 +226,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               if (extra is! PrescriptionScanInput) {
                 return ScanPrescriptionScreen(memberId: memberId);
               }
-              return ProcessPrescriptionScreen(memberId: memberId, input: extra);
+              return ProcessPrescriptionScreen(
+                memberId: memberId,
+                input: extra,
+              );
             },
           ),
           GoRoute(
@@ -244,7 +252,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/prescriptions/:prescriptionId/medications/:medicationId/routine',
+            path:
+                '/prescriptions/:prescriptionId/medications/:medicationId/routine',
             builder: (context, state) => PrescriptionRoutineScreen(
               prescriptionId: state.pathParameters['prescriptionId']!,
               medicationId: state.pathParameters['medicationId']!,

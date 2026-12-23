@@ -343,5 +343,20 @@
   "@rxInstructionAskUser": {"placeholders": {"instruction": {"type": "String"}}},
   "rxNonDailyNotSupported": "This instruction is not a plain daily routine. Only daily routines are supported for now, so set the reminders from the prescription yourself.",
   "rxTypeNameRequired": "We could not read a name. Type the medicine name yourself.",
-  "rxCheckEveryMedicine": "Check that every medicine on the paper is listed. Missing one? Add it manually."
+  "rxCheckEveryMedicine": "Check that every medicine on the paper is listed. Missing one? Add it manually.",
+  "rxErrorNotFound": "This item is no longer available. Go back and refresh.",
+  "rxErrorImageTooLarge": "This photo is too large. Take a closer photo, or pick a smaller one.",
+  "rxErrorImageDimensions": "This photo is too big to read. Take a photo from a little further away, or pick a smaller one.",
+  "rxErrorImageType": "Use a JPEG, PNG or WebP photo.",
+  "rxErrorImageUnreadable": "We could not open this photo. Take a new one.",
+  "rxErrorImageEmpty": "The photo came out empty. Take a new one.",
+  "rxErrorCreationConflict": "This photo was already sent with different details. Start a new scan.",
+  "rxErrorInProgress": "This prescription is still being read. Refresh in a moment.",
+  "rxErrorAlreadyResolved": "This medicine was already handled. Showing the latest state.",
+  "rxErrorCloud": "Cloud reading is not available right now.",
+  "rxErrorGeneric": "Something went wrong. Try again.",
+  "rxRefresh": "Refresh",
+  "rxStartNewScan": "Start a new scan",
+  "rxStillReading": "Still being read",
+  "rxOpeningPhoto": "Opening photo…"
 }

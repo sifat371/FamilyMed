@@ -2,6 +2,7 @@ import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/prescriptions/data/prescription_image_picker.dart';
+import 'package:familymed/features/prescriptions/data/prescription_temp_store.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -40,13 +41,16 @@ class _ScanPrescriptionScreenState
     _openCheck(path);
   }
 
-  void _openCheck(String path) {
+  /// Moves the photo into our temp store first, so every later cleanup has a known file to remove.
+  Future<void> _openCheck(String path) async {
+    final creationId = const Uuid().v4();
+    final adopted = await ref
+        .read(prescriptionTempStoreProvider)
+        .adopt(path, creationId);
+    if (!mounted) return;
     context.push(
       '/family/${widget.memberId}/prescriptions/check',
-      extra: PrescriptionScanInput(
-        imagePath: path,
-        creationId: const Uuid().v4(),
-      ),
+      extra: PrescriptionScanInput(imagePath: adopted, creationId: creationId),
     );
   }
 
@@ -113,8 +117,8 @@ class _ScanPrescriptionScreenState
                     l10n.rxFrameHint,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: FamilyMedColors.primary,
-                        ),
+                      color: FamilyMedColors.primary,
+                    ),
                   ),
                 ],
               ),
@@ -141,8 +145,8 @@ class _ScanPrescriptionScreenState
               onPressed: _busy
                   ? null
                   : () => _take(
-                        ref.read(prescriptionImagePickerProvider).capture,
-                      ),
+                      ref.read(prescriptionImagePickerProvider).capture,
+                    ),
               icon: const Icon(Icons.photo_camera_outlined),
               label: Text(l10n.rxCapture),
             ),
@@ -152,8 +156,8 @@ class _ScanPrescriptionScreenState
               onPressed: _busy
                   ? null
                   : () => _take(
-                        ref.read(prescriptionImagePickerProvider).pickFromGallery,
-                      ),
+                      ref.read(prescriptionImagePickerProvider).pickFromGallery,
+                    ),
               icon: const Icon(Icons.photo_library_outlined),
               label: Text(l10n.rxChooseFromGallery),
             ),
@@ -161,8 +165,8 @@ class _ScanPrescriptionScreenState
             Text(
               l10n.rxPrivacyNote,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: FamilyMedColors.textSecondary,
-                  ),
+                color: FamilyMedColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 16),
             TextButton(

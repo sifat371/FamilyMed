@@ -10,6 +10,7 @@ import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/data/medicine_search_repository.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_errors.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,11 +18,20 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 /// Original image in memory only. Auto-disposed when the screen goes away.
-final prescriptionImageBytesProvider =
-    FutureProvider.autoDispose.family<Uint8List, String>((ref, prescriptionId) {
+/// Creation ids per extraction, kept while the app runs. Leaving and returning to review reuses them,
+/// so a confirm whose response was lost can never become a second medicine.
+final confirmCreationIdsProvider = Provider<Map<String, String>>((ref) {
   ref.watch(authControllerProvider.select((auth) => auth.user?.id));
-  return ref.watch(prescriptionRepositoryProvider).fetchImageBytes(prescriptionId);
+  return <String, String>{};
 });
+
+final prescriptionImageBytesProvider = FutureProvider.autoDispose
+    .family<Uint8List, String>((ref, prescriptionId) {
+      ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+      return ref
+          .watch(prescriptionRepositoryProvider)
+          .fetchImageBytes(prescriptionId);
+    });
 
 String _dateOnlyLabel(DateTime value) {
   final day = value.day.toString().padLeft(2, '0');
@@ -29,15 +39,15 @@ String _dateOnlyLabel(DateTime value) {
   return '$day/$month/${value.year}';
 }
 
-DateTime _dateOnly(DateTime value) => DateTime(value.year, value.month, value.day);
+DateTime _dateOnly(DateTime value) =>
+    DateTime(value.year, value.month, value.day);
 
 /// Local editing state for one extraction card.
 class _CardState {
-  _CardState(this.extraction)
-      : creationId = const Uuid().v4(),
-        name = TextEditingController(text: extraction.readName ?? ''),
-        strength = TextEditingController(text: extraction.readStrength ?? ''),
-        form = TextEditingController(text: extraction.readForm ?? '') {
+  _CardState(this.extraction, this.creationId)
+    : name = TextEditingController(text: extraction.readName ?? ''),
+      strength = TextEditingController(text: extraction.readStrength ?? ''),
+      form = TextEditingController(text: extraction.readForm ?? '') {
     startDate = _dateOnly(DateTime.now());
     final days = extraction.durationDays;
     // Suggested only; the user can change or clear it.
@@ -97,7 +107,11 @@ class _ReviewPrescriptionScreenState
     _initialized = true;
     _memberId = prescription.familyMemberId;
     for (final extraction in prescription.extractions) {
-      _cards[extraction.id] = _CardState(extraction);
+      final ids = ref.read(confirmCreationIdsProvider);
+      _cards[extraction.id] = _CardState(
+        extraction,
+        ids.putIfAbsent(extraction.id, () => const Uuid().v4()),
+      );
     }
   }
 
@@ -111,6 +125,67 @@ class _ReviewPrescriptionScreenState
   int get _leftCount => _cards.values
       .where((card) => card.extraction.isPending && card.leftForLater)
       .length;
+
+  /// Shows a friendly message. Stale-state errors reload the server state, keeping unsaved text.
+  void _onCardError(_CardState card, ApiError error) {
+    final message = prescriptionErrorMessage(
+      AppLocalizations.of(context),
+      error,
+    );
+    const staleCodes = {
+      'EXTRACTION_ALREADY_RESOLVED',
+      'EXTRACTION_IN_PROGRESS',
+      'EXTRACTION_NOT_FOUND',
+      'PRESCRIPTION_NOT_FOUND',
+    };
+    final stale = staleCodes.contains(error.code) || error.statusCode == 404;
+    if (!stale) {
+      _setBusy(card, false, error: message);
+      return;
+    }
+    _setBusy(card, false);
+    unawaited(_reload(cardId: card.extraction.id, message: message));
+  }
+
+  /// Re-reads the prescription and reconciles cards. Unsaved text on other cards is kept.
+  Future<void> _reload({String? cardId, String? message}) async {
+    try {
+      final fresh = await ref
+          .read(prescriptionRepositoryProvider)
+          .getPrescription(widget.prescriptionId);
+      if (!mounted) return;
+      setState(() {
+        final freshIds = <String>{};
+        final ids = ref.read(confirmCreationIdsProvider);
+        for (final extraction in fresh.extractions) {
+          freshIds.add(extraction.id);
+          final existing = _cards[extraction.id];
+          if (existing == null) {
+            _cards[extraction.id] = _CardState(
+              extraction,
+              ids.putIfAbsent(extraction.id, () => const Uuid().v4()),
+            );
+          } else {
+            existing.extraction = extraction;
+            existing.busy = false;
+            existing.error = null;
+          }
+        }
+        for (final id in _cards.keys.toList()) {
+          if (!freshIds.contains(id)) _cards.remove(id)!.dispose();
+        }
+        if (cardId != null && message != null) {
+          _cards[cardId]?.error = message;
+        }
+      });
+    } on ApiError catch (error) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(prescriptionErrorMessage(l10n, error))),
+      );
+    }
+  }
 
   void _setBusy(_CardState card, bool value, {String? error}) {
     if (!mounted) return;
@@ -130,7 +205,9 @@ class _ReviewPrescriptionScreenState
       if (!mounted) return;
       setState(() {
         card.extraction = _merge(card.extraction, updated);
-        final match = candidateId == null ? null : card.extraction.selectedCandidate;
+        final match = candidateId == null
+            ? null
+            : card.extraction.selectedCandidate;
         if (match != null) {
           // The user chose a suggestion: fill the editable fields from it. Still not confirmed.
           card.name.text = match.name;
@@ -139,14 +216,17 @@ class _ReviewPrescriptionScreenState
         }
       });
     } on ApiError catch (error) {
-      _setBusy(card, false, error: error.message);
+      _onCardError(card, error);
       return;
     }
     _setBusy(card, false);
   }
 
   /// The select/reject endpoints return the extraction without the candidate list; keep what we have.
-  PrescriptionExtraction _merge(PrescriptionExtraction old, PrescriptionExtraction fresh) {
+  PrescriptionExtraction _merge(
+    PrescriptionExtraction old,
+    PrescriptionExtraction fresh,
+  ) {
     return PrescriptionExtraction(
       id: fresh.id,
       prescriptionId: fresh.prescriptionId,
@@ -181,7 +261,9 @@ class _ReviewPrescriptionScreenState
     }
     _setBusy(card, true);
     try {
-      final result = await ref.read(prescriptionRepositoryProvider).confirm(
+      final result = await ref
+          .read(prescriptionRepositoryProvider)
+          .confirm(
             card.extraction.id,
             creationId: card.creationId,
             displayName: name,
@@ -202,7 +284,7 @@ class _ReviewPrescriptionScreenState
         ref.invalidate(memberMedicationsProvider(memberId));
       }
     } on ApiError catch (error) {
-      _setBusy(card, false, error: error.message);
+      _onCardError(card, error);
     }
   }
 
@@ -219,7 +301,7 @@ class _ReviewPrescriptionScreenState
         card.busy = false;
       });
     } on ApiError catch (error) {
-      _setBusy(card, false, error: error.message);
+      _onCardError(card, error);
     }
   }
 
@@ -253,13 +335,17 @@ class _ReviewPrescriptionScreenState
       if (memberId != null) context.go('/family/$memberId');
       return;
     }
+    // Drop the copy this screen holds, so the routine step reads the confirmed state.
+    ref.invalidate(prescriptionDetailProvider(id));
     context.go('/prescriptions/$id/routines/0');
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final prescription = ref.watch(prescriptionDetailProvider(widget.prescriptionId));
+    final prescription = ref.watch(
+      prescriptionDetailProvider(widget.prescriptionId),
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.rxHumanVerification)),
@@ -285,7 +371,8 @@ class _ReviewPrescriptionScreenState
     AppLocalizations l10n,
     Prescription prescription,
   ) {
-    final memberName = ref
+    final memberName =
+        ref
             .watch(familyMemberProvider(prescription.familyMemberId))
             .asData
             ?.value
@@ -317,8 +404,8 @@ class _ReviewPrescriptionScreenState
               Text(
                 l10n.rxReviewSubtitle,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: FamilyMedColors.textSecondary,
-                    ),
+                  color: FamilyMedColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 14),
               FamilyMedSoftCard(
@@ -368,6 +455,7 @@ class _ReviewPrescriptionScreenState
                         card.endDateSuggested = false;
                       }),
                       onChanged: () => setState(() {}),
+                      onRefresh: () => _reload(),
                     ),
                   ),
             ],
@@ -387,8 +475,8 @@ class _ReviewPrescriptionScreenState
                 key: const Key('reviewCounts'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: FamilyMedColors.textSecondary,
-                    ),
+                  color: FamilyMedColors.textSecondary,
+                ),
               ),
               if (_leftCount > 0)
                 Text(
@@ -402,8 +490,8 @@ class _ReviewPrescriptionScreenState
                   l10n.rxContinueBlocked,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: FamilyMedColors.warning,
-                      ),
+                    color: FamilyMedColors.warning,
+                  ),
                 ),
               ],
               const SizedBox(height: 10),
@@ -535,6 +623,7 @@ class _ExtractionCard extends ConsumerStatefulWidget {
     required this.onPickEnd,
     required this.onClearEnd,
     required this.onChanged,
+    required this.onRefresh,
   });
 
   final _CardState card;
@@ -546,6 +635,7 @@ class _ExtractionCard extends ConsumerStatefulWidget {
   final VoidCallback onPickEnd;
   final VoidCallback onClearEnd;
   final VoidCallback onChanged;
+  final VoidCallback onRefresh;
 
   @override
   ConsumerState<_ExtractionCard> createState() => _ExtractionCardState();
@@ -608,17 +698,35 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
         color: FamilyMedColors.surface,
         child: Text(
           l10n.rxRemovedFromPrescription,
-          style: textTheme.bodyMedium?.copyWith(color: FamilyMedColors.textSecondary),
+          style: textTheme.bodyMedium?.copyWith(
+            color: FamilyMedColors.textSecondary,
+          ),
         ),
       );
     }
 
     final confirmed = extraction.isConfirmed;
     final unreadable = extraction.isUnreadable;
-    final (confidenceLabel, confidenceColor, confidenceBg) = switch (extraction.confidence) {
-      'likely' => (l10n.rxConfidenceLikely, FamilyMedColors.success, FamilyMedColors.successSoft),
-      'unsure' => (l10n.rxConfidenceUnsure, FamilyMedColors.warning, FamilyMedColors.warningSoft),
-      _ => (l10n.rxConfidenceUnreadable, FamilyMedColors.warning, FamilyMedColors.warningSoft),
+    final (
+      confidenceLabel,
+      confidenceColor,
+      confidenceBg,
+    ) = switch (extraction.confidence) {
+      'likely' => (
+        l10n.rxConfidenceLikely,
+        FamilyMedColors.success,
+        FamilyMedColors.successSoft,
+      ),
+      'unsure' => (
+        l10n.rxConfidenceUnsure,
+        FamilyMedColors.warning,
+        FamilyMedColors.warningSoft,
+      ),
+      _ => (
+        l10n.rxConfidenceUnreadable,
+        FamilyMedColors.warning,
+        FamilyMedColors.warningSoft,
+      ),
     };
 
     return Card(
@@ -650,10 +758,7 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
                 else if (card.leftForLater)
                   FamilyMedPill(label: l10n.rxLeftForLater)
                 else if (extraction.status == 'selected')
-                  Text(
-                    l10n.rxSelectedNotConfirmed,
-                    style: textTheme.bodySmall,
-                  ),
+                  Text(l10n.rxSelectedNotConfirmed, style: textTheme.bodySmall),
               ],
             ),
             const SizedBox(height: 12),
@@ -662,7 +767,9 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
               Text(
                 key: Key('typeNameRequired-${extraction.id}'),
                 l10n.rxTypeNameRequired,
-                style: textTheme.bodySmall?.copyWith(color: FamilyMedColors.warning),
+                style: textTheme.bodySmall?.copyWith(
+                  color: FamilyMedColors.warning,
+                ),
               ),
             ],
             Text(l10n.rxOriginalHandwriting, style: textTheme.labelMedium),
@@ -675,7 +782,9 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                extraction.rawText.isEmpty ? l10n.rxNothingRead : extraction.rawText,
+                extraction.rawText.isEmpty
+                    ? l10n.rxNothingRead
+                    : extraction.rawText,
                 key: Key('rawText-${extraction.id}'),
                 style: textTheme.bodyLarge,
               ),
@@ -684,7 +793,9 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
               const SizedBox(height: 8),
               Text(
                 l10n.rxCouldNotReadLine,
-                style: textTheme.bodySmall?.copyWith(color: FamilyMedColors.warning),
+                style: textTheme.bodySmall?.copyWith(
+                  color: FamilyMedColors.warning,
+                ),
               ),
             ],
             if (extraction.candidates.isNotEmpty && !confirmed) ...[
@@ -694,9 +805,10 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
               for (final candidate in extraction.candidates)
                 _ChoiceTile(
                   key: Key('candidate-${candidate.id}'),
-                  label: [candidate.name, candidate.strength]
-                      .whereType<String>()
-                      .join(' '),
+                  label: [
+                    candidate.name,
+                    candidate.strength,
+                  ].whereType<String>().join(' '),
                   selected: extraction.selectedCandidateId == candidate.id,
                   enabled: !card.busy,
                   onTap: () => widget.onSelect(candidate.id),
@@ -704,7 +816,8 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
               _ChoiceTile(
                 key: Key('enterManually-${extraction.id}'),
                 label: l10n.rxEnterManually,
-                selected: extraction.status == 'selected' &&
+                selected:
+                    extraction.status == 'selected' &&
                     extraction.selectedCandidateId == null,
                 enabled: !card.busy,
                 onTap: () => widget.onSelect(null),
@@ -761,9 +874,10 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
               for (final result in _results)
                 _ChoiceTile(
                   key: Key('searchResult-${result.id}'),
-                  label: [result.brandName, result.strength]
-                      .whereType<String>()
-                      .join(' '),
+                  label: [
+                    result.brandName,
+                    result.strength,
+                  ].whereType<String>().join(' '),
                   selected: false,
                   enabled: !card.busy,
                   icon: Icons.add_circle_outline,
@@ -801,7 +915,9 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   l10n.rxEndDateSuggested(extraction.durationDays!),
-                  style: textTheme.bodySmall?.copyWith(color: FamilyMedColors.textSecondary),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: FamilyMedColors.textSecondary,
+                  ),
                 ),
               ),
             if (!confirmed && card.endDate != null)
@@ -815,6 +931,14 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
                 card.error!,
                 key: Key('cardError-${extraction.id}'),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: Key('cardRefresh-${extraction.id}'),
+                  onPressed: card.busy ? null : widget.onRefresh,
+                  child: Text(l10n.rxRefresh),
+                ),
               ),
             ],
             if (!confirmed) ...[
@@ -837,7 +961,9 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
                     key: Key('leave-${extraction.id}'),
                     onPressed: card.busy ? null : widget.onLeaveForLater,
                     child: Text(
-                      card.leftForLater ? l10n.rxTakeBackToReview : l10n.rxLeaveForLater,
+                      card.leftForLater
+                          ? l10n.rxTakeBackToReview
+                          : l10n.rxLeaveForLater,
                     ),
                   ),
                   TextButton(
@@ -845,7 +971,9 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
                     onPressed: card.busy ? null : widget.onReject,
                     child: Text(
                       l10n.rxNotAMedicine,
-                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
                 ],
@@ -943,10 +1071,14 @@ class _ChoiceTile extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
-              color: selected ? FamilyMedColors.primarySoft : FamilyMedColors.surface,
+              color: selected
+                  ? FamilyMedColors.primarySoft
+                  : FamilyMedColors.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: selected ? FamilyMedColors.primary : FamilyMedColors.border,
+                color: selected
+                    ? FamilyMedColors.primary
+                    : FamilyMedColors.border,
               ),
             ),
             child: Row(

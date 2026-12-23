@@ -35,6 +35,7 @@ class PrescriptionRoutineScreen extends ConsumerWidget {
     final detail = ref.watch(prescriptionDetailProvider(prescriptionId));
 
     return detail.when(
+      skipLoadingOnRefresh: false,
       loading: () => Scaffold(
         appBar: AppBar(),
         body: const Center(child: CircularProgressIndicator()),
