@@ -13,6 +13,8 @@ from app.doses.models import DoseLog, ScheduledDose
 from app.families.models import Family, FamilyMember, FamilyMembership
 from app.medications.models import MemberMedication
 from app.notifications.models import NotificationPreference
+from app.prescriptions.models import CloudExtractionUsage, Prescription
+from app.prescriptions.storage import LOCAL, build_store
 from app.schedules.models import MedicationSchedule, ScheduleTime
 from app.users.models import User
 
@@ -68,7 +70,13 @@ async def delete_account(
             MedicationSchedule.member_medication_id.not_in(medication_ids),
         ).limit(1)
     )
-    if shared_family or external_medication or external_schedule:
+    external_prescription = await session.scalar(
+        select(Prescription.id).where(
+            Prescription.created_by_user_id == user.id,
+            Prescription.family_member_id.not_in(member_ids),
+        ).limit(1)
+    )
+    if shared_family or external_medication or external_schedule or external_prescription:
         raise ApiError(
             409,
             "ACCOUNT_DELETION_SUPPORT_REQUIRED",
@@ -86,6 +94,21 @@ async def delete_account(
             performed_by_user_id=None
         )
     )
+
+    # Prescription photos and extraction records. Database cascades remove extractions,
+    # candidates and stored image bytes; local files are deleted after the commit below.
+    local_prescription_ids = list(
+        await session.scalars(
+            select(Prescription.id).where(
+                Prescription.family_member_id.in_(member_ids),
+                Prescription.image_storage == LOCAL,
+            )
+        )
+    )
+    await session.execute(
+        delete(CloudExtractionUsage).where(CloudExtractionUsage.user_id == user.id)
+    )
+    await session.execute(delete(Prescription).where(Prescription.family_member_id.in_(member_ids)))
 
     await session.execute(delete(DoseLog).where(DoseLog.scheduled_dose_id.in_(dose_ids)))
     await session.execute(
@@ -120,3 +143,6 @@ async def delete_account(
     await session.execute(delete(Family).where(Family.id.in_(family_ids)))
     await session.execute(delete(User).where(User.id == user.id))
     await session.commit()
+    # Files go only after the rows are gone, so a failed transaction never leaves
+    # rows pointing at deleted photos.
+    await build_store(LOCAL).remove_files(local_prescription_ids)

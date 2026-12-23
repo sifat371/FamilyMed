@@ -49,13 +49,21 @@ PrescriptionDetail  Prescription + {extractions: [Extraction]}
 Extraction         {id, prescription_id, position, raw_text, confidence: likely|unsure|unreadable,
                     status: suggested|selected|confirmed|corrected|rejected,
                     read_name|null, read_strength|null, read_form|null,
-                    raw_instruction|null, meal_relation: before_food|after_food|with_food|any|unspecified,
+                    raw_instruction|null, meal_relation: before_food|after_food|with_food|none|unspecified,
                     duration_days|null, selected_candidate_id|null, member_medication_id|null,
                     candidates: [Candidate]}
 Candidate          {id, rank, name, strength|null, dosage_form|null, generic_name|null,
                     medicine_master_id|null, score}
 ```
 `MemberMedication` responses gain `prescription_id`, `extraction_id`, `raw_instruction`, `meal_relation` (all nullable). If the schedule API already uses other meal_relation values, keep the schedule API's values everywhere and update this file.
+
+**Backend deviations (decided during implementation, 2026-12-23):**
+- `meal_relation` uses the schedule API vocabulary. The earlier `any` is now `none`. Unknown or unwritten timing is `unspecified`, never guessed.
+- `GET /capabilities` and `GET /medicines/search` require the bearer token like every other `/api/v1` route. Sign in before calling them.
+- Extra error codes: `EXTRACTION_IN_PROGRESS` 409 (a cloud run is already reading this photo), `EXTRACTION_ALREADY_RESOLVED` 409, `CREATION_ID_CONFLICT` 409, `CANDIDATE_NOT_FOUND` 404, `PRESCRIPTION_NOT_FOUND` 404, `EXTRACTION_NOT_FOUND` 404, `PRESCRIPTION_IMAGE_NOT_FOUND` 404, and upload errors `IMAGE_TOO_LARGE` 413, `IMAGE_UNSUPPORTED_TYPE` / `IMAGE_UNREADABLE` / `IMAGE_EMPTY` / `IMAGE_TOO_LARGE_DIMENSIONS` 422.
+- `medicine_count` counts extractions that are not rejected.
+- `Extraction.status` after confirm is `confirmed` when no candidate was selected (manual entry), and `corrected` when a selected candidate was changed.
+- `POST /family-members/{id}/prescriptions` with an existing `creation_id` for the same member returns the existing prescription with 201 (retry-safe).
 
 ## Work split
 | Slice | Owns |
