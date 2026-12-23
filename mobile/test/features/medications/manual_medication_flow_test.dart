@@ -223,7 +223,7 @@ void main() {
 
     container.read(routerProvider).go('/family/member-id');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Add manually'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Add manually'));
     await tester.pumpAndSettle();
 
     expect(find.text('Add medication manually'), findsOneWidget);
@@ -357,7 +357,7 @@ void main() {
 
       container.read(routerProvider).go('/family/member-id');
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Add manually'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Add manually'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('medicationName')),

@@ -214,7 +214,7 @@ void main() {
 
     expect(find.text('Amma'), findsOneWidget);
     expect(find.text('No medicines yet'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Add manually'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Add manually'));
     await tester.pumpAndSettle();
 
     await tester.enterText(

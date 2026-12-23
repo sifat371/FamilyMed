@@ -143,7 +143,8 @@ class PrescriptionsSummary extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
         items.when(
-          loading: () => const LinearProgressIndicator(),
+          // No spinner here: the profile must settle even while the list loads.
+          loading: () => const SizedBox.shrink(),
           error: (_, _) => Text(l10n.networkError),
           data: (list) => list.isEmpty
               ? Text(
