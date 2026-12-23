@@ -12,7 +12,7 @@ def test_form_prefix_strength_dose_and_duration_are_read():
     assert item.read_name == "Napa"
     assert item.read_strength == "500 mg"
     assert item.read_form == "Tablet"
-    assert item.raw_instruction == "1+0+1 after food 7 days"
+    assert item.raw_instruction == "1+0+1 after food for 7 days"
     assert item.meal_relation == "after_food"
     assert item.duration_days == 7
 
@@ -43,14 +43,14 @@ def test_bare_number_stays_as_read_and_is_not_given_a_unit():
     item = _one("4. Tab Seclo 20   0+0+1   রাতে")
     assert item.read_name == "Seclo"
     assert item.read_strength == "20"
-    assert item.raw_instruction == "0+0+1"
+    assert item.raw_instruction == "0+0+1 রাতে"
     assert item.meal_relation == "unspecified"
 
 
 def test_bangla_digits_and_bangla_meal_and_duration():
     item = _one("Napa 1+0+1 খাবার আগে ৭ দিন")
     assert item.read_name == "Napa"
-    assert item.raw_instruction == "1+0+1 খাবার আগে 7 দিন"
+    assert item.raw_instruction == "1+0+1 খাবার আগে ৭ দিন"
     assert item.meal_relation == "before_food"
     assert item.duration_days == 7
 
@@ -119,20 +119,26 @@ def test_medicine_without_a_legible_name_is_kept_with_no_name():
     assert item.read_strength == "500 mg"
 
 
-def test_range_is_not_read_as_a_dose_or_a_duration():
+def test_range_is_kept_verbatim_and_is_not_read_as_a_duration():
     item = _one("Tab. Amoxil 500 mg 2-3 days")
-    assert item.raw_instruction is None
+    assert item.raw_instruction == "2-3 days"
     assert item.duration_days is None
 
 
-def test_instruction_line_without_a_preceding_medicine_is_ignored():
-    assert parse_prescription_text("1+0+1 after food\n7 days") == []
+def test_dose_line_without_a_name_is_kept_as_unreadable_not_dropped():
+    items = parse_prescription_text("1+0+1 after food\n7 days")
+    assert len(items) == 1
+    assert items[0].read_name is None
+    assert items[0].raw_instruction == "1+0+1 after food 7 days"
+    assert items[0].duration_days == 7
 
 
 def test_non_instruction_line_closes_the_open_medicine():
     text = "Tab. Napa 500 mg\nWard 12\n1+0+1"
-    item = _one(text)
-    assert item.raw_instruction is None
+    items = parse_prescription_text(text)
+    assert [item.read_name for item in items] == ["Napa", None]
+    assert items[0].raw_instruction is None
+    assert items[1].raw_instruction == "1+0+1"
 
 
 def test_max_medicines_is_enforced():

@@ -650,7 +650,7 @@ async def test_confirm_creates_a_draft_medication_linked_to_prescription_and_ext
     assert medication["status"] == "draft"
     assert medication["prescription_id"] == prescription_id
     assert medication["extraction_id"] == extraction["id"]
-    assert medication["raw_instruction"] == "1+0+1 after food 7 days"
+    assert medication["raw_instruction"] == "1+0+1 after food for 7 days"
     assert medication["meal_relation"] == "after_food"
     # Typed values equal the read values, so this is a plain confirm, not a correction.
     assert body["extraction"]["status"] == "confirmed"
