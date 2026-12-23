@@ -7,6 +7,7 @@ import 'package:familymed/features/family/presentation/family_relationship_label
 import 'package:familymed/features/medications/data/medication_lifecycle_repository.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_list_screen.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -117,12 +118,15 @@ class MemberProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   key: const Key('scanPrescriptionButton'),
-                  onPressed: null,
+                  onPressed: () => context.push(
+                    '/family/$memberId/prescriptions/new',
+                  ),
                   icon: const Icon(Icons.document_scanner_outlined),
-                  label: Text(l10n.scanPrescriptionComingSoon),
+                  label: Text(l10n.rxScanPrescription),
                 ),
                 const SizedBox(height: 10),
-                FilledButton.icon(
+                OutlinedButton.icon(
+                  key: const Key('addManuallyButton'),
                   onPressed: () => context.push(
                     '/family/$memberId/medications/new',
                   ),
@@ -174,6 +178,8 @@ class MemberProfileScreen extends ConsumerWidget {
                         _EmptyMedicationCard(label: l10n.noMedicinesYet),
                   ),
                 ],
+                const SizedBox(height: 18),
+                PrescriptionsSummary(memberId: memberId),
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
                   onPressed: () => context.push('/family/$memberId/history'),
@@ -327,6 +333,13 @@ class _MedicationCardState extends ConsumerState<_MedicationCard> {
           children: [
             if (details.isNotEmpty) Text(details),
             Text(_medicationStatusLabel(l10n, medication.status)),
+            if (medication.prescriptionId != null &&
+                medication.status == 'draft')
+              Text(
+                l10n.rxWaitingForRoutine,
+                key: Key('waitingRoutine-${medication.id}'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             Wrap(
               spacing: 8,
               runSpacing: 4,
@@ -341,10 +354,13 @@ class _MedicationCardState extends ConsumerState<_MedicationCard> {
                 ),
                 if (canEditRoutine)
                   TextButton(
+                    key: Key('routineAction-${medication.id}'),
                     onPressed: _working
                         ? null
                         : () => context.push(
-                              '/family/${medication.familyMemberId}/medications/${medication.id}/routine',
+                              medication.prescriptionId != null
+                                  ? '/prescriptions/${medication.prescriptionId}/medications/${medication.id}/routine'
+                                  : '/family/${medication.familyMemberId}/medications/${medication.id}/routine',
                             ),
                     child: Text(
                       medication.status == 'draft'

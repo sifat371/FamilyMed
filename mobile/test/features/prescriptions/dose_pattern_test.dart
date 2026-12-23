@@ -51,4 +51,42 @@ void main() {
     expect(prefill!.mealRelation, 'unspecified');
     expect(prefill.times, hasLength(3));
   });
+
+  test('non-daily or conditional wording never prefills, even with a clean pattern', () {
+    for (final instruction in [
+      '1+0+1 weekly',
+      '1+0+1 every 8 hours',
+      '1+0+1 alternate days',
+      '1+0+1 SOS',
+      '1+0+1 if needed',
+      '1+0+1 প্রয়োজনে',
+      '1+0+1 সপ্তাহে একবার',
+    ]) {
+      expect(
+        buildRoutinePrefill(rawInstruction: instruction, mealRelation: null),
+        isNull,
+        reason: instruction,
+      );
+      expect(isNonDailyInstruction(instruction), isTrue, reason: instruction);
+    }
+  });
+
+  test('an OCR-damaged pattern or a plain amount never prefills', () {
+    expect(buildRoutinePrefill(rawInstruction: '1+1+l 5 days', mealRelation: null), isNull);
+    expect(buildRoutinePrefill(rawInstruction: '10 units at night', mealRelation: null), isNull);
+    expect(buildRoutinePrefill(rawInstruction: 'weekly 1 cap 8 weeks', mealRelation: null), isNull);
+  });
+
+  test('four-slot daily pattern and Bangla digits are read', () {
+    final four = buildRoutinePrefill(rawInstruction: '1+1+1+1 PC', mealRelation: null);
+    expect(four!.times.map((t) => t.period).toList(), ['morning', 'afternoon', 'evening', 'night']);
+    final bangla = buildRoutinePrefill(rawInstruction: '১+০+১ খাবারের পরে', mealRelation: 'after_food');
+    expect(bangla!.times.map((t) => t.quantity).toList(), ['1', '1']);
+    expect(bangla.rawInstruction, '১+০+১ খাবারের পরে');
+  });
+
+  test('"everyday" is daily, "every 8 hours" is not', () {
+    expect(isNonDailyInstruction('1+0+1 everyday'), isFalse);
+    expect(isNonDailyInstruction('1+0+1 every 8 hours'), isTrue);
+  });
 }
