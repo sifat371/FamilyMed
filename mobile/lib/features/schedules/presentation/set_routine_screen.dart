@@ -10,6 +10,7 @@ import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/schedules/data/schedule_repository.dart';
 import 'package:familymed/features/schedules/domain/medication_schedule.dart';
+import 'package:familymed/features/schedules/presentation/repeat_fields.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -63,7 +64,8 @@ class SetRoutineScreen extends ConsumerStatefulWidget {
   /// The written instruction, kept with the routine even when no time was filled in.
   final String? sourceInstruction;
 
-  /// The prescription does not describe a daily medicine. Saving asks first.
+  /// The prescription does not describe a daily medicine. The days must be
+  /// chosen, and saving it as daily asks first.
   final bool nonDaily;
 
   @override
@@ -75,6 +77,10 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
   final _instruction = TextEditingController();
   final List<_RoutineRow> _rows = <_RoutineRow>[_RoutineRow()];
   String _mealRelation = 'unspecified';
+  late ScheduleRepeat _repeat = ScheduleRepeat(
+    kind: widget.nonDaily ? RepeatKind.weekdays : RepeatKind.daily,
+  );
+  DateTime? _startDate;
   String? _scheduleId;
   MedicationSchedule? _existingSchedule;
   bool _loading = false;
@@ -101,16 +107,18 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
           .read(scheduleRepositoryProvider)
           .getCurrentSchedule(widget.medicationId);
       if (!mounted) return;
+      final medication = await ref
+          .read(medicationRepositoryProvider)
+          .getMedication(widget.medicationId);
+      if (!mounted) return;
+      _medication = medication;
       if (schedule == null) {
-        final medication = await ref
-            .read(medicationRepositoryProvider)
-            .getMedication(widget.medicationId);
         final member = await ref
             .read(familyRepositoryProvider)
             .getMember(widget.memberId);
         if (!mounted) return;
-        _medication = medication;
         _memberTimezone = member.timezone;
+        _startDate = medication.startDate;
         final prefill = widget.routinePrefill;
         if (prefill != null) {
           _instruction.text = prefill.rawInstruction;
@@ -142,6 +150,8 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
       }
       _scheduleId = schedule.id;
       _existingSchedule = schedule;
+      _repeat = schedule.repeat;
+      _startDate = schedule.startDate;
       _instruction.text = schedule.rawInstruction ?? '';
       _mealRelation = schedule.mealRelation ?? 'unspecified';
       for (final row in _rows) {
@@ -194,7 +204,15 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
       );
       return;
     }
-    if (widget.nonDaily && !await _confirmDaily()) return;
+    if (!_repeat.isComplete) {
+      setState(() => _error = AppLocalizations.of(context).chooseDaysError);
+      return;
+    }
+    if (widget.nonDaily &&
+        _repeat.kind == RepeatKind.daily &&
+        !await _confirmDaily()) {
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _loading = true;
@@ -206,8 +224,9 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
         rawInstruction: _instruction.text,
         mealRelation: _mealRelation,
         timezone: existing?.timezone ?? _memberTimezone!,
-        startDate: existing?.startDate ?? _medication!.startDate,
-        endDate: existing?.endDate ?? _medication?.endDate,
+        startDate: _startDate!,
+        endDate: existing == null ? _medication!.endDate : existing.endDate,
+        repeat: _repeat,
         times: _rows
             .map(
               (row) => ScheduleDraftTime(
@@ -411,6 +430,22 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                                 }
                               },
                             ),
+                            if (!_initializing && _startDate != null) ...[
+                              const SizedBox(height: 14),
+                              RepeatFields(
+                                repeat: _repeat,
+                                startDate: _startDate!,
+                                lastStartDate: _existingSchedule == null
+                                    ? _medication?.endDate
+                                    : _existingSchedule!.endDate,
+                                onChanged: (value) => setState(() {
+                                  _repeat = value;
+                                  _error = null;
+                                }),
+                                onStartDateChanged: (value) =>
+                                    setState(() => _startDate = value),
+                              ),
+                            ],
                           ],
                         ),
                       ),

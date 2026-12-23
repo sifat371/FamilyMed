@@ -2,7 +2,7 @@ from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.doses.models import DoseLog, ScheduledDose
@@ -24,7 +24,18 @@ async def reconcile_schedule(
         (
             await session.scalars(
                 select(ScheduledDose)
-                .where(ScheduledDose.schedule_id == schedule.id)
+                .where(
+                    ScheduledDose.schedule_id == schedule.id,
+                    # Finished and future doses never change here, so a long
+                    # history does not slow down every refresh.
+                    or_(
+                        ScheduledDose.status == "pending",
+                        and_(
+                            ScheduledDose.status == "upcoming",
+                            ScheduledDose.scheduled_at <= now_utc,
+                        ),
+                    ),
+                )
                 .order_by(ScheduledDose.scheduled_at, ScheduledDose.id)
             )
         ).all()

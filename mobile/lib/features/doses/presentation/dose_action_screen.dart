@@ -81,6 +81,10 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The same dose may be answered from its notification meanwhile.
+    ref.listen(todayProvider, (_, next) {
+      if (next.hasValue && !next.isLoading && !_acting) _load();
+    });
     final l10n = AppLocalizations.of(context);
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));

@@ -142,19 +142,11 @@ class _TodayRepository implements TodayRepository {
 
 class _Scheduler implements NotificationScheduler {
   @override
-  Future<void> cancelDose(String doseId) async {}
-
-  @override
   Future<bool> requestPermission() async => true;
 
   @override
   Future<void> reconcile(List<DoseProjection> doses) async {}
 
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {}
 }
 
 Future<void> _pump(

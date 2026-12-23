@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:familymed/core/database/app_database.dart';
-import 'package:familymed/core/notifications/notification_scheduler.dart';
+import 'package:familymed/core/notifications/flutter_notification_scheduler.dart';
+import 'package:familymed/core/notifications/reminder_background.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
@@ -15,32 +16,30 @@ class NeverSyncTransport implements SyncTransport {
   }
 }
 
-class FakeNotificationScheduler implements NotificationScheduler {
-  final List<String> cancelled = <String>[];
-  final List<String> snoozed = <String>[];
+/// Records what the reminders would see at the moment they are refreshed.
+class RecordingReminders {
+  RecordingReminders(this._db);
 
-  @override
-  Future<void> cancelDose(String doseId) async => cancelled.add(doseId);
+  final AppDatabase _db;
+  final List<Map<String, String>> seen = [];
 
-  @override
-  Future<bool> requestPermission() async => true;
-
-  @override
-  Future<void> reconcile(List<DoseProjection> doses) async {}
-
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async => snoozed.add(dose.id);
+  Future<void> refresh() async {
+    final rows = await _db.select(_db.cachedDoses).get();
+    seen.add({
+      for (final row in rows)
+        row.doseId:
+            '${row.status} ${row.effectiveReminderAt.toUtc().toIso8601String()}',
+    });
+  }
 }
 
-Future<void> seedDose(AppDatabase db) async {
+Future<void> seedDose(AppDatabase db, {String id = 'dose-1', String userId = ''}) async {
   await db
       .into(db.cachedDoses)
       .insert(
         CachedDosesCompanion.insert(
-          doseId: 'dose-1',
+          doseId: id,
+          userId: Value<String>(userId),
           scheduleId: 'schedule-1',
           memberId: 'member-1',
           medicationId: 'med-1',
@@ -76,7 +75,7 @@ void main() {
       final repository = DoseRepository(
         database: db,
         syncCoordinator: coordinator,
-        notificationScheduler: FakeNotificationScheduler(),
+        refreshReminders: () async {},
         idFactory: () => 'action-${++sequence}',
       );
       final historySnapshot = await repository.cachedDose('dose-1');
@@ -108,7 +107,7 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
       await seedDose(db);
-      final scheduler = FakeNotificationScheduler();
+      final reminders = RecordingReminders(db);
       final coordinator = SyncCoordinator(
         database: db,
         transport: NeverSyncTransport(),
@@ -116,7 +115,7 @@ void main() {
       final repository = DoseRepository(
         database: db,
         syncCoordinator: coordinator,
-        notificationScheduler: scheduler,
+        refreshReminders: reminders.refresh,
         idFactory: () => 'action-1',
       );
 
@@ -136,7 +135,7 @@ void main() {
         operations.single.payloadJson,
         contains('"client_action_id":"action-1"'),
       );
-      expect(scheduler.cancelled, <String>['dose-1']);
+      expect(reminders.seen.single['dose-1'], startsWith('taken'));
     },
   );
 
@@ -144,7 +143,7 @@ void main() {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     await seedDose(db);
-    final scheduler = FakeNotificationScheduler();
+    final reminders = RecordingReminders(db);
     final coordinator = SyncCoordinator(
       database: db,
       transport: NeverSyncTransport(),
@@ -152,7 +151,7 @@ void main() {
     final repository = DoseRepository(
       database: db,
       syncCoordinator: coordinator,
-      notificationScheduler: scheduler,
+      refreshReminders: reminders.refresh,
       idFactory: () => 'action-snooze',
     );
     final snoozedUntil = DateTime.utc(2026, 9, 23, 14, 20);
@@ -168,14 +167,14 @@ void main() {
     )..where((row) => row.doseId.equals('dose-1'))).getSingle();
     expect(dose.status, 'pending');
     expect(dose.snoozedUntil?.toUtc(), snoozedUntil);
-    expect(scheduler.snoozed, <String>['dose-1']);
+    expect(reminders.seen.single['dose-1'], 'pending 2026-09-23T14:20:00.000Z');
   });
 
   test('skip updates cache and cancels notification', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     await seedDose(db);
-    final scheduler = FakeNotificationScheduler();
+    final reminders = RecordingReminders(db);
     final coordinator = SyncCoordinator(
       database: db,
       transport: NeverSyncTransport(),
@@ -183,7 +182,7 @@ void main() {
     final repository = DoseRepository(
       database: db,
       syncCoordinator: coordinator,
-      notificationScheduler: scheduler,
+      refreshReminders: reminders.refresh,
       idFactory: () => 'action-skip',
     );
 
@@ -196,6 +195,87 @@ void main() {
       db.cachedDoses,
     )..where((row) => row.doseId.equals('dose-1'))).getSingle();
     expect(dose.status, 'skipped');
-    expect(scheduler.cancelled, <String>['dose-1']);
+    expect(reminders.seen.single['dose-1'], startsWith('skipped'));
+  });
+
+  group('a button on the reminder', () {
+    late AppDatabase db;
+    late RecordingReminders reminders;
+    late DoseRepository repository;
+
+    setUp(() async {
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      for (final id in ['dose-1', 'dose-2', 'dose-3']) {
+        await seedDose(db, id: id, userId: 'user-1');
+      }
+      await seedDose(db, id: 'someone-else', userId: 'user-2');
+      reminders = RecordingReminders(db);
+      final sync = SyncCoordinator(
+        database: db,
+        transport: NeverSyncTransport(),
+        userId: 'user-1',
+      );
+      addTearDown(sync.dispose);
+      repository = DoseRepository(
+        database: db,
+        syncCoordinator: sync,
+        refreshReminders: reminders.refresh,
+        userId: 'user-1',
+      );
+    });
+
+    Future<Map<String, String>> statuses() async => {
+      for (final row in await db.select(db.cachedDoses).get())
+        row.doseId: row.status,
+    };
+
+    test('All taken answers every listed dose once, even offline', () async {
+      final now = DateTime.utc(2026, 9, 23, 14, 1);
+      await applyReminderAction(
+        repository,
+        actionId: takenActionId,
+        doseIds: ['dose-1', 'dose-2', 'unknown', 'someone-else'],
+        now: now,
+      );
+      // Pressing it again on a repeat must not record a second dose.
+      await applyReminderAction(
+        repository,
+        actionId: takenActionId,
+        doseIds: ['dose-1', 'dose-2'],
+        now: now,
+      );
+      expect(await statuses(), {
+        'dose-1': 'taken',
+        'dose-2': 'taken',
+        'dose-3': 'pending',
+        'someone-else': 'pending',
+      });
+      expect(await db.select(db.syncOperations).get(), hasLength(2));
+      expect(reminders.seen, hasLength(1));
+    });
+
+    test('In 15 minutes moves the reminder and keeps the dose open', () async {
+      await applyReminderAction(
+        repository,
+        actionId: snoozeActionId,
+        doseIds: ['dose-1'],
+        now: DateTime.utc(2026, 9, 23, 14, 1),
+      );
+      expect(
+        reminders.seen.single['dose-1'],
+        'pending 2026-09-23T14:16:00.000Z',
+      );
+    });
+
+    test('an unknown button changes nothing', () async {
+      await applyReminderAction(
+        repository,
+        actionId: null,
+        doseIds: ['dose-1'],
+        now: DateTime.utc(2026, 9, 23, 14, 1),
+      );
+      expect((await statuses())['dose-1'], 'pending');
+    });
   });
 }

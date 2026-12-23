@@ -5,9 +5,12 @@ import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/auth/auth_state.dart';
 import 'package:familymed/core/notifications/flutter_notification_scheduler.dart';
 import 'package:familymed/core/notifications/notification_providers.dart';
+import 'package:familymed/core/notifications/reminder_background.dart';
 import 'package:familymed/core/notifications/reminder_coordinator.dart';
+import 'package:familymed/core/notifications/reminder_plan.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/core/theme/familymed_theme.dart';
+import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +33,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
   /// being restored. Opening it then would be undone by the start-up redirects.
   String? _pendingDoseId;
   GoRouter? _router;
+  late final ReminderAnswerListener _answers;
 
   static const _startupPaths = {'/splash', '/welcome', '/home', '/login', '/register'};
 
@@ -49,7 +53,12 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
     _pendingDoseId = null;
     // After this frame: the router may be reporting the change right now.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) router.push('/doses/$doseId');
+      if (!mounted) return;
+      if (doseId == todayTapTarget) {
+        router.go('/today');
+      } else {
+        router.push('/doses/$doseId');
+      }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -65,6 +74,9 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _answers = ReminderAnswerListener(() {
+      if (mounted) ref.invalidate(todayProvider);
+    });
     // Initialise notifications early so a tap that launched the app from a
     // reminder is captured before any sync or navigation runs.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -78,6 +90,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
 
   @override
   void dispose() {
+    _answers.dispose();
     _router?.routerDelegate.removeListener(_openPendingDose);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

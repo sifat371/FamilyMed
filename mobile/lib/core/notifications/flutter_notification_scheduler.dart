@@ -1,11 +1,18 @@
-import 'package:familymed/core/formatters/quantity_format.dart';
 import 'package:familymed/core/notifications/notification_scheduler.dart';
+import 'package:familymed/core/notifications/reminder_background.dart';
+import 'package:familymed/core/notifications/reminder_plan.dart';
+import 'package:familymed/core/notifications/reminder_settings.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 const String doseReminderChannelId = 'familymed_doses';
+const String takenActionId = 'taken';
+const String snoozeActionId = 'snooze';
+const Duration notificationSnooze = Duration(minutes: 15);
+
+final int _testReminderId = notificationIdForDose('test-reminder');
 
 class FlutterNotificationScheduler
     implements NotificationScheduler, ReminderDiagnostics {
@@ -13,13 +20,23 @@ class FlutterNotificationScheduler
     FlutterLocalNotificationsPlugin? plugin,
     void Function(String doseId)? onDoseTapped,
     String languageCode = 'en',
-  })  : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
-        _onDoseTapped = onDoseTapped,
-        _languageCode = languageCode;
+    Future<ReminderSettings> Function()? loadSettings,
+    bool trustSavedAlarms = false,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _onDoseTapped = onDoseTapped,
+       _languageCode = languageCode,
+       _alarmsSet = trustSavedAlarms,
+       _loadSettings = loadSettings ?? (() async => const ReminderSettings());
 
   final FlutterLocalNotificationsPlugin _plugin;
   final void Function(String doseId)? _onDoseTapped;
+  final Future<ReminderSettings> Function() _loadSettings;
   bool _initialized = false;
+
+  /// A force-stopped app loses its alarms while the plugin still lists them,
+  /// so the list is only believed after this process has set them once.
+  /// Background work never runs after a force stop, so there it is trusted.
+  bool _alarmsSet;
   String _languageCode;
   String? _channelLanguage;
 
@@ -28,7 +45,8 @@ class FlutterNotificationScheduler
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   /// Initialises the plugin, the channel and cold-start tap handling. Safe to
   /// call early at app start so a notification that launched the app is seen
@@ -43,6 +61,7 @@ class FlutterNotificationScheduler
         onDidReceiveNotificationResponse: (response) {
           handleNotificationPayload(response.payload);
         },
+        onDidReceiveBackgroundNotificationResponse: onReminderAction,
       );
       _initialized = true;
       handleNotificationAppLaunchDetails(
@@ -65,11 +84,15 @@ class FlutterNotificationScheduler
     }
   }
 
+  /// One dose opens that dose; several at once open Today.
   void handleNotificationPayload(String? payload) {
-    if (payload == null || !payload.startsWith('dose:')) return;
-    final doseId = payload.substring('dose:'.length);
-    if (doseId.isEmpty) return;
-    _onDoseTapped?.call(doseId);
+    if (payload?.split('|').first == todayTapTarget) {
+      _onDoseTapped?.call(todayTapTarget);
+      return;
+    }
+    final doseIds = doseIdsFromPayload(payload);
+    if (doseIds.isEmpty) return;
+    _onDoseTapped?.call(doseIds.length == 1 ? doseIds.single : todayTapTarget);
   }
 
   void handleNotificationAppLaunchDetails(
@@ -94,76 +117,140 @@ class FlutterNotificationScheduler
   @override
   Future<void> reconcile(List<DoseProjection> doses) async {
     await ensureReady();
-    final notificationsEnabled = await _notificationsEnabled();
-    final chosen = notificationsEnabled
-        ? selectDosesForScheduling(doses, now: DateTime.now())
-        : const <DoseProjection>[];
-    final wanted = chosen.map((d) => notificationIdForDose(d.id)).toSet();
-    final pending = await _plugin.pendingNotificationRequests();
-    for (final item in pending) {
-      if (!wanted.contains(item.id)) await _plugin.cancel(item.id);
-    }
+    final settings = await _loadSettings();
+    final plan = await _notificationsEnabled()
+        ? planReminders(
+            doses,
+            now: DateTime.now(),
+            languageCode: _languageCode,
+            repeatUntilAnswered: settings.repeatUntilAnswered,
+            refreshedAt: settings.refreshedAt,
+          )
+        : ReminderPlan.empty;
+    await _reconcileAlarms(plan);
+    await _reconcileScreen(plan);
+  }
+
+  Future<void> _reconcileAlarms(ReminderPlan plan) async {
     final exact = await _exactAllowed();
-    for (final dose in chosen) {
-      await _schedule(dose, exact: exact);
+    final pending = {
+      for (final item in await _plugin.pendingNotificationRequests())
+        item.id: item,
+    };
+    final wanted = {for (final reminder in plan.alarms) reminder.id};
+    for (final id in pending.keys) {
+      if (!wanted.contains(id)) await _plugin.cancel(id);
+    }
+    for (final reminder in plan.alarms) {
+      final payload = _alarmPayload(reminder, exact: exact);
+      final current = pending[reminder.id];
+      if (_alarmsSet &&
+          current != null &&
+          current.payload == payload &&
+          current.title == reminder.title &&
+          current.body == reminder.body) {
+        continue;
+      }
+      await _schedule(reminder, payload: payload, exact: exact);
+    }
+    _alarmsSet = true;
+  }
+
+  /// Clears reminders that were answered elsewhere, and corrects one that
+  /// still lists a medicine already taken. Never makes a sound.
+  Future<void> _reconcileScreen(ReminderPlan plan) async {
+    final android = _android;
+    if (android == null) return;
+    for (final shown in await android.getActiveNotifications()) {
+      final id = shown.id;
+      if (id == null ||
+          id == _testReminderId ||
+          shown.channelId != doseReminderChannelId) {
+        continue;
+      }
+      final current = plan.onScreen[id];
+      if (current == null) {
+        await _plugin.cancel(id);
+      } else if (shown.title != current.title || shown.body != current.body) {
+        await _plugin.show(
+          id,
+          current.title,
+          current.body,
+          _details(current, silent: true),
+          payload: current.payload,
+        );
+      }
     }
   }
 
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {
-    await ensureReady();
-    if (isFinalDoseStatus(dose.status)) {
-      await cancelDose(dose.id);
-      return;
-    }
-    if (!await _notificationsEnabled()) return;
-    await _schedule(dose, exact: await _exactAllowed());
-  }
-
-  Future<void> _schedule(DoseProjection dose, {required bool exact}) async {
-    final location = tz.getLocation(dose.timezone);
-    final at = tz.TZDateTime.from(dose.effectiveReminderAt, location);
-    if (at.isBefore(tz.TZDateTime.now(location))) return;
+  Future<void> _schedule(
+    PlannedReminder reminder, {
+    required String payload,
+    required bool exact,
+  }) async {
+    final at = tz.TZDateTime.from(reminder.at, tz.UTC);
+    if (!at.isAfter(DateTime.now())) return;
     await _plugin.zonedSchedule(
-      notificationIdForDose(dose.id),
-      notificationTitleForDose(dose),
-      '${compactQuantity(dose.quantityText)} ${dose.unit}',
+      reminder.id,
+      reminder.title,
+      reminder.body,
       at,
-      _details,
+      _details(reminder),
       androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
-      payload: 'dose:${dose.id}',
+      payload: payload,
     );
   }
 
-  NotificationDetails get _details => NotificationDetails(
-        android: AndroidNotificationDetails(
-          doseReminderChannelId,
-          _languageCode == 'bn' ? 'ওষুধের রিমাইন্ডার' : 'Medicine reminders',
-          channelDescription: _languageCode == 'bn'
-              ? 'পরিবারের সদস্যদের ওষুধের সময়ের রিমাইন্ডার'
-              : 'Family medicine dose reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-          // Lock-screen content is hidden; the system shows a neutral
-          // placeholder instead of the medicine or family member's name.
-          visibility: NotificationVisibility.private,
-          category: AndroidNotificationCategory.reminder,
-          icon: 'ic_stat_familymed',
-        ),
-      );
+  /// Carries the time and mode too, so a moved alarm is noticed as changed.
+  String _alarmPayload(PlannedReminder reminder, {required bool exact}) =>
+      '${reminder.payload}|${reminder.at.millisecondsSinceEpoch}|${exact ? 1 : 0}'
+      '|${reminder.replacedAfter == null ? 0 : 1}';
 
-  @override
-  Future<void> cancelDose(String doseId) async {
-    await ensureReady();
-    await _plugin.cancel(notificationIdForDose(doseId));
+  NotificationDetails _details(
+    PlannedReminder? reminder, {
+    bool silent = false,
+  }) {
+    final bn = _languageCode == 'bn';
+    final doses = reminder?.doseIds.length ?? 0;
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        doseReminderChannelId,
+        bn ? 'ওষুধের রিমাইন্ডার' : 'Medicine reminders',
+        channelDescription: bn
+            ? 'পরিবারের সদস্যদের ওষুধের সময়ের রিমাইন্ডার'
+            : 'Family medicine dose reminders',
+        importance: Importance.high,
+        priority: Priority.high,
+        // Lock-screen content is hidden; the system shows a neutral
+        // placeholder instead of the medicine or family member's name.
+        visibility: NotificationVisibility.private,
+        category: AndroidNotificationCategory.reminder,
+        icon: 'ic_stat_familymed',
+        onlyAlertOnce: silent,
+        silent: silent,
+        timeoutAfter: reminder?.replacedAfter?.inMilliseconds,
+        styleInformation: reminder == null
+            ? null
+            : BigTextStyleInformation(reminder.body),
+        actions: doses == 0
+            ? null
+            : [
+                AndroidNotificationAction(
+                  takenActionId,
+                  doses == 1
+                      ? (bn ? 'খাওয়া হয়েছে' : 'Taken')
+                      : (bn ? 'সব খাওয়া হয়েছে' : 'All taken'),
+                ),
+                AndroidNotificationAction(
+                  snoozeActionId,
+                  bn ? '১৫ মিনিট পরে' : 'In 15 minutes',
+                ),
+              ],
+      ),
+    );
   }
-
-  /// [dose] must carry the snoozed time in `effectiveReminderAt`. Scheduling
-  /// with the same id replaces the earlier alarm for this dose.
-  @override
-  Future<void> snoozeDose(DoseProjection dose) => scheduleDose(dose);
 
   @override
   Future<ReminderStatus> status() async {
@@ -187,12 +274,7 @@ class FlutterNotificationScheduler
   }) async {
     await ensureReady();
     if (!await _notificationsEnabled()) return false;
-    await _plugin.show(
-      notificationIdForDose('test-reminder'),
-      title,
-      body,
-      _details,
-    );
+    await _plugin.show(_testReminderId, title, body, _details(null));
     return true;
   }
 
@@ -201,12 +283,4 @@ class FlutterNotificationScheduler
 
   Future<bool> _exactAllowed() async =>
       await _android?.canScheduleExactNotifications() ?? false;
-}
-
-String notificationTitleForDose(DoseProjection dose) {
-  final medicine = dose.strength == null || dose.strength!.trim().isEmpty
-      ? dose.medicationName
-      : '${dose.medicationName} ${dose.strength}';
-  final member = dose.familyMemberName?.trim();
-  return member == null || member.isEmpty ? medicine : '$member · $medicine';
 }

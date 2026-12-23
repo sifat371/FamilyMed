@@ -366,5 +366,18 @@
   "rxDailyGoBack": "ফিরে যান",
   "rxDuplicateTitle": "{name} আগে থেকেই তালিকায় আছে",
   "rxDuplicateBody": "এই নামের একটি ওষুধ আগে থেকেই আছে। আবার যোগ করলে দুইবার রিমাইন্ডার আসতে পারে। একই ওষুধ হলে ফিরে গিয়ে এই তালিকা থেকে বাদ দিন।",
-  "rxDuplicateAdd": "তবু যোগ করুন"
+  "rxDuplicateAdd": "তবু যোগ করুন",
+  "repeatRemindersTitle": "আবার মনে করিয়ে দিন",
+  "repeatRemindersBody": "কেউ উত্তর না দিলে ১০ ও ২০ মিনিট পরে আবার মনে করিয়ে দেবে।",
+  "howOften": "কত দিন পরপর",
+  "repeatDaily": "প্রতিদিন",
+  "repeatWeekdays": "সপ্তাহের নির্দিষ্ট দিনে",
+  "repeatInterval": "কয়েক দিন পরপর",
+  "chooseDays": "দিন বেছে নিন",
+  "chooseDaysError": "অন্তত একটি দিন বেছে নিন।",
+  "everyNDays": "{count} দিন পরপর",
+  "comingDoseDays": "ডোজের দিন: {dates}…",
+  "intervalFrom": "প্রথম ডোজের তারিখ",
+  "fewerDays": "দিন কমান",
+  "moreDays": "দিন বাড়ান"
 }

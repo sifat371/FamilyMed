@@ -7,7 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.errors import ApiError
 from app.doses.models import DoseLog, ScheduledDose
-from app.schedules.generation import generate_schedule_window
+from app.schedules.generation import (
+    generate_schedule_window,
+    mask_to_weekdays,
+    weekdays_to_mask,
+)
 from app.schedules.models import MedicationSchedule, ScheduleTime
 from app.schedules.repository import (
     get_current_schedule,
@@ -55,6 +59,9 @@ async def schedule_response(
         timezone=schedule.timezone,
         start_date=schedule.start_date,
         end_date=schedule.end_date,
+        repeat_kind=schedule.repeat_kind,
+        weekdays=mask_to_weekdays(schedule.weekday_mask),
+        interval_days=schedule.interval_days,
         status=schedule.status,
         times=[
             ScheduleTimeResponse(
@@ -106,6 +113,9 @@ async def create_schedule(
         timezone=payload.timezone,
         start_date=payload.start_date,
         end_date=payload.end_date,
+        repeat_kind=payload.repeat_kind,
+        weekday_mask=weekdays_to_mask(payload.weekdays),
+        interval_days=payload.interval_days,
         generation_not_before_at=_minute_floor(now),
         status="active",
         created_by_user_id=user_id,
@@ -159,6 +169,14 @@ async def update_schedule(
         for_write=True,
     )
     _validate_timezone(payload.timezone)
+    if schedule.repeat_kind != "daily" and "repeat_kind" not in payload.model_fields_set:
+        # An app that does not know about repeats must not turn a weekly
+        # medicine into a daily one just by saving the form.
+        raise ApiError(
+            409,
+            "REPEAT_REQUIRED",
+            "Update the app to change this routine.",
+        )
     now = now_utc or _utc_now()
 
     event_exists = (
@@ -184,6 +202,9 @@ async def update_schedule(
     schedule.timezone = payload.timezone
     schedule.start_date = payload.start_date
     schedule.end_date = payload.end_date
+    schedule.repeat_kind = payload.repeat_kind
+    schedule.weekday_mask = weekdays_to_mask(payload.weekdays)
+    schedule.interval_days = payload.interval_days
     for index, item in enumerate(payload.times):
         session.add(
             ScheduleTime(

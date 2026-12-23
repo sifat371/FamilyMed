@@ -23,6 +23,28 @@ def local_occurrence_to_utc(
     return local_value.astimezone(UTC)
 
 
+def weekdays_to_mask(weekdays: list[int] | None) -> int | None:
+    if weekdays is None:
+        return None
+    return sum(1 << (day - 1) for day in set(weekdays))
+
+
+def mask_to_weekdays(mask: int | None) -> list[int] | None:
+    if mask is None:
+        return None
+    return [day for day in range(1, 8) if mask & (1 << (day - 1))]
+
+
+def occurs_on(schedule: MedicationSchedule, local_date: date) -> bool:
+    if schedule.repeat_kind == "weekdays":
+        return bool((schedule.weekday_mask or 0) & (1 << local_date.weekday()))
+    if schedule.repeat_kind == "interval":
+        if not schedule.interval_days:
+            return False
+        return (local_date - schedule.start_date).days % schedule.interval_days == 0
+    return True
+
+
 async def generate_schedule_window(
     session: AsyncSession,
     schedule_id: UUID,
@@ -82,6 +104,9 @@ async def generate_schedule_window(
     created: list[ScheduledDose] = []
     current_date = start_date
     while current_date <= end_date:
+        if not occurs_on(schedule, current_date):
+            current_date += timedelta(days=1)
+            continue
         for schedule_time in times:
             occurrence_key = (current_date, schedule_time.local_time)
             if occurrence_key in existing:

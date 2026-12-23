@@ -96,7 +96,7 @@ Future<ProviderContainer> _pump(
         DoseRepository(
           database: db,
           syncCoordinator: sync,
-          notificationScheduler: scheduler,
+          refreshReminders: () async {},
           userId: fixtures.currentUser.id,
         ),
       ),

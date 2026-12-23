@@ -4,7 +4,6 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:familymed/core/database/app_database.dart';
 import 'package:familymed/core/notifications/notification_providers.dart';
-import 'package:familymed/core/notifications/notification_scheduler.dart';
 import 'package:familymed/core/notifications/reminder_check_card.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/features/account/presentation/about_card.dart';
@@ -28,6 +27,7 @@ import 'package:familymed/features/today/presentation/today_screen.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:familymed/core/notifications/notification_scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _longName = 'Grandmother Rahima Khatun Begum Ahmed Sherif Chowdhury';
@@ -244,19 +244,6 @@ class _OfflineTransport implements SyncTransport {
   }
 }
 
-class _NoopScheduler implements NotificationScheduler {
-  @override
-  Future<void> cancelDose(String doseId) async {}
-  @override
-  Future<bool> requestPermission() async => true;
-  @override
-  Future<void> reconcile(List<DoseProjection> doses) async {}
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {}
-}
-
 Future<DoseRepository> _doseRepository() async {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   await db.customInsert(
@@ -289,7 +276,7 @@ Future<DoseRepository> _doseRepository() async {
     database: db,
     syncCoordinator:
         SyncCoordinator(database: db, transport: _OfflineTransport()),
-    notificationScheduler: _NoopScheduler(),
+    refreshReminders: () async {},
     idFactory: () => 'action-1',
   );
 }

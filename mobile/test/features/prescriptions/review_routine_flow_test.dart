@@ -129,14 +129,6 @@ class _RecordingScheduler implements NotificationScheduler {
     reconciles.add(List.of(doses));
   }
 
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-
-  @override
-  Future<void> cancelDose(String doseId) async {}
-
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {}
 }
 
 /// Derives doses only from schedules the routine screen actually saved.
@@ -998,6 +990,16 @@ void main() {
     // The written instruction is kept, and the quantity is left to the user.
     expect(find.widgetWithText(TextFormField, '1 tab weekly'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).at(1), '1');
+    // The days are not guessed, and must be chosen.
+    await tester.tap(find.text('Next medicine'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose at least one day.'), findsOneWidget);
+    expect(schedules.created, isEmpty);
+
+    await tester.tap(find.byKey(const Key('repeatKind')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Every day').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Next medicine'));
     await tester.pumpAndSettle();
     expect(find.text('Remind every day?'), findsOneWidget);

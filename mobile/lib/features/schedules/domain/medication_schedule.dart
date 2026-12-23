@@ -41,11 +41,93 @@ class ScheduleDraftTime {
   final String unit;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'period': period,
-        'local_time': _minuteTime(localTime),
-        'quantity': quantityText,
-        'unit': unit.trim(),
-      };
+    'period': period,
+    'local_time': _minuteTime(localTime),
+    'quantity': quantityText,
+    'unit': unit.trim(),
+  };
+}
+
+enum RepeatKind { daily, weekdays, interval }
+
+/// Which days a routine falls on.
+class ScheduleRepeat {
+  const ScheduleRepeat({
+    this.kind = RepeatKind.daily,
+    this.weekdays = const {},
+    this.intervalDays = minInterval,
+  });
+
+  static const minInterval = 2;
+  static const maxInterval = 30;
+
+  final RepeatKind kind;
+
+  /// ISO weekdays: 1 is Monday, 7 is Sunday.
+  final Set<int> weekdays;
+
+  /// Counted from the routine's start date.
+  final int intervalDays;
+
+  bool get isComplete => kind != RepeatKind.weekdays || weekdays.isNotEmpty;
+
+  ScheduleRepeat withKind(RepeatKind kind) => ScheduleRepeat(
+    kind: kind,
+    weekdays: weekdays,
+    intervalDays: intervalDays,
+  );
+
+  ScheduleRepeat withInterval(int days) =>
+      ScheduleRepeat(kind: kind, weekdays: weekdays, intervalDays: days);
+
+  ScheduleRepeat toggleWeekday(int day) => ScheduleRepeat(
+    kind: kind,
+    weekdays: weekdays.contains(day)
+        ? ({...weekdays}..remove(day))
+        : {...weekdays, day},
+    intervalDays: intervalDays,
+  );
+
+  /// The next dose days of an every-few-days routine, today included.
+  List<DateTime> comingDays({
+    required DateTime from,
+    required DateTime today,
+    int count = 3,
+  }) {
+    final passed = DateTime.utc(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+    final first = passed <= 0
+        ? 0
+        : (passed + intervalDays - 1) ~/ intervalDays * intervalDays;
+    return [
+      for (var i = 0; i < count; i++)
+        DateTime(from.year, from.month, from.day + first + i * intervalDays),
+    ];
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'repeat_kind': kind.name,
+    'weekdays': kind == RepeatKind.weekdays
+        ? (weekdays.toList()..sort())
+        : null,
+    'interval_days': kind == RepeatKind.interval ? intervalDays : null,
+  };
+
+  factory ScheduleRepeat.fromJson(Map<String, dynamic> json) {
+    final kind = json['repeat_kind']?.toString() ?? RepeatKind.daily.name;
+    return ScheduleRepeat(
+      // An unknown rhythm fails loudly: showing it as daily would be unsafe.
+      kind: RepeatKind.values.byName(kind),
+      weekdays: {
+        for (final day in (json['weekdays'] as List<dynamic>?) ?? const [])
+          day as int,
+      },
+      intervalDays: json['interval_days'] as int? ?? minInterval,
+    );
+  }
 }
 
 class ScheduleDraft {
@@ -55,6 +137,7 @@ class ScheduleDraft {
     required this.timezone,
     required this.startDate,
     this.endDate,
+    this.repeat = const ScheduleRepeat(),
     required this.times,
   });
 
@@ -63,16 +146,18 @@ class ScheduleDraft {
   final String timezone;
   final DateTime startDate;
   final DateTime? endDate;
+  final ScheduleRepeat repeat;
   final List<ScheduleDraftTime> times;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'raw_instruction': _nullableText(rawInstruction),
-        'meal_relation': mealRelation,
-        'timezone': timezone,
-        'start_date': _dateOnly(startDate),
-        'end_date': endDate == null ? null : _dateOnly(endDate!),
-        'times': times.map((item) => item.toJson()).toList(growable: false),
-      };
+    'raw_instruction': _nullableText(rawInstruction),
+    'meal_relation': mealRelation,
+    'timezone': timezone,
+    'start_date': _dateOnly(startDate),
+    'end_date': endDate == null ? null : _dateOnly(endDate!),
+    ...repeat.toJson(),
+    'times': times.map((item) => item.toJson()).toList(growable: false),
+  };
 }
 
 class MedicationSchedule {
@@ -84,6 +169,7 @@ class MedicationSchedule {
     required this.timezone,
     required this.startDate,
     this.endDate,
+    this.repeat = const ScheduleRepeat(),
     required this.status,
     required this.times,
   });
@@ -95,6 +181,7 @@ class MedicationSchedule {
   final String timezone;
   final DateTime startDate;
   final DateTime? endDate;
+  final ScheduleRepeat repeat;
   final String status;
   final List<ScheduleTimeEntry> times;
 
@@ -109,6 +196,7 @@ class MedicationSchedule {
       endDate: json['end_date'] == null
           ? null
           : DateTime.parse(json['end_date'].toString()),
+      repeat: ScheduleRepeat.fromJson(json),
       status: json['status'].toString(),
       times: (json['times'] as List<dynamic>)
           .map(

@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:familymed/core/database/app_database.dart';
-import 'package:familymed/core/notifications/notification_scheduler.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
 import 'package:familymed/features/doses/presentation/dose_action_screen.dart';
@@ -282,23 +281,6 @@ class _HistoryRepository implements HistoryRepository {
   }
 }
 
-class _Scheduler implements NotificationScheduler {
-  @override
-  Future<void> cancelDose(String doseId) async {}
-
-  @override
-  Future<bool> requestPermission() async => true;
-
-  @override
-  Future<void> reconcile(List<DoseProjection> doses) async {}
-
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {}
-}
-
 class _MutableTransport implements SyncTransport {
   bool online = true;
 
@@ -376,7 +358,7 @@ void main() {
     final doseRepository = DoseRepository(
       database: database,
       syncCoordinator: coordinator,
-      notificationScheduler: _Scheduler(),
+      refreshReminders: () async {},
       idFactory: () => 'action-${++nextId}',
     );
     final scheduleRepository = _ScheduleRepository();
@@ -475,8 +457,10 @@ void main() {
       find.byKey(const Key('routineInstruction')),
       '1+0+1 PC',
     );
-    await tester.ensureVisible(
+    await tester.scrollUntilVisible(
       find.byKey(const Key('addReminderTimeButton')),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('addReminderTimeButton')));

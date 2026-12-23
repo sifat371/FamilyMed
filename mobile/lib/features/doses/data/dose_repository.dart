@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/database/app_database.dart';
-import 'package:familymed/core/notifications/notification_providers.dart';
-import 'package:familymed/core/notifications/notification_scheduler.dart';
+import 'package:familymed/core/notifications/reminder_coordinator.dart';
+import 'package:familymed/core/notifications/reminder_plan.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,37 +14,47 @@ class DoseRepository {
   DoseRepository({
     required AppDatabase database,
     required SyncCoordinator syncCoordinator,
-    required NotificationScheduler notificationScheduler,
+    required Future<void> Function() refreshReminders,
     String Function()? idFactory,
     String userId = '',
   }) : _database = database,
        _syncCoordinator = syncCoordinator,
-       _notificationScheduler = notificationScheduler,
+       _refreshReminders = refreshReminders,
        _idFactory = idFactory ?? const Uuid().v4,
        _userId = userId;
 
   final AppDatabase _database;
   final SyncCoordinator _syncCoordinator;
-  final NotificationScheduler _notificationScheduler;
+
+  /// Brings alarms and shown reminders in line with the saved doses.
+  final Future<void> Function() _refreshReminders;
   final String Function() _idFactory;
   final String _userId;
 
-  Future<void> markTaken(String doseId, {required DateTime occurredAt}) async {
-    final actionId = _idFactory();
-    await _queue(
-      doseId,
-      action: 'taken',
-      actionId: actionId,
-      payload: <String, dynamic>{
-        'client_action_id': actionId,
-        'occurred_at': occurredAt.toUtc().toIso8601String(),
-      },
-      optimisticStatus: 'taken',
-      takenAt: occurredAt.toUtc(),
-      clearSnooze: true,
-    );
-    await _notificationScheduler.cancelDose(doseId);
-    await _syncCoordinator.drain();
+  Future<void> markTaken(String doseId, {required DateTime occurredAt}) =>
+      markAllTaken([doseId], occurredAt: occurredAt);
+
+  /// Saves every dose on the phone first; sending them may take a while.
+  Future<void> markAllTaken(
+    List<String> doseIds, {
+    required DateTime occurredAt,
+  }) async {
+    for (final doseId in doseIds) {
+      final actionId = _idFactory();
+      await _queue(
+        doseId,
+        action: 'taken',
+        actionId: actionId,
+        payload: <String, dynamic>{
+          'client_action_id': actionId,
+          'occurred_at': occurredAt.toUtc().toIso8601String(),
+        },
+        optimisticStatus: 'taken',
+        takenAt: occurredAt.toUtc(),
+        clearSnooze: true,
+      );
+    }
+    await _finish();
   }
 
   Future<void> skip(String doseId, {required DateTime occurredAt}) async {
@@ -61,38 +71,57 @@ class DoseRepository {
       skippedAt: occurredAt.toUtc(),
       clearSnooze: true,
     );
-    await _notificationScheduler.cancelDose(doseId);
-    await _syncCoordinator.drain();
+    await _finish();
   }
 
   Future<void> snooze(
     String doseId, {
     required DateTime occurredAt,
     required DateTime snoozedUntil,
+  }) => snoozeAll([doseId], occurredAt: occurredAt, snoozedUntil: snoozedUntil);
+
+  Future<void> snoozeAll(
+    List<String> doseIds, {
+    required DateTime occurredAt,
+    required DateTime snoozedUntil,
   }) async {
-    final actionId = _idFactory();
-    await _queue(
-      doseId,
-      action: 'snooze',
-      actionId: actionId,
-      payload: <String, dynamic>{
-        'client_action_id': actionId,
-        'occurred_at': occurredAt.toUtc().toIso8601String(),
-        'snoozed_until': snoozedUntil.toUtc().toIso8601String(),
-      },
-      optimisticStatus: 'pending',
-      snoozedUntil: snoozedUntil.toUtc(),
-      effectiveReminderAt: snoozedUntil.toUtc(),
-    );
-    final dose = await cachedDose(doseId);
-    if (dose != null) {
-      // The alarm must move to the snoozed time; the cached dose still holds
-      // the original reminder time, which is already in the past.
-      await _notificationScheduler.snoozeDose(
-        dose.copyWith(effectiveReminderAt: snoozedUntil.toUtc()),
+    for (final doseId in doseIds) {
+      final actionId = _idFactory();
+      await _queue(
+        doseId,
+        action: 'snooze',
+        actionId: actionId,
+        payload: <String, dynamic>{
+          'client_action_id': actionId,
+          'occurred_at': occurredAt.toUtc().toIso8601String(),
+          'snoozed_until': snoozedUntil.toUtc().toIso8601String(),
+        },
+        optimisticStatus: 'pending',
+        snoozedUntil: snoozedUntil.toUtc(),
+        // The alarm follows this time, not the original one.
+        effectiveReminderAt: snoozedUntil.toUtc(),
       );
     }
-    await _syncCoordinator.drain();
+    await _finish();
+  }
+
+  /// The ones among [doseIds] that are known here and still unanswered.
+  Future<List<String>> openDoseIds(List<String> doseIds) async {
+    final open = <String>[];
+    for (final doseId in doseIds) {
+      final dose = await cachedDose(doseId);
+      if (dose != null && !isFinalDoseStatus(dose.status)) open.add(doseId);
+    }
+    return open;
+  }
+
+  Future<void> _finish() async {
+    try {
+      await _refreshReminders();
+    } finally {
+      // A notification problem must not hold back the record itself.
+      await _syncCoordinator.drain();
+    }
   }
 
   Future<void> correct(
@@ -128,8 +157,7 @@ class DoseRepository {
       missedAt: newStatus == 'missed' ? effectiveAt.toUtc() : null,
       clearSnooze: true,
     );
-    await _notificationScheduler.cancelDose(doseId);
-    await _syncCoordinator.drain();
+    await _finish();
   }
 
   Future<DoseProjection?> cachedDose(String doseId) async {
@@ -277,7 +305,7 @@ final doseRepositoryProvider = Provider<DoseRepository>((ref) {
   return DoseRepository(
     database: ref.watch(appDatabaseProvider),
     syncCoordinator: ref.watch(syncCoordinatorProvider),
-    notificationScheduler: ref.watch(notificationSchedulerProvider),
+    refreshReminders: ref.watch(reminderCoordinatorProvider).refreshFromCache,
     userId: userId,
   );
 });

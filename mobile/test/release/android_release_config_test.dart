@@ -28,4 +28,14 @@ void main() {
       contains('@drawable/$icon'),
     );
   });
+
+  test('the receiver behind the Taken button is declared', () {
+    // Without it the button is shown but pressing it does nothing.
+    expect(
+      File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+      contains(
+        'com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver',
+      ),
+    );
+  });
 }

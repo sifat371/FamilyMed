@@ -1,5 +1,7 @@
 import 'package:familymed/core/notifications/notification_providers.dart';
 import 'package:familymed/core/notifications/notification_scheduler.dart';
+import 'package:familymed/features/medications/data/medication_repository.dart';
+import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/schedules/data/schedule_repository.dart';
 import 'package:familymed/features/schedules/domain/medication_schedule.dart';
 import 'package:familymed/features/schedules/presentation/set_routine_screen.dart';
@@ -12,6 +14,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+
+import '../medications/manual_medication_flow_test.dart' as fixtures;
 
 class _ScheduleRepository implements ScheduleRepository {
   final schedule = MedicationSchedule(
@@ -92,9 +96,6 @@ class _Scheduler implements NotificationScheduler {
   List<DoseProjection>? reconciled;
 
   @override
-  Future<void> cancelDose(String doseId) async {}
-
-  @override
   Future<bool> requestPermission() async => true;
 
   @override
@@ -102,11 +103,6 @@ class _Scheduler implements NotificationScheduler {
     reconciled = List<DoseProjection>.from(doses);
   }
 
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {}
 }
 
 void main() {
@@ -138,6 +134,22 @@ void main() {
       ProviderScope(
         overrides: [
           scheduleRepositoryProvider.overrideWithValue(_ScheduleRepository()),
+          medicationRepositoryProvider.overrideWithValue(
+            fixtures.RecordingMedicationRepository()
+              ..medications.add(
+                MemberMedication(
+                  id: 'med-1',
+                  familyMemberId: 'member-1',
+                  medicineMasterId: null,
+                  displayName: 'Test medicine',
+                  strength: null,
+                  dosageForm: null,
+                  status: 'active',
+                  startDate: DateTime(2026, 9, 23),
+                  endDate: null,
+                ),
+              ),
+          ),
           todayRepositoryProvider.overrideWithValue(todayRepository),
           notificationSchedulerProvider.overrideWithValue(scheduler),
         ],

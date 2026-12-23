@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:familymed/core/database/app_database.dart';
-import 'package:familymed/core/notifications/notification_scheduler.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
 import 'package:familymed/features/doses/presentation/dose_action_screen.dart';
@@ -9,6 +8,7 @@ import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _OfflineTransport implements SyncTransport {
@@ -16,23 +16,6 @@ class _OfflineTransport implements SyncTransport {
   Future<DoseProjection> submit(SyncOperationEnvelope operation) {
     throw Exception('offline');
   }
-}
-
-class _FakeScheduler implements NotificationScheduler {
-  @override
-  Future<void> cancelDose(String doseId) async {}
-
-  @override
-  Future<bool> requestPermission() async => true;
-
-  @override
-  Future<void> reconcile(List<DoseProjection> doses) async {}
-
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {}
 }
 
 Future<DoseRepository> _repository({
@@ -82,7 +65,7 @@ Future<DoseRepository> _repository({
   return DoseRepository(
     database: db,
     syncCoordinator: SyncCoordinator(database: db, transport: _OfflineTransport()),
-    notificationScheduler: _FakeScheduler(),
+    refreshReminders: () async {},
     idFactory: () => 'action-1',
   );
 }
@@ -98,11 +81,11 @@ void main() {
         scheduledAt: DateTime.now().toUtc().add(offset),
       );
       await tester.pumpWidget(
-        MaterialApp(
+        ProviderScope(child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: DoseActionScreen(doseId: 'dose-1', repository: repository),
-        ),
+        )),
       );
       await tester.pumpAndSettle();
       final snooze = tester.widget<OutlinedButton>(
@@ -115,7 +98,7 @@ void main() {
   testWidgets('pending dose shows confirmation-safe actions', (tester) async {
     final repository = await _repository();
     await tester.pumpWidget(
-      MaterialApp(
+      ProviderScope(child: MaterialApp(
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -127,7 +110,7 @@ void main() {
           doseId: 'dose-1',
           repository: repository,
         ),
-      ),
+      )),
     );
     await tester.pumpAndSettle();
 
@@ -146,7 +129,7 @@ void main() {
       snoozedUntil: DateTime.utc(2026, 9, 23, 14, 15),
     );
     await tester.pumpWidget(
-      MaterialApp(
+      ProviderScope(child: MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: const [
           AppLocalizations.delegate,
@@ -159,7 +142,7 @@ void main() {
           doseId: 'dose-1',
           repository: repository,
         ),
-      ),
+      )),
     );
     await tester.pumpAndSettle();
 

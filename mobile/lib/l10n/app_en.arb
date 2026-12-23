@@ -380,5 +380,20 @@
     }
   },
   "rxDuplicateBody": "This person already has a medicine with this name. Adding it again can cause double reminders. If this is the same medicine, go back and remove it from this review.",
-  "rxDuplicateAdd": "Add anyway"
+  "rxDuplicateAdd": "Add anyway",
+  "repeatRemindersTitle": "Remind again",
+  "repeatRemindersBody": "If nobody answers, remind again after 10 and 20 minutes.",
+  "howOften": "How often",
+  "repeatDaily": "Every day",
+  "repeatWeekdays": "Certain days of the week",
+  "repeatInterval": "Every few days",
+  "chooseDays": "Choose the days",
+  "chooseDaysError": "Choose at least one day.",
+  "everyNDays": "Every {count} days",
+  "intervalFrom": "First dose on",
+  "fewerDays": "Fewer days",
+  "moreDays": "More days",
+  "@everyNDays": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
+  "comingDoseDays": "Dose days: {dates}…",
+  "@comingDoseDays": {"placeholders": {"dates": {"type": "String"}}}
 }

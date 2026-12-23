@@ -1,5 +1,7 @@
 import 'package:familymed/core/notifications/notification_providers.dart';
 import 'package:familymed/core/notifications/notification_scheduler.dart';
+import 'package:familymed/core/notifications/reminder_coordinator.dart';
+import 'package:familymed/core/notifications/reminder_settings.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +17,7 @@ class ReminderCheckCard extends ConsumerWidget {
     if (diagnostics == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final status = ref.watch(reminderStatusProvider);
+    final settings = ref.watch(reminderSettingsProvider).valueOrNull;
 
     return Card(
       key: const Key('reminderCheckCard'),
@@ -23,18 +26,20 @@ class ReminderCheckCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.ctReminderCheckTitle,
-                style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              l10n.ctReminderCheckTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 4),
-            Text(l10n.ctReminderCheckBody,
-                style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              l10n.ctReminderCheckBody,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
             status.when(
               loading: () => const LinearProgressIndicator(),
-              error: (_, _) => Text(
-                l10n.networkError,
-                key: const Key('reminderCheckError'),
-              ),
+              error: (_, _) =>
+                  Text(l10n.networkError, key: const Key('reminderCheckError')),
               data: (value) {
                 if (value == null) return const SizedBox.shrink();
                 return _StatusRows(
@@ -52,9 +57,20 @@ class ReminderCheckCard extends ConsumerWidget {
                 );
               },
             ),
+            if (settings != null)
+              SwitchListTile(
+                key: const Key('repeatRemindersSwitch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.repeatRemindersTitle),
+                subtitle: Text(l10n.repeatRemindersBody),
+                value: settings.repeatUntilAnswered,
+                onChanged: (value) => _setRepeat(ref, value),
+              ),
             const SizedBox(height: 8),
-            Text(l10n.ctBatteryHint,
-                style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              l10n.ctBatteryHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               key: const Key('sendTestReminderButton'),
@@ -65,9 +81,11 @@ class ReminderCheckCard extends ConsumerWidget {
                 final sent = await _sendTest(ref, diagnostics, l10n);
                 messenger.showSnackBar(
                   SnackBar(
-                    content: Text(sent
-                        ? l10n.ctTestReminderSent
-                        : l10n.ctTestReminderFailed),
+                    content: Text(
+                      sent
+                          ? l10n.ctTestReminderSent
+                          : l10n.ctTestReminderFailed,
+                    ),
                   ),
                 );
               },
@@ -76,6 +94,13 @@ class ReminderCheckCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _setRepeat(WidgetRef ref, bool value) async {
+    final reminders = ref.read(reminderCoordinatorProvider);
+    await ref.read(reminderSettingsStoreProvider).setRepeatUntilAnswered(value);
+    ref.invalidate(reminderSettingsProvider);
+    await reminders.refreshFromCache();
   }
 
   Future<bool> _sendTest(

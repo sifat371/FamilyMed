@@ -33,9 +33,6 @@ class _Scheduler implements NotificationScheduler {
   final started = Completer<void>();
 
   @override
-  Future<void> cancelDose(String doseId) async {}
-
-  @override
   Future<bool> requestPermission() async => true;
 
   @override
@@ -44,12 +41,6 @@ class _Scheduler implements NotificationScheduler {
     if (gate != null) await gate!.future;
     reconciled = List<DoseProjection>.from(doses);
   }
-
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {}
 }
 
 DoseProjection _dose() {
