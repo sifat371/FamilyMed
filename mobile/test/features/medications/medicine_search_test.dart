@@ -5,6 +5,7 @@ import 'package:familymed/features/medications/data/medicine_search_repository.d
 import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/medications/presentation/add_manual_medication_screen.dart';
+import 'package:familymed/features/medications/presentation/edit_medication_screen.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +33,65 @@ class _ScriptedSearch implements MedicineSearchRepository {
 }
 
 void main() {
+  group('EditMedicationScreen suggestions', () {
+    Widget host(MedicineSearchRepository search) {
+      return ProviderScope(
+        overrides: [
+          medicineSearchRepositoryProvider.overrideWithValue(search),
+          medicationRepositoryProvider.overrideWithValue(
+            _EditMedicationRepository(),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: const EditMedicationScreen(
+            memberId: 'member-1',
+            medicationId: 'med-1',
+          ),
+        ),
+      );
+    }
+
+    testWidgets('loading the existing medicine does not trigger a search',
+        (tester) async {
+      final repo = _ScriptedSearch((_) async => [_napa()]);
+      await tester.pumpWidget(host(repo));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(repo.queries, isEmpty);
+      expect(find.byKey(const Key('medicineSuggestions')), findsNothing);
+    });
+
+    testWidgets('typing suggests, and picking fills editable fields',
+        (tester) async {
+      final repo = _ScriptedSearch((_) async => [_napa()]);
+      await tester.pumpWidget(host(repo));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('editMedicationName')),
+        'nap',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.byKey(const Key('medicineSuggestions')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('medicineSuggestion-m-napa')));
+      await tester.pump();
+      expect(find.text('Napa'), findsWidgets);
+      await tester.enterText(
+        find.byKey(const Key('editMedicationStrength')),
+        '250 mg',
+      );
+      await tester.pump();
+      expect(find.text('250 mg'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('MedicineSearchController', () {
     test('drops a slow response for an older query', () async {
       final slow = Completer<List<MedicineSuggestion>>();
@@ -187,6 +247,21 @@ void main() {
       expect(find.text('My own medicine'), findsOneWidget);
     });
   });
+}
+
+class _EditMedicationRepository extends _UnusedMedicationRepository {
+  @override
+  Future<MemberMedication> getMedication(String id) async => MemberMedication(
+        id: id,
+        familyMemberId: 'member-1',
+        medicineMasterId: null,
+        displayName: 'Existing medicine',
+        strength: '10 mg',
+        dosageForm: 'tablet',
+        status: 'active',
+        startDate: DateTime(2026, 12, 1),
+        endDate: null,
+      );
 }
 
 class _UnusedMedicationRepository implements MedicationRepository {

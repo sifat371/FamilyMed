@@ -14,4 +14,7 @@ Google requires a health apps declaration for apps in health categories. Answer 
 - Test account: use only fictional records. Describe the reminder check on the Me screen and the test reminder button.
 - Medication suggestions come from a medicine list. Suggestions are never activated without user confirmation.
 
+## Exact alarm permission
+The app declares `SCHEDULE_EXACT_ALARM` only, not `USE_EXACT_ALARM`. Play's exact-alarm policy (https://support.google.com/googleplay/android-developer/answer/16558241) allows `USE_EXACT_ALARM` only for alarm, timer and calendar apps. See PERMISSIONS.md.
+
 Verify the current Console wording and any new questions before submitting.

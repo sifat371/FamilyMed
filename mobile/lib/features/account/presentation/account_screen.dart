@@ -111,6 +111,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     if (_saving || _deleting) return;
     final l10n = AppLocalizations.of(context);
     final googleOnly = ref.read(authControllerProvider).user?.hasPassword == false;
+    if (googleOnly && !ref.read(googleSignInEnabledProvider)) {
+      // This build cannot obtain a Google token, so do not start a deletion
+      // that is bound to fail. Point the user to the public deletion help.
+      setState(() => _error = l10n.ctGoogleOnlyDeleteUnavailable);
+      try {
+        final destination = Uri.parse(apiBaseUrl)
+            .replace(path: '/account-deletion', query: null);
+        await launchUrl(destination, mode: LaunchMode.externalApplication);
+      } on Object {
+        // The explanation above already tells the user what to do.
+      }
+      return;
+    }
     String? password;
     if (googleOnly) {
       final approved = await showDialog<bool>(
