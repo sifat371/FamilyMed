@@ -1,4 +1,5 @@
 import 'package:familymed/features/prescriptions/ocr/ocr_row_grouping.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 class PrescriptionOcrResult {
@@ -48,3 +49,7 @@ class MlKitPrescriptionTextReader implements PrescriptionTextReader {
     }
   }
 }
+
+final prescriptionTextReaderProvider = Provider<PrescriptionTextReader>((ref) {
+  return const MlKitPrescriptionTextReader();
+});
