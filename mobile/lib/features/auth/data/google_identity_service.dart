@@ -6,6 +6,15 @@ const googleWebClientId = String.fromEnvironment(
   defaultValue: '',
 );
 
+/// Google buttons are hidden unless a client ID was supplied at build time, so
+/// they never show a sign-in that cannot succeed.
+const bool googleSignInConfigured = googleWebClientId != '';
+
+/// Overridable in tests; production reads the build-time value above.
+final googleSignInEnabledProvider = Provider<bool>(
+  (ref) => googleSignInConfigured,
+);
+
 abstract interface class GoogleIdentityService {
   Future<String> getIdToken();
   Future<void> signOut();

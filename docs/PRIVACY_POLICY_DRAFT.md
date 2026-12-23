@@ -2,7 +2,7 @@
 
 **Release blocker:** Replace the contact details and confirm the actual hosting, backup, deletion and retention practices with the app owner BEFORE displaying this as a final privacy policy or entering a Play Store URL.
 
-Last drafted: 2026-10-10
+Last drafted: 2026-10-10. Updated: 2026-12-23 for the closed-testing release (see docs/release/).
 
 FamilyMed is a medication-care organization and reminder app. It is not a medical diagnostic service, and reminder records are not a substitute for advice from a qualified healthcare professional.
 
@@ -12,8 +12,17 @@ FamilyMed is a medication-care organization and reminder app. It is not a medica
 - Medicines, strengths/forms, schedules, dose status and the date/time of recording actions.
 - Notification choices and app data necessary to display reminders and sync records.
 
+## Prescription photos and cloud reading (optional)
+If you choose to scan a prescription, the photo is stored on our server with the scan record. Text is read on your phone first. Cloud reading by an AI model (Anthropic Claude) is used only for a specific scan after you consent to that scan. Nothing is sent to the AI provider without that consent. The owner must confirm whether this option is enabled for your release.
+
 ## Why we use information
-We process this information to authenticate accounts, organize medication-care records, display dose history, and schedule relevant reminders. We do not need prescription images for the current manually-entered V1 workflow. We do not claim to diagnose illness or independently prescribe medication.
+We process this information to authenticate accounts, organize medication-care records, display dose history, and schedule relevant reminders. We do not claim to diagnose illness, recommend doses, or independently prescribe medication. The app is not medical advice.
+
+## Reminders and phone permissions
+Notifications let reminders appear. Exact alarms let them arrive at the chosen minute; if you do not allow exact alarms, reminders still arrive with a small delay. The Me screen shows both states. Notifications hide medicine and family names on the lock screen.
+
+## Medicine suggestions
+Typing a medicine name can show suggestions from our medicine list. Suggestions are sent to our server as the text you typed. They are never saved as your medicine until you confirm them.
 
 ## Where the information is processed
 FamilyMed's Android app stores account-scoped local caches, while its FastAPI server stores account and family-care data in PostgreSQL. The production server provider and region must be stated here once confirmed. A hosting vendor processes data to provide the service. Verify the actual subprocessors before publication.
@@ -27,6 +36,9 @@ Android-to-production-API communication must use HTTPS. Password hashes and acce
 ## Notifications
 The Android app may ask permission to deliver medication notifications and schedule alarms. These permissions support medication reminders, and users may change permissions through Android settings.
 
+## Account deletion
+You can delete your account from the Me screen in the app, or by using the web page at /account-deletion on our service.
+
 ## Retention and account deletion
 **MUST CONFIRM BEFORE PUBLICATION:** State how long account and family-care records, server backups, operational logs, and local mobile caches remain. Provide both an accessible in-app account-deletion path and a publicly available web resource for users who have uninstalled the app. Respond to authenticated deletion requests and ensure associated data is deleted or disclose legally necessary retention.
 
@@ -34,6 +46,6 @@ The Android app may ask permission to deliver medication notifications and sched
 **MUST CONFIRM BEFORE PUBLICATION:** State the intended age group and whether caregivers may enter dependent minors' care records, with appropriate safeguards. Do not designate the app for children without the corresponding compliance work.
 
 ## Changes and contact
-The owner will update this policy if FamilyMed's functionality or processing practices materially change. Support/privacy inquiries: **[APP OWNER MUST CONFIRM PUBLIC SUPPORT EMAIL]**.
+The owner will update this policy if FamilyMed's functionality or processing practices materially change. Support/privacy inquiries: **[APP OWNER MUST CONFIRM PUBLIC SUPPORT EMAIL]**. The app shows the support address only when one is configured at build time.
 
 **Do not deploy this draft as a completed policy.**

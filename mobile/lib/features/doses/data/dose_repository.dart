@@ -86,7 +86,11 @@ class DoseRepository {
     );
     final dose = await cachedDose(doseId);
     if (dose != null) {
-      await _notificationScheduler.snoozeDose(dose);
+      // The alarm must move to the snoozed time; the cached dose still holds
+      // the original reminder time, which is already in the past.
+      await _notificationScheduler.snoozeDose(
+        dose.copyWith(effectiveReminderAt: snoozedUntil.toUtc()),
+      );
     }
     await _syncCoordinator.drain();
   }

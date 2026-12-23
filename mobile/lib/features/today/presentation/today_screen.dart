@@ -94,9 +94,22 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Text(
-                        l10n.todayTitle,
-                        style: Theme.of(context).textTheme.headlineMedium,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            greetingForTime(l10n, DateTime.now()),
+                            key: const Key('todayGreeting'),
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          Text(
+                            MaterialLocalizations.of(context)
+                                .formatFullDate(DateTime.now()),
+                            key: const Key('todayDateLine'),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: FamilyMedColors.textSecondary),
+                          ),
+                        ],
                       ),
                     ),
                     FamilyMedPill(label: l10n.familyCare),
@@ -196,4 +209,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
+}
+
+/// Time-of-day greeting for the Today header.
+String greetingForTime(AppLocalizations l10n, DateTime now) {
+  if (now.hour < 12) return l10n.ctGreetingMorning;
+  if (now.hour < 17) return l10n.ctGreetingAfternoon;
+  return l10n.ctGreetingEvening;
 }

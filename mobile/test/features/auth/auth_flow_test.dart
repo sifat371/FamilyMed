@@ -164,9 +164,11 @@ ProviderContainer makeContainer({
   FakeTokenStore? tokenStore,
   FakeAuthRepository? authRepository,
   List<FamilyMember> members = const [],
+  bool googleEnabled = true,
 }) {
   return ProviderContainer(
     overrides: [
+      googleSignInEnabledProvider.overrideWithValue(googleEnabled),
       tokenStoreProvider.overrideWithValue(tokenStore ?? FakeTokenStore()),
       authRepositoryProvider.overrideWithValue(
         authRepository ?? FakeAuthRepository(),
@@ -214,6 +216,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(currentPath(container), '/welcome');
     expect(find.text('Exit FamilyMed?'), findsNothing);
+  });
+
+  testWidgets('Google buttons are hidden when no client ID is built in',
+      (tester) async {
+    final container = makeContainer(googleEnabled: false);
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+    container.read(routerProvider).go('/login');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('googleSignInButton')), findsNothing);
+    container.read(routerProvider).go('/register');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('googleSignInButton')), findsNothing);
   });
 
   testWidgets('Google sign-in works without password form input', (tester) async {
