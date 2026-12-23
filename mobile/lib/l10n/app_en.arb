@@ -14,6 +14,8 @@
   "ctTestReminderBody": "If you can see this, medicine reminders can reach you.",
   "ctTestReminderSent": "Test reminder sent.",
   "ctTestReminderFailed": "Could not send the test reminder. Check notification permission.",
+  "ctMedicineSuggestionsLabel": "Suggestions from the medicine list",
+  "ctMedicineSuggestionHint": "Tap a suggestion to fill the fields. You can still edit them, or type your own name.",
   "careTimezoneHelp": "Used for new routines. Existing routines keep their saved timezone.",
   "meTab": "Me",
   "accountDetails": "Your account",
