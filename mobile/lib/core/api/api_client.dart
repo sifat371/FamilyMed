@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:familymed/core/api/api_config.dart';
 import 'package:familymed/core/api/api_error.dart';
@@ -57,6 +59,35 @@ class ApiClient {
         path,
         data: data,
         options: Options(extra: {'skipAuth': skipAuth}),
+      );
+      activityEvents?.notifySuccess();
+      return response;
+    } on DioException catch (error) {
+      throw ApiError.fromDio(error);
+    }
+  }
+
+  Future<Uint8List> getBytes(String path) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        options: Options(
+          responseType: ResponseType.bytes,
+          extra: {'skipAuth': false},
+        ),
+      );
+      activityEvents?.notifySuccess();
+      return Uint8List.fromList(response.data ?? const <int>[]);
+    } on DioException catch (error) {
+      throw ApiError.fromDio(error);
+    }
+  }
+
+  Future<Response<T>> delete<T>(String path) async {
+    try {
+      final response = await _dio.delete<T>(
+        path,
+        options: Options(extra: {'skipAuth': false}),
       );
       activityEvents?.notifySuccess();
       return response;
