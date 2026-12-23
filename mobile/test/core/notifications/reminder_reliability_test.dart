@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:familymed/core/notifications/notification_providers.dart';
 import 'package:familymed/core/notifications/notification_scheduler.dart';
 import 'package:familymed/core/notifications/reminder_check_card.dart';
