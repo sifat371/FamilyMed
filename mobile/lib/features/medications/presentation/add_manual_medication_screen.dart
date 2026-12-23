@@ -1,6 +1,6 @@
 import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
-import 'package:familymed/features/medications/data/medicine_search_repository.dart';
+import 'package:familymed/features/medications/presentation/medicine_suggestions.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +18,16 @@ class AddManualMedicationScreen extends ConsumerStatefulWidget {
 }
 
 class _AddManualMedicationScreenState
-    extends ConsumerState<AddManualMedicationScreen> {
+    extends ConsumerState<AddManualMedicationScreen>
+    with MedicineSuggestionsMixin<AddManualMedicationScreen> {
+  @override
+  TextEditingController get medicineNameController => _nameController;
+  @override
+  TextEditingController get medicineStrengthController => _strengthController;
+  @override
+  TextEditingController get medicineDosageFormController =>
+      _dosageFormController;
+
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _strengthController = TextEditingController();
@@ -29,47 +38,16 @@ class _AddManualMedicationScreenState
   final String _creationId = const Uuid().v4();
   bool _submitting = false;
   String? _errorMessage;
-  List<MedicineSuggestion> _suggestions = const [];
-  // Set while a suggestion is being applied, so filling the fields does not
-  // start another search.
-  bool _applyingSuggestion = false;
-  late final MedicineSearchController _search;
-
   @override
   void initState() {
     super.initState();
     _startDateController.text = _dateOnly(DateTime.now());
-    _search = MedicineSearchController(
-      repository: ref.read(medicineSearchRepositoryProvider),
-      onResults: (results) {
-        if (!mounted) return;
-        setState(() => _suggestions = results);
-      },
-    );
-    _nameController.addListener(_onNameChanged);
-  }
-
-  void _onNameChanged() {
-    if (_applyingSuggestion) return;
-    _search.query(_nameController.text);
-  }
-
-  void _applySuggestion(MedicineSuggestion suggestion) {
-    _search.cancel();
-    _applyingSuggestion = true;
-    setState(() {
-      _nameController.text = suggestion.brandName;
-      _strengthController.text = suggestion.strength ?? '';
-      _dosageFormController.text = suggestion.dosageForm ?? '';
-      _suggestions = const [];
-    });
-    _applyingSuggestion = false;
+    initSuggestions();
   }
 
   @override
   void dispose() {
-    _search.dispose();
-    _nameController.removeListener(_onNameChanged);
+    disposeSuggestions();
     _nameController.dispose();
     _strengthController.dispose();
     _dosageFormController.dispose();
@@ -203,11 +181,7 @@ class _AddManualMedicationScreenState
                     return null;
                   },
                 ),
-                if (_suggestions.isNotEmpty)
-                  _SuggestionList(
-                    suggestions: _suggestions,
-                    onPick: _applySuggestion,
-                  ),
+                suggestionPanel(),
                 const SizedBox(height: 16),
                 TextFormField(
                   key: const Key('medicationStrength'),
@@ -288,54 +262,3 @@ class _AddManualMedicationScreenState
 }
 
 
-class _SuggestionList extends StatelessWidget {
-  const _SuggestionList({required this.suggestions, required this.onPick});
-
-  final List<MedicineSuggestion> suggestions;
-  final ValueChanged<MedicineSuggestion> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Card(
-      key: const Key('medicineSuggestions'),
-      margin: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(
-              l10n.ctMedicineSuggestionsLabel,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text(
-              l10n.ctMedicineSuggestionHint,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          for (final suggestion in suggestions)
-            ListTile(
-              key: Key('medicineSuggestion-${suggestion.id}'),
-              dense: true,
-              title: Text(suggestion.brandName),
-              subtitle: Text(
-                [
-                  if (suggestion.strength?.isNotEmpty ?? false)
-                    suggestion.strength!,
-                  if (suggestion.dosageForm?.isNotEmpty ?? false)
-                    suggestion.dosageForm!,
-                  if (suggestion.genericName?.isNotEmpty ?? false)
-                    suggestion.genericName!,
-                ].join(' · '),
-              ),
-              onTap: () => onPick(suggestion),
-            ),
-        ],
-      ),
-    );
-  }
-}

@@ -1,5 +1,6 @@
 import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
+import 'package:familymed/features/medications/presentation/medicine_suggestions.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +21,16 @@ class EditMedicationScreen extends ConsumerStatefulWidget {
       _EditMedicationScreenState();
 }
 
-class _EditMedicationScreenState extends ConsumerState<EditMedicationScreen> {
+class _EditMedicationScreenState extends ConsumerState<EditMedicationScreen>
+    with MedicineSuggestionsMixin<EditMedicationScreen> {
+  @override
+  TextEditingController get medicineNameController => _nameController;
+  @override
+  TextEditingController get medicineStrengthController => _strengthController;
+  @override
+  TextEditingController get medicineDosageFormController =>
+      _dosageFormController;
+
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _strengthController = TextEditingController();
@@ -35,6 +45,7 @@ class _EditMedicationScreenState extends ConsumerState<EditMedicationScreen> {
   @override
   void initState() {
     super.initState();
+    initSuggestions();
     Future<void>.microtask(_load);
   }
 
@@ -44,9 +55,11 @@ class _EditMedicationScreenState extends ConsumerState<EditMedicationScreen> {
           .read(medicationRepositoryProvider)
           .getMedication(widget.medicationId);
       if (!mounted) return;
-      _nameController.text = medication.displayName;
-      _strengthController.text = medication.strength ?? '';
-      _dosageFormController.text = medication.dosageForm ?? '';
+      fillWithoutSearch(() {
+        _nameController.text = medication.displayName;
+        _strengthController.text = medication.strength ?? '';
+        _dosageFormController.text = medication.dosageForm ?? '';
+      });
       _startDateController.text = _dateOnly(medication.startDate);
       _endDateController.text =
           medication.endDate == null ? '' : _dateOnly(medication.endDate!);
@@ -60,6 +73,7 @@ class _EditMedicationScreenState extends ConsumerState<EditMedicationScreen> {
 
   @override
   void dispose() {
+    disposeSuggestions();
     _nameController.dispose();
     _strengthController.dispose();
     _dosageFormController.dispose();
@@ -195,6 +209,7 @@ class _EditMedicationScreenState extends ConsumerState<EditMedicationScreen> {
                                 ? l10n.requiredFieldError
                                 : null,
                       ),
+                      suggestionPanel(),
                       const SizedBox(height: 16),
                       TextFormField(
                         key: const Key('editMedicationStrength'),
