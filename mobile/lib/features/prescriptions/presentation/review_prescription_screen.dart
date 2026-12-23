@@ -8,6 +8,7 @@ import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/data/medicine_search_repository.dart';
+import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/prescriptions/presentation/prescription_errors.dart';
@@ -259,6 +260,8 @@ class _ReviewPrescriptionScreenState
       _setBusy(card, false, error: l10n.invalidDateRange);
       return;
     }
+    if (!await _confirmIfDuplicate(name)) return;
+    if (!mounted || card.busy || card.extraction.isConfirmed) return;
     _setBusy(card, true);
     try {
       final result = await ref
@@ -286,6 +289,47 @@ class _ReviewPrescriptionScreenState
     } on ApiError catch (error) {
       _onCardError(card, error);
     }
+  }
+
+  /// Scanning the same paper twice must not quietly double someone's reminders.
+  Future<bool> _confirmIfDuplicate(String name) async {
+    final memberId = _memberId;
+    if (memberId == null) return true;
+    final List<MemberMedication> current;
+    try {
+      current = await ref.read(memberMedicationsProvider(memberId).future);
+    } on Object {
+      return true; // The check is a courtesy; confirming reports its own errors.
+    }
+    if (!mounted) return false;
+    final wanted = name.toLowerCase();
+    final exists = current.any(
+      (item) =>
+          item.status != 'ended' &&
+          item.displayName.trim().toLowerCase() == wanted,
+    );
+    if (!exists) return true;
+    final l10n = AppLocalizations.of(context);
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.rxDuplicateTitle(name)),
+        content: Text(l10n.rxDuplicateBody),
+        actions: [
+          TextButton(
+            key: const Key('addDuplicate'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.rxDuplicateAdd),
+          ),
+          FilledButton(
+            key: const Key('cancelDuplicate'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.rxDailyGoBack),
+          ),
+        ],
+      ),
+    );
+    return answer ?? false;
   }
 
   Future<void> _reject(_CardState card) async {

@@ -55,6 +55,14 @@ class _Family implements FamilyRepository {
 }
 
 class _Medications implements MedicationRepository {
+  _Medications([this.current = const []]);
+
+  final List<MemberMedication> current;
+
+  @override
+  Future<List<MemberMedication>> listMedications(String memberId) async =>
+      current;
+
   @override
   Future<MemberMedication> getMedication(String id) async => MemberMedication(
     id: id,
@@ -179,6 +187,7 @@ class _Search implements MedicineSearchRepository {
 }
 
 Widget _app({
+  _Medications? medications,
   required FakePrescriptionRepository repository,
   required String initial,
   _Schedules? schedules,
@@ -217,7 +226,9 @@ Widget _app({
     overrides: [
       prescriptionRepositoryProvider.overrideWithValue(repository),
       familyRepositoryProvider.overrideWithValue(_Family()),
-      medicationRepositoryProvider.overrideWithValue(_Medications()),
+      medicationRepositoryProvider.overrideWithValue(
+        medications ?? _Medications(),
+      ),
       scheduleRepositoryProvider.overrideWithValue(schedules ?? _Schedules()),
       medicineSearchRepositoryProvider.overrideWithValue(_Search()),
       tokenStoreProvider.overrideWithValue(_Tokens()),
@@ -426,6 +437,48 @@ void main() {
       reason: 'pending medicine blocks Continue',
     );
   });
+
+  for (final (status, warns) in [('active', true), ('ended', false)]) {
+    testWidgets('a medicine already $status ${warns ? 'warns' : 'adds'}', (
+      tester,
+    ) async {
+      _tall(tester);
+      final repo = FakePrescriptionRepository(extractions: [extraction()]);
+      await tester.pumpWidget(
+        _app(
+          repository: repo,
+          initial: '/prescriptions/rx-1/review',
+          medications: _Medications([
+            MemberMedication(
+              id: 'old',
+              familyMemberId: 'member-1',
+              medicineMasterId: null,
+              displayName: 'metformin ',
+              strength: '500 mg',
+              dosageForm: 'tablet',
+              status: status,
+              startDate: DateTime(2026, 12, 1),
+              endDate: null,
+            ),
+          ]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'confirm-ext-1');
+
+      if (!warns) {
+        expect(repo.confirmCreationIds.length, 1);
+        return;
+      }
+      expect(repo.confirmCreationIds, isEmpty);
+      await _tapKey(tester, 'cancelDuplicate');
+      expect(repo.confirmCreationIds, isEmpty);
+
+      await _tapKey(tester, 'confirm-ext-1');
+      await _tapKey(tester, 'addDuplicate');
+      expect(repo.confirmCreationIds.length, 1);
+    });
+  }
 
   testWidgets('confirming one medicine unblocks Continue and counts update', (
     tester,

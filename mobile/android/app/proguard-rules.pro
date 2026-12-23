@@ -12,3 +12,10 @@
 -dontwarn com.google.mlkit.vision.text.japanese.**
 -dontwarn com.google.mlkit.vision.text.korean.**
 -keep class com.google.mlkit.vision.text.** { *; }
+
+# ML Kit finds its start-up registrars by name in the manifest and creates them
+# by reflection. Without their constructors the release app crashes on launch,
+# which no debug build or unit test shows.
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    <init>();
+}

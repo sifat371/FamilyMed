@@ -370,5 +370,15 @@
     }
   },
   "rxSaveAsDaily": "Save as daily",
-  "rxDailyGoBack": "Go back"
+  "rxDailyGoBack": "Go back",
+  "rxDuplicateTitle": "{name} is already on the list",
+  "@rxDuplicateTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rxDuplicateBody": "This person already has a medicine with this name. Adding it again can cause double reminders. If this is the same medicine, go back and remove it from this review.",
+  "rxDuplicateAdd": "Add anyway"
 }
