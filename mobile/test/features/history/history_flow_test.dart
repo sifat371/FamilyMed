@@ -114,9 +114,8 @@ void main() {
 
     expect(find.text('Marked adherence'), findsOneWidget);
     expect(find.text('50%'), findsOneWidget);
-    expect(find.text('Missed'), findsOneWidget);
-    expect(find.text('Corrected'), findsOneWidget);
-    expect(find.text('Correct record'), findsOneWidget);
+    expect(find.text('Corrected: Missed → Taken'), findsOneWidget);
+    expect(find.byTooltip('Correct record'), findsOneWidget);
   });
 
   testWidgets('history correction works with a fresh empty Today cache', (

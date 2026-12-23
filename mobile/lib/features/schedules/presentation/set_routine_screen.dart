@@ -327,7 +327,19 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                   children: [
                     if (_initializing) const LinearProgressIndicator(),
+                    if (widget.progressLabel != null) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FamilyMedPill(label: widget.progressLabel!),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    Text(
+                      l10n.setRoutine,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
                     if (_medication != null) ...[
+                      const SizedBox(height: 16),
                       FamilyMedSoftCard(
                         color: widget.sourceNote == null
                             ? FamilyMedColors.primarySoft
@@ -353,17 +365,7 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
                     ],
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FamilyMedPill(label: l10n.setRoutine),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      widget.progressLabel ?? l10n.setRoutine,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
                     if (widget.prefillNotice != null) ...[
                       const SizedBox(height: 14),
                       FamilyMedSoftCard(
@@ -375,16 +377,14 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 18),
-                    FamilyMedSoftCard(
-                      child: Text(
-                        l10n.reminderPrescriptionDisclaimer,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: FamilyMedColors.primary,
-                        ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.reminderPrescriptionDisclaimer,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: FamilyMedColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -582,6 +582,8 @@ class _RoutineRowFields extends StatelessWidget {
     }
   }
 
+  static const _padding = EdgeInsets.symmetric(horizontal: 12, vertical: 16);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -591,7 +593,7 @@ class _RoutineRowFields extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            flex: 2,
+            flex: 9,
             child: InkWell(
               key: Key('routineTime$index'),
               onTap: () => _pickTime(context),
@@ -599,6 +601,7 @@ class _RoutineRowFields extends StatelessWidget {
               child: InputDecorator(
                 decoration: InputDecoration(
                   labelText: l10n.reminderTime,
+                  contentPadding: _padding,
                   suffixIcon: const Icon(Icons.schedule),
                 ),
                 child: Text(
@@ -610,12 +613,16 @@ class _RoutineRowFields extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
+            flex: 5,
             child: TextFormField(
               controller: row.quantity,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: InputDecoration(labelText: l10n.quantity),
+              decoration: InputDecoration(
+                labelText: l10n.quantity,
+                contentPadding: _padding,
+              ),
               validator: (value) {
                 final parsed = double.tryParse(value?.trim() ?? '');
                 return parsed != null && parsed > 0
@@ -626,9 +633,13 @@ class _RoutineRowFields extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
+            flex: 6,
             child: TextFormField(
               controller: row.unit,
-              decoration: InputDecoration(labelText: l10n.unitLabel),
+              decoration: InputDecoration(
+                labelText: l10n.unitLabel,
+                contentPadding: _padding,
+              ),
               validator: (value) => (value?.trim().isNotEmpty ?? false)
                   ? null
                   : l10n.requiredFieldError,

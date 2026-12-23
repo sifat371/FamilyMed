@@ -382,7 +382,7 @@ void main() {
       expect(repository.createCalls, 1);
       expect(find.text('Metformin'), findsOneWidget);
       expect(find.text('500 mg • tablet'), findsOneWidget);
-      expect(find.text('Draft'), findsOneWidget);
+      expect(find.text('No routine yet'), findsOneWidget);
     },
   );
 

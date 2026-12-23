@@ -516,9 +516,9 @@ void main() {
     router.go('/family/member-1/history');
     await tester.pumpAndSettle();
     expect(find.text('Marked adherence'), findsOneWidget);
-    expect(find.text('Correct record'), findsOneWidget);
+    expect(find.byTooltip('Correct record'), findsOneWidget);
 
-    await tester.tap(find.text('Correct record'));
+    await tester.tap(find.byTooltip('Correct record'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save correction'));
     await tester.pumpAndSettle();

@@ -2,6 +2,7 @@ import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/api/api_config.dart';
 import 'package:familymed/core/database/app_database.dart';
 import 'package:familymed/core/notifications/reminder_check_card.dart';
+import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/account/presentation/about_card.dart';
 import 'package:familymed/core/notifications/reminder_coordinator.dart';
 import 'package:familymed/features/account/data/account_deletion_repository.dart';
@@ -71,7 +72,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
 
   Future<void> _openLegalPage(String path) async {
     try {
-      final destination = Uri.parse(apiBaseUrl).replace(path: path, query: null);
+      final destination = Uri.parse(
+        apiBaseUrl,
+      ).replace(path: path, query: null);
       if (!await launchUrl(destination, mode: LaunchMode.externalApplication)) {
         throw StateError('Could not open legal information');
       }
@@ -95,15 +98,23 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       ref.read(authControllerProvider.notifier).updateCurrentUser(updated);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).googleAccountLinked)),
+          SnackBar(
+            content: Text(AppLocalizations.of(context).googleAccountLinked),
+          ),
         );
       }
     } on GoogleSignInException catch (error) {
       if (mounted && error.code != GoogleSignInExceptionCode.canceled) {
-        setState(() => _accountError = AppLocalizations.of(context).googleSignInFailed);
+        setState(
+          () => _accountError = AppLocalizations.of(context).googleSignInFailed,
+        );
       }
     } on Object {
-      if (mounted) setState(() => _accountError = AppLocalizations.of(context).googleSignInFailed);
+      if (mounted) {
+        setState(
+          () => _accountError = AppLocalizations.of(context).googleSignInFailed,
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -112,14 +123,16 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   Future<void> _deleteAccount() async {
     if (_saving || _deleting) return;
     final l10n = AppLocalizations.of(context);
-    final googleOnly = ref.read(authControllerProvider).user?.hasPassword == false;
+    final googleOnly =
+        ref.read(authControllerProvider).user?.hasPassword == false;
     if (googleOnly && !ref.read(googleSignInEnabledProvider)) {
       // This build cannot obtain a Google token, so do not start a deletion
       // that is bound to fail. Point the user to the public deletion help.
       setState(() => _accountError = l10n.ctGoogleOnlyDeleteUnavailable);
       try {
-        final destination = Uri.parse(apiBaseUrl)
-            .replace(path: '/account-deletion', query: null);
+        final destination = Uri.parse(
+          apiBaseUrl,
+        ).replace(path: '/account-deletion', query: null);
         await launchUrl(destination, mode: LaunchMode.externalApplication);
       } on Object {
         // The explanation above already tells the user what to do.
@@ -162,22 +175,24 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ? await ref.read(googleIdentityServiceProvider).getIdToken()
           : null;
       final userId = ref.read(authControllerProvider).user?.id;
-      await ref.read(accountDeletionRepositoryProvider).deleteAccount(
-        password: password,
-        googleIdToken: googleToken,
-      );
+      await ref
+          .read(accountDeletionRepositoryProvider)
+          .deleteAccount(password: password, googleIdToken: googleToken);
       try {
         if (userId != null) {
           final db = ref.read(appDatabaseProvider);
           await db.transaction(() async {
             await db.customStatement(
-              'DELETE FROM sync_operations WHERE user_id = ?', [userId],
+              'DELETE FROM sync_operations WHERE user_id = ?',
+              [userId],
             );
             await db.customStatement(
-              'DELETE FROM cached_doses WHERE user_id = ?', [userId],
+              'DELETE FROM cached_doses WHERE user_id = ?',
+              [userId],
             );
             await db.customStatement(
-              'DELETE FROM cached_today_members WHERE user_id = ?', [userId],
+              'DELETE FROM cached_today_members WHERE user_id = ?',
+              [userId],
             );
           });
         }
@@ -209,23 +224,42 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text(
-                l10n.accountDetails,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: ListTile(
-                  title: Text(l10n.emailLabel),
-                  subtitle: Text(user?.email ?? ''),
+              FamilyMedSoftCard(
+                child: Row(
+                  children: [
+                    FamilyMedAvatar(
+                      name: user?.name ?? '',
+                      size: 52,
+                      onSoftCard: true,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user?.name ?? '',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          Text(
+                            user?.email ?? '',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               TextFormField(
                 key: const Key('accountName'),
                 controller: _name,
                 enabled: !_saving,
-                decoration: InputDecoration(labelText: l10n.nameLabel),
+                decoration: InputDecoration(
+                  labelText: l10n.nameLabel,
+                  counterText: '',
+                ),
                 maxLength: 120,
                 validator: (value) => value == null || value.trim().isEmpty
                     ? l10n.requiredFieldError
@@ -279,7 +313,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                               .read(authControllerProvider.notifier)
                               .logout();
                           try {
-                            await ref.read(googleIdentityServiceProvider).signOut();
+                            await ref
+                                .read(googleIdentityServiceProvider)
+                                .signOut();
                           } on Object {
                             // FamilyMed's session has already been cleared.
                           }
@@ -303,7 +339,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               const AboutCard(),
               TextButton(
                 key: const Key('accountDeletionHelpButton'),
-                onPressed: _deleting ? null : () => _openLegalPage('/account-deletion'),
+                onPressed: _deleting
+                    ? null
+                    : () => _openLegalPage('/account-deletion'),
                 child: Text(l10n.accountDeletionHelp),
               ),
               const SizedBox(height: 12),
@@ -331,7 +369,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (ref.watch(googleSignInEnabledProvider) && user?.googleLinked == false)
+              if (ref.watch(googleSignInEnabledProvider) &&
+                  user?.googleLinked == false)
                 OutlinedButton.icon(
                   key: const Key('linkGoogleButton'),
                   onPressed: _saving || _deleting ? null : _linkGoogle,
@@ -351,7 +390,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     );
   }
 }
-
 
 class _DeleteAccountConfirmationDialog extends StatefulWidget {
   const _DeleteAccountConfirmationDialog();

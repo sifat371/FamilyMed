@@ -60,4 +60,21 @@ Plan and API contract: `docs/CLOSED_TESTING_PLAN.md`. Owner steps: `docs/release
 - Release-only bugs found and fixed: ML Kit crashed at launch; the notification icon was stripped so no reminder could be scheduled. `mobile/test/release` guards the settings, but **always run a real release build before uploading**.
 - The last fix (account errors shown next to the delete button) has a widget test and compiles in the release bundle; it was not re-run on the emulator.
 
-Not verified: a real phone, camera capture, real or handwritten prescriptions, cloud reading (no key, never called), Google sign-in, the hosted server. Known limit: routines are daily only; weekly medicines are flagged and must be skipped or knowingly saved as daily.
+Not verified: a real phone, camera capture, real or handwritten prescriptions, cloud reading (no key, never called), Google sign-in, the hosted server. The daily-only limit noted here earlier is gone, see the next section.
+
+## 2026-12-24: dependable reminders, flexible routines, calmer screens
+**Reminders and routines** (`d407847`): one reminder per person and minute, "Taken" and "Snooze" answer from the notification with the app closed, repeats after 10 and 20 minutes, daily / chosen weekdays / every N days. Migration `0006`.
+
+**Screens** (compared with the Figma file, layout language kept):
+- Today opens with what is due now and one button; taken doses fold into one quiet block; "Undo" after every answer.
+- "Mark all as taken" is not offered when the same medicine is open more than once, so one tap cannot record several doses of it.
+- Undo is a correction to `pending` (`POST /doses/{id}/correct`); both steps stay in the history.
+- History shows seven days at a glance; a correction says what the record was before.
+- Family shows today's progress; a medicine card has one main action, the rest is in its menu.
+- Tabs replace each other and Android Back returns to Today (it used to retrace every tab).
+- Bundled Inter and Hind Siliguri fonts (OFL), natural Bangla times and amounts, text contrast of at least 4.5:1.
+- `flutter test tool/render_screens_test.dart` draws the main screens in both languages, normal and small phone with 150% text, into `mobile/build/screens/` in seconds.
+
+**Checks:** backend 237 passed plus Ruff; mobile analyze clean, 351 passed. Release build on the Android 16 emulator: updated over the old version, all tabs in Bangla, "Mark all as taken" and Undo confirmed on the server.
+
+Still not verified: everything in the list above, and the 12-hour reminder top-up over real time.

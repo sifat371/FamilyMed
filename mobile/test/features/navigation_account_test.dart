@@ -103,7 +103,7 @@ void main() {
     expect(find.text('Exit FamilyMed?'), findsNothing);
   });
 
-  testWidgets('Android back follows history across all four tabs', (tester) async {
+  testWidgets('Android back leads from any tab to Today, not through old tabs', (tester) async {
     final container = fixtures.makeContainer(
       fixtures.RecordingMedicationRepository(),
       overrides: [historyRepositoryProvider.overrideWithValue(_HistoryRepository())],
@@ -130,15 +130,11 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(fixtures.currentPath(container), '/history');
-
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(fixtures.currentPath(container), '/family');
-
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
     expect(fixtures.currentPath(container), '/today');
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Exit FamilyMed?'), findsOneWidget);
   });
 
   testWidgets('Android back returns profile to family then Today', (tester) async {

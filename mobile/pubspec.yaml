@@ -41,5 +41,29 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
-    - assets/figma/
     - assets/brand/
+    - assets/fonts/OFL-Inter.txt
+    - assets/fonts/OFL-HindSiliguri.txt
+  fonts:
+    # Inter for Latin, Hind Siliguri for Bangla. Phones ship very different
+    # Bangla fonts, or thin ones. Both are under the SIL Open Font License.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: HindSiliguri
+      fonts:
+        - asset: assets/fonts/HindSiliguri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/HindSiliguri-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HindSiliguri-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/HindSiliguri-Bold.ttf
+          weight: 700

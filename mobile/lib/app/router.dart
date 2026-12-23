@@ -115,13 +115,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/history',
-            builder: (context, state) =>
-                const ExitConfirmationGuard(child: HistoryScreen()),
+            builder: (context, state) => const ExitConfirmationGuard(
+              returnTo: '/today',
+              child: HistoryScreen(),
+            ),
           ),
           GoRoute(
             path: '/me',
-            builder: (context, state) =>
-                const ExitConfirmationGuard(child: AccountScreen()),
+            builder: (context, state) => const ExitConfirmationGuard(
+              returnTo: '/today',
+              child: AccountScreen(),
+            ),
           ),
           GoRoute(
             path: '/today',
@@ -148,8 +152,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/family',
-            builder: (context, state) =>
-                const ExitConfirmationGuard(child: FamilyListScreen()),
+            builder: (context, state) => const ExitConfirmationGuard(
+              returnTo: '/today',
+              child: FamilyListScreen(),
+            ),
           ),
           GoRoute(
             path: '/family/:memberId/edit',

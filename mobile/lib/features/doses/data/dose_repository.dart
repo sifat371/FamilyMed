@@ -160,6 +160,33 @@ class DoseRepository {
     await _finish();
   }
 
+  /// Takes back answers given by mistake; the doses are open again.
+  Future<void> reopen(
+    List<String> doseIds, {
+    required DateTime occurredAt,
+  }) async {
+    for (final doseId in doseIds) {
+      final actionId = _idFactory();
+      final at = occurredAt.toUtc().toIso8601String();
+      await _queue(
+        doseId,
+        action: 'correct',
+        actionId: actionId,
+        payload: <String, dynamic>{
+          'client_action_id': actionId,
+          'occurred_at': at,
+          'new_status': 'pending',
+          'effective_at': at,
+          'reason': null,
+        },
+        optimisticStatus: 'pending',
+        clearSnooze: true,
+        clearOutcome: true,
+      );
+    }
+    await _finish();
+  }
+
   Future<DoseProjection?> cachedDose(String doseId) async {
     final row =
         await (_database.select(_database.cachedDoses)..where(
@@ -216,6 +243,7 @@ class DoseRepository {
     DateTime? missedAt,
     DateTime? effectiveReminderAt,
     bool clearSnooze = false,
+    bool clearOutcome = false,
   }) async {
     await _database.transaction(() async {
       final current =
@@ -237,9 +265,15 @@ class DoseRepository {
               snoozedUntil: clearSnooze
                   ? const Value<DateTime?>(null)
                   : Value<DateTime?>(snoozedUntil ?? current.snoozedUntil),
-              takenAt: Value<DateTime?>(takenAt ?? current.takenAt),
-              skippedAt: Value<DateTime?>(skippedAt ?? current.skippedAt),
-              missedAt: Value<DateTime?>(missedAt ?? current.missedAt),
+              takenAt: Value<DateTime?>(
+                takenAt ?? (clearOutcome ? null : current.takenAt),
+              ),
+              skippedAt: Value<DateTime?>(
+                skippedAt ?? (clearOutcome ? null : current.skippedAt),
+              ),
+              missedAt: Value<DateTime?>(
+                missedAt ?? (clearOutcome ? null : current.missedAt),
+              ),
               effectiveReminderAt: Value<DateTime>(
                 effectiveReminderAt ?? current.effectiveReminderAt,
               ),

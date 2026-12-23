@@ -10,9 +10,13 @@ import 'package:go_router/go_router.dart';
 /// A genuine page stack is never intercepted: Android Back still pops the
 /// previous screen. The guard is placed only on navigable app roots.
 class ExitConfirmationGuard extends StatefulWidget {
-  const ExitConfirmationGuard({super.key, required this.child});
+  const ExitConfirmationGuard({super.key, required this.child, this.returnTo});
 
   final Widget child;
+
+  /// Where Android Back leads instead of out of the app, such as Today from
+  /// the other tabs.
+  final String? returnTo;
 
   @override
   State<ExitConfirmationGuard> createState() => _ExitConfirmationGuardState();
@@ -58,7 +62,12 @@ class _ExitConfirmationGuardState extends State<ExitConfirmationGuard> {
       canPop: hasPreviousPage,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !GoRouter.of(context).canPop()) {
-          unawaited(_confirmExit());
+          final returnTo = widget.returnTo;
+          if (returnTo != null) {
+            context.go(returnTo);
+          } else {
+            unawaited(_confirmExit());
+          }
         }
       },
       child: widget.child,

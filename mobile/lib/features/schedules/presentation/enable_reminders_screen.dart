@@ -147,11 +147,6 @@ class _EnableRemindersScreenState extends ConsumerState<EnableRemindersScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FamilyMedPill(label: l10n.enableReminders),
-              ),
-              const SizedBox(height: 18),
               Text(
                 l10n.reminderSettings,
                 style: Theme.of(context).textTheme.headlineMedium,

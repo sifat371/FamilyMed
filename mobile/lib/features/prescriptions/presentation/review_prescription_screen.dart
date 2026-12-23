@@ -391,7 +391,7 @@ class _ReviewPrescriptionScreenState
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.rxHumanVerification)),
+      appBar: AppBar(),
       body: SafeArea(
         child: prescription.when(
           loading: () => const Center(child: CircularProgressIndicator()),

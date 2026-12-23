@@ -181,25 +181,28 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More actions'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('active medication can pause and resume', (tester) async {
     final medications = _MedicationRepository();
     await _pump(tester, medications);
 
     expect(find.text('Active'), findsOneWidget);
-    expect(find.text('Pause medicine'), findsOneWidget);
-
+    await _openMenu(tester);
     await tester.tap(find.text('Pause medicine'));
     await tester.pumpAndSettle();
 
     expect(find.text('Paused'), findsOneWidget);
-    expect(find.text('Resume medicine'), findsOneWidget);
-
+    await _openMenu(tester);
+    expect(find.text('Pause medicine'), findsNothing);
     await tester.tap(find.text('Resume medicine'));
     await tester.pumpAndSettle();
 
     expect(find.text('Active'), findsOneWidget);
-    expect(find.text('Pause medicine'), findsOneWidget);
   });
 
   testWidgets('ending medication requires confirmation and preserves card', (
@@ -208,6 +211,7 @@ void main() {
     final medications = _MedicationRepository();
     await _pump(tester, medications);
 
+    await _openMenu(tester);
     await tester.tap(find.text('End medicine'));
     await tester.pumpAndSettle();
 
@@ -223,6 +227,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ended'), findsOneWidget);
+    await _openMenu(tester);
     expect(find.text('Pause medicine'), findsNothing);
     expect(find.text('Resume medicine'), findsNothing);
   });

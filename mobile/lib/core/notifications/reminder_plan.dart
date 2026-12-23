@@ -269,7 +269,11 @@ class _ReminderText {
   }
 
   String _amount(DoseProjection dose) {
-    final amount = '${compactQuantity(dose.quantityText)} ${dose.unit}';
+    final amount = doseAmount(
+      dose.quantityText,
+      dose.unit,
+      _bn ? 'bn' : 'en',
+    );
     final meal = switch (dose.mealRelation) {
       'before_food' => _bn ? 'খাবারের আগে' : 'before food',
       'after_food' => _bn ? 'খাবারের পরে' : 'after food',

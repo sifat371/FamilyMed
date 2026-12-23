@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -278,4 +279,86 @@ void main() {
       expect((await statuses())['dose-1'], 'pending');
     });
   });
+
+  test('undo opens the doses again and queues it after the answer', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await seedDose(db);
+    await seedDose(db, id: 'dose-2');
+    final reminders = RecordingReminders(db);
+    final coordinator = SyncCoordinator(
+      database: db,
+      transport: NeverSyncTransport(),
+    );
+    addTearDown(coordinator.dispose);
+    var sequence = 0;
+    final repository = DoseRepository(
+      database: db,
+      syncCoordinator: coordinator,
+      refreshReminders: reminders.refresh,
+      idFactory: () => 'action-${++sequence}',
+    );
+    final now = DateTime.now().toUtc();
+    await repository.markAllTaken(['dose-1', 'dose-2'], occurredAt: now);
+    await repository.reopen(['dose-1', 'dose-2'], occurredAt: now);
+
+    // The reminders are set again for both.
+    expect(
+      reminders.seen.last.values,
+      everyElement(startsWith('pending 2026-09-23T14:00')),
+    );
+    final undo = (await db.select(db.syncOperations).get())
+        .where((item) => item.action == 'correct')
+        .toList();
+    expect(undo, hasLength(2));
+    expect((jsonDecode(undo.first.payloadJson) as Map)['new_status'], 'pending');
+  });
+
+  test('a late reply to the answer does not bring back an undone dose', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await seedDose(db);
+    final transport = _SlowTransport();
+    final coordinator = SyncCoordinator(database: db, transport: transport);
+    addTearDown(coordinator.dispose);
+    var sequence = 0;
+    final repository = DoseRepository(
+      database: db,
+      syncCoordinator: coordinator,
+      refreshReminders: () async {},
+      idFactory: () => 'action-${++sequence}',
+    );
+    transport.template = (await repository.cachedDose('dose-1'))!;
+    final now = DateTime.now().toUtc();
+    final taking = repository.markAllTaken(['dose-1'], occurredAt: now);
+    await transport.started.future;
+    final undoing = repository.reopen(['dose-1'], occurredAt: now);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    transport.release.complete();
+    await taking;
+    await undoing;
+    await coordinator.drain();
+
+    expect(transport.actions, ['taken', 'correct']);
+    expect((await repository.cachedDose('dose-1'))!.status, 'pending');
+    expect(await db.select(db.syncOperations).get(), isEmpty);
+  });
+}
+
+class _SlowTransport implements SyncTransport {
+  final started = Completer<void>();
+  final release = Completer<void>();
+  final List<String> actions = [];
+  late DoseProjection template;
+
+  @override
+  Future<DoseProjection> submit(SyncOperationEnvelope operation) async {
+    actions.add(operation.action);
+    if (operation.action == 'correct') {
+      return template.copyWith(status: 'pending');
+    }
+    started.complete();
+    await release.future;
+    return template.copyWith(status: 'taken');
+  }
 }

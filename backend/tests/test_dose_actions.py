@@ -234,6 +234,40 @@ async def test_correction_preserves_prior_missed_log_and_sets_effective_time(cli
     assert invalid.status_code == 422
 
 
+async def test_undo_reopens_a_dose_and_keeps_both_steps_in_the_log(client, db_session):
+    auth, dose = await _seed_dose(client, db_session, "dose-undo@example.com")
+
+    async def send(action: str, **extra):
+        now = datetime.now(UTC).isoformat()
+        return await client.post(
+            f"/api/v1/doses/{dose.id}/{action}",
+            headers=_headers(auth),
+            json={"client_action_id": str(uuid4()), "occurred_at": now, **extra},
+        )
+
+    now = datetime.now(UTC).isoformat()
+    still_open = await send("correct", new_status="pending", effective_at=now)
+    assert still_open.status_code == 409
+
+    assert (await send("taken")).json()["status"] == "taken"
+    undone = await send("correct", new_status="pending", effective_at=now)
+    assert undone.status_code == 200
+    assert undone.json()["status"] == "pending"
+    await db_session.refresh(dose)
+    assert dose.taken_at is None
+
+    # It can be answered again, like any open dose.
+    assert (await send("taken")).json()["status"] == "taken"
+    actions = (
+        await db_session.scalars(
+            select(DoseLog.action)
+            .where(DoseLog.scheduled_dose_id == dose.id)
+            .order_by(DoseLog.recorded_at, DoseLog.id)
+        )
+    ).all()
+    assert list(actions) == ["taken", "corrected", "taken"]
+
+
 async def test_finalized_conflict_returns_current_projection_for_offline_reconciliation(
     client,
     db_session,

@@ -78,3 +78,7 @@ Shared 14 GB machine. Three agents at most. Heavy commands go through `flock /tm
 
 ## Needs the owner
 Render + Neon accounts, support email, Google OAuth client IDs, Play Console app, optional Anthropic API key, a real phone for reminder testing.
+
+## Additions on 2026-12-24
+- Schedules carry `repeat_kind` (`daily`, `weekdays`, `interval`), `weekdays` and `interval_days`. A client that does not send them for a routine that is not daily gets `409 REPEAT_REQUIRED`, so an old app cannot turn a weekly medicine into a daily one.
+- `POST /doses/{id}/correct` also accepts `new_status: "pending"`: it takes back an answer and opens the dose again.

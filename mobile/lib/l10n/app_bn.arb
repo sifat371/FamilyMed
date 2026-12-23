@@ -86,7 +86,7 @@
   "startDate": "শুরুর তারিখ",
   "endDate": "শেষ তারিখ",
   "saveMedicine": "ওষুধ সংরক্ষণ করুন",
-  "draftStatus": "খসড়া",
+  "draftStatus": "রুটিন সেট করা নেই",
   "invalidDateRange": "শেষের তারিখ শুরুর তারিখের আগে হতে পারে না।",
   "setRoutine": "রুটিন সেট করুন",
   "editRoutine": "রুটিন সম্পাদনা করুন",
@@ -109,19 +109,9 @@
   "unspecified": "উল্লেখ নেই",
   "todayTitle": "আজ",
   "offlineSavedDoses": "অফলাইন — সংরক্ষিত ডোজ দেখানো হচ্ছে",
-  "markedTakenSummary": "{taken} / {total} গ্রহণ করা হিসেবে চিহ্নিত",
-  "@markedTakenSummary": {
-    "placeholders": {
-      "taken": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "markedTakenSummary": "{taken}/{total} খাওয়া হয়েছে",
   "noDosesToday": "আজ কোনো ডোজ নির্ধারিত নেই।",
-  "takenStatus": "গ্রহণ করা হয়েছে",
+  "takenStatus": "খাওয়া হয়েছে",
   "pendingStatus": "বাকি আছে",
   "upcomingStatus": "আসন্ন",
   "skippedStatus": "বাদ দেওয়া হয়েছে",
@@ -257,7 +247,13 @@
   "rxDetailImageUnavailable": "ছবিটি লোড করা যায়নি।",
   "rxDetailTitle": "প্রেসক্রিপশন",
   "rxEndDateSuggested": "{days} দিনের ভিত্তিতে প্রস্তাবিত। আপনি বদলাতে পারবেন।",
-  "@rxEndDateSuggested": {"placeholders": {"days": {"type": "int"}}},
+  "@rxEndDateSuggested": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "rxEnterManually": "নিজে লিখুন",
   "rxFailureExtractBody": "পড়ার কাজটি শেষ হয়নি। কিছু যোগ হয়নি। আবার চেষ্টা করুন, অথবা ওষুধ নিজে যোগ করুন।",
   "rxFailureExtractTitle": "এই প্রেসক্রিপশনটি পড়া যায়নি",
@@ -269,7 +265,16 @@
   "rxFailureUploadTitle": "ছবিটি আপলোড হয়নি",
   "rxFieldName": "ওষুধের নাম",
   "rxFooterCounts": "{confirmed}টি নিশ্চিত, {pending}টি বাকি",
-  "@rxFooterCounts": {"placeholders": {"confirmed": {"type": "int"}, "pending": {"type": "int"}}},
+  "@rxFooterCounts": {
+    "placeholders": {
+      "confirmed": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
   "rxFrameHint": "পুরো প্রেসক্রিপশনটি ফ্রেমের ভেতরে রাখুন",
   "rxHintCheckFailed": "এই ফোনে ছবিটি যাচাই করা যায়নি। তবুও এগিয়ে যেতে পারেন।",
   "rxHintChecking": "এই ফোনে ছবিটি দেখা হচ্ছে…",
@@ -277,17 +282,44 @@
   "rxHintLittleText": "এই ছবিতে খুব কম বা কোনো লেখা পাওয়া যায়নি। কাছ থেকে, আরও আলোয় ছবি তুললে সাহায্য হতে পারে।",
   "rxHistoryEmpty": "এখনও কোনো প্রেসক্রিপশন নেই। শুরু করতে একটি স্ক্যান করুন।",
   "rxHistoryFor": "{name}-এর প্রেসক্রিপশন",
-  "@rxHistoryFor": {"placeholders": {"name": {"type": "String"}}},
+  "@rxHistoryFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "rxHistoryTitle": "প্রেসক্রিপশন",
   "rxHumanVerification": "মানুষের যাচাই দরকার",
   "rxLeaveForLater": "পরে দেখব",
   "rxLeftForLater": "পরে দেখার জন্য রাখা",
   "rxLeftForLaterCount": "{count}টি পরে দেখার জন্য রাখা",
-  "@rxLeftForLaterCount": {"placeholders": {"count": {"type": "int"}}},
+  "@rxLeftForLaterCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "rxMedicineCount": "{count}টি ওষুধ",
-  "@rxMedicineCount": {"placeholders": {"count": {"type": "int"}}},
+  "@rxMedicineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "rxMedicineOfTotal": "ওষুধ {index} / {total}",
-  "@rxMedicineOfTotal": {"placeholders": {"index": {"type": "int"}, "total": {"type": "int"}}},
+  "@rxMedicineOfTotal": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "rxNextMedicine": "পরের ওষুধ",
   "rxNoConfirmedFromPrescription": "এই প্রেসক্রিপশন থেকে কোনো ওষুধ নিশ্চিত করা হয়নি।",
   "rxNoEndDate": "শেষের তারিখ নেই",
@@ -320,12 +352,24 @@
   "rxRetake": "আবার তুলুন",
   "rxReviewSubtitle": "নিশ্চিত করার আগে প্রতিটি পরামর্শ প্রেসক্রিপশনের সাথে মিলিয়ে দেখুন।",
   "rxReviewTitle": "{name}-এর ওষুধগুলো যাচাই করুন",
-  "@rxReviewTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@rxReviewTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "rxReviewTitleGeneric": "ওষুধগুলো যাচাই করুন",
   "rxScanGuidance": "ভালো আলোতে কাগজটি সমান করে রাখুন। পুরো প্রেসক্রিপশন ফ্রেমে রাখুন, ছায়া ও ঝাপসা এড়িয়ে চলুন।",
   "rxScanPrescription": "প্রেসক্রিপশন স্ক্যান করুন",
   "rxScanTitle": "{name}-এর প্রেসক্রিপশন স্ক্যান করুন",
-  "@rxScanTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@rxScanTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "rxScanTitleGeneric": "প্রেসক্রিপশন স্ক্যান করুন",
   "rxSearchMedicines": "ওষুধের তালিকায় খুঁজুন",
   "rxSeeAll": "সব দেখুন",
@@ -340,7 +384,13 @@
   "rxWaitingForRoutine": "আপনার রুটিনের অপেক্ষায়",
   "rxZoomOriginal": "বড় করে দেখতে ট্যাপ করুন",
   "rxInstructionAskUser": "প্রেসক্রিপশনে লেখা আছে: {instruction}। সময় ও পরিমাণ নিজে ঠিক করুন।",
-  "@rxInstructionAskUser": {"placeholders": {"instruction": {"type": "String"}}},
+  "@rxInstructionAskUser": {
+    "placeholders": {
+      "instruction": {
+        "type": "String"
+      }
+    }
+  },
   "rxNonDailyNotSupported": "এই নির্দেশটি প্রতিদিনের রুটিন নয়। আপাতত শুধু প্রতিদিনের রুটিন সমর্থিত, তাই প্রেসক্রিপশন দেখে রিমাইন্ডার নিজে ঠিক করুন।",
   "rxTypeNameRequired": "নামটি পড়া যায়নি। ওষুধের নাম নিজে লিখুন।",
   "rxCheckEveryMedicine": "কাগজে লেখা প্রতিটি ওষুধ তালিকায় আছে কিনা দেখুন। কোনোটি না থাকলে নিজে যোগ করুন।",
@@ -379,5 +429,22 @@
   "comingDoseDays": "ডোজের দিন: {dates}…",
   "intervalFrom": "প্রথম ডোজের তারিখ",
   "fewerDays": "দিন কমান",
-  "moreDays": "দিন বাড়ান"
+  "moreDays": "দিন বাড়ান",
+  "dueNow": "এখন খাওয়ার সময়",
+  "allTaken": "সব খাওয়া হয়েছে",
+  "markedTakenNotice": "খাওয়া হয়েছে হিসেবে রাখা হলো",
+  "undo": "ফিরিয়ে নিন",
+  "undoFailed": "ফেরানো যায়নি। ডোজটি খুলে সংশোধন করুন।",
+  "allDoneToday": "আজকের সব ডোজ শেষ",
+  "allDoneTodayBody": "সব ডোজের উত্তর দেওয়া হয়েছে। দারুণ!",
+  "nextDose": "পরেরটি: {time} • {name}",
+  "showEarlierTaken": "আগের {count}টি ডোজ খাওয়া হয়েছে",
+  "showLess": "কম দেখুন",
+  "moreActions": "আরও",
+  "activeMedicineCount": "{count, plural, =0{এখনো কোনো চলমান ওষুধ নেই} other{{count}টি চলমান ওষুধ}}",
+  "todayLabel": "আজ",
+  "yesterdayLabel": "গতকাল",
+  "lastSevenDays": "শেষ ৭ দিন",
+  "nothingToday": "আজ কোনো ডোজ নেই",
+  "todayProgress": "আজ: {taken}/{total} খাওয়া হয়েছে"
 }
