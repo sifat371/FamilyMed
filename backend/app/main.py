@@ -13,11 +13,13 @@ from app.families.router import router as family_router
 from app.medications.router import router as medication_router
 from app.notifications.router import router as notification_router
 from app.prescriptions.router import router as prescription_router
+from app.prescriptions.upload_limits import UploadBodyLimitMiddleware
 from app.schedules.router import router as schedule_router
 
 settings = get_settings()
 
 app = FastAPI(title="FamilyMed API", version="0.1.0")
+app.add_middleware(UploadBodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
