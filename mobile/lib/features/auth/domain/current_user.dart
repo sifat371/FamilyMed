@@ -17,6 +17,16 @@ class CurrentUser {
   final bool hasPassword;
   final bool googleLinked;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'email': email,
+    'preferred_language': preferredLanguage,
+    'timezone': timezone,
+    'has_password': hasPassword,
+    'google_linked': googleLinked,
+  };
+
   factory CurrentUser.fromJson(Map<String, dynamic> json) {
     return CurrentUser(
       id: json['id'] as String,

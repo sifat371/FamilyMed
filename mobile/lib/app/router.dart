@@ -32,6 +32,7 @@ import 'package:familymed/features/prescriptions/presentation/review_prescriptio
 import 'package:familymed/features/prescriptions/presentation/scan_prescription_screen.dart';
 import 'package:familymed/features/schedules/presentation/enable_reminders_screen.dart';
 import 'package:familymed/features/schedules/presentation/set_routine_screen.dart';
+import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/presentation/today_screen.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/welcome/presentation/welcome_screen.dart';
@@ -313,6 +314,17 @@ class _AuthenticatedLandingScreenState
     unawaited(_resolveDestination());
   }
 
+  /// Without a network, saved doses are worth more than an error screen.
+  Future<bool> _hasSavedDoses() async {
+    if (!mounted) return false;
+    try {
+      final today = await ref.read(todayRepositoryProvider).loadToday();
+      return today.groups.isNotEmpty;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _resolveDestination() async {
     if (_resolving) return;
     setState(() {
@@ -325,6 +337,10 @@ class _AuthenticatedLandingScreenState
       if (!mounted) return;
       context.go(members.isEmpty ? '/care-for' : '/today');
     } on Object {
+      if (await _hasSavedDoses()) {
+        if (mounted) context.go('/today');
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _failed = true;

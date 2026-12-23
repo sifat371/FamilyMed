@@ -11,6 +11,7 @@ import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class FamilyMedApp extends ConsumerStatefulWidget {
   const FamilyMedApp({super.key, this.locale});
@@ -24,6 +25,41 @@ class FamilyMedApp extends ConsumerStatefulWidget {
 class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
     with WidgetsBindingObserver {
   bool _showSyncFailure = false;
+
+  /// A reminder tap that launched the app arrives while the session is still
+  /// being restored. Opening it then would be undone by the start-up redirects.
+  String? _pendingDoseId;
+  GoRouter? _router;
+
+  static const _startupPaths = {'/splash', '/welcome', '/home', '/login', '/register'};
+
+  void _openPendingDose() {
+    final doseId = _pendingDoseId;
+    final router = _router;
+    if (doseId == null || router == null || !mounted) return;
+    final auth = ref.read(authControllerProvider).status;
+    if (auth == AuthStatus.unauthenticated) {
+      // Never open it for whoever signs in next.
+      _pendingDoseId = null;
+      return;
+    }
+    if (auth != AuthStatus.authenticated) return;
+    final matches = router.routerDelegate.currentConfiguration;
+    if (matches.isEmpty || _startupPaths.contains(matches.uri.path)) return;
+    _pendingDoseId = null;
+    // After this frame: the router may be reporting the change right now.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) router.push('/doses/$doseId');
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _attachRouter(GoRouter router) {
+    if (identical(router, _router)) return;
+    _router?.routerDelegate.removeListener(_openPendingDose);
+    _router = router;
+    router.routerDelegate.addListener(_openPendingDose);
+  }
 
   @override
   void initState() {
@@ -42,6 +78,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
 
   @override
   void dispose() {
+    _router?.routerDelegate.removeListener(_openPendingDose);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -77,6 +114,8 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
 
   @override
   Widget build(BuildContext context) {
+    final router = ref.watch(routerProvider);
+    _attachRouter(router);
     ref.listen<AuthState>(authControllerProvider, (previous, next) {
       if (previous?.user != null && previous?.user?.id != next.user?.id) {
         unawaited(_cancelSessionReminders());
@@ -102,7 +141,8 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
       next,
     ) {
       next.whenData((doseId) {
-        ref.read(routerProvider).push('/doses/$doseId');
+        _pendingDoseId = doseId;
+        _openPendingDose();
       });
     });
 
@@ -119,7 +159,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
                 )),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      routerConfig: ref.watch(routerProvider),
+      routerConfig: router,
       builder: (context, child) {
         if (!_showSyncFailure) return child ?? const SizedBox.shrink();
         final l10n = AppLocalizations.of(context);

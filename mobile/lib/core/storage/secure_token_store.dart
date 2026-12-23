@@ -1,13 +1,17 @@
+import 'dart:convert';
+
 import 'package:familymed/core/auth/auth_tokens.dart';
 import 'package:familymed/core/auth/token_store.dart';
+import 'package:familymed/features/auth/domain/current_user.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-class SecureTokenStore implements TokenStore {
+class SecureTokenStore implements TokenStore, SessionProfileStore {
   SecureTokenStore({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage();
 
   static const _accessKey = 'familymed.access_token';
   static const _refreshKey = 'familymed.refresh_token';
+  static const _profileKey = 'familymed.session_profile';
 
   final FlutterSecureStorage _storage;
 
@@ -39,6 +43,24 @@ class SecureTokenStore implements TokenStore {
     await Future.wait([
       _storage.delete(key: _accessKey),
       _storage.delete(key: _refreshKey),
+      _storage.delete(key: _profileKey),
     ]);
   }
+
+  @override
+  Future<CurrentUser?> readProfile() async {
+    try {
+      final raw = await _storage.read(key: _profileKey);
+      if (raw == null) return null;
+      return CurrentUser.fromJson(
+        Map<String, dynamic>.from(jsonDecode(raw) as Map),
+      );
+    } on Object {
+      return null; // Unreadable: the app only needs a network at this start.
+    }
+  }
+
+  @override
+  Future<void> writeProfile(CurrentUser user) =>
+      _storage.write(key: _profileKey, value: jsonEncode(user.toJson()));
 }

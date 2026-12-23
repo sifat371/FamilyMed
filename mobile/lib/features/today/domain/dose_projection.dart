@@ -70,8 +70,9 @@ class DoseProjection {
       takenAt: _optionalUtc(json['taken_at']),
       skippedAt: _optionalUtc(json['skipped_at']),
       missedAt: _optionalUtc(json['missed_at']),
+      // Action replies leave this out; a snoozed dose must keep its new time.
       effectiveReminderAt: json['effective_reminder_at'] == null
-          ? scheduledAt
+          ? _optionalUtc(json['snoozed_until']) ?? scheduledAt
           : DateTime.parse(json['effective_reminder_at'].toString()).toUtc(),
     );
   }
@@ -111,6 +112,9 @@ class DoseProjection {
 }
 
 
+/// Stands in when a server reply does not carry the medicine's name.
+const String unnamedMedication = 'Medication';
+
 String _medicationName(Map<String, dynamic> json) {
   final direct = json['medication_name'] ?? json['display_name'];
   if (direct != null && direct.toString().trim().isNotEmpty) {
@@ -123,7 +127,7 @@ String _medicationName(Map<String, dynamic> json) {
       return nested.toString();
     }
   }
-  return 'Medication';
+  return unnamedMedication;
 }
 
 String? _optionalText(Object? value) {

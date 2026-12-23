@@ -14,9 +14,12 @@ import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/features/auth/data/auth_repository.dart';
 import 'package:familymed/features/auth/domain/auth_session.dart';
 import 'package:familymed/features/auth/domain/current_user.dart';
+import 'package:familymed/features/family/data/family_repository.dart';
+import 'package:familymed/features/family/domain/family_member.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/today/domain/today_member_group.dart';
+import 'package:familymed/app/router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +98,22 @@ class _TodayRepository implements TodayRepository {
   @override
   Future<TodayLoadResult> loadToday() async =>
       const TodayLoadResult(groups: <TodayMemberGroup>[], isOffline: false);
+}
+
+class _FamilyRepository implements FamilyRepository {
+  @override
+  Future<List<FamilyMember>> listMembers() async => const [
+        FamilyMember(
+          id: 'member-1',
+          name: 'Mother',
+          relationship: 'mother',
+          preferredLanguage: 'en',
+          timezone: 'Asia/Dhaka',
+        ),
+      ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
 class _Scheduler implements NotificationScheduler {
@@ -221,6 +240,48 @@ void main() {
     expect(transport.calls, 2);
     expect(todayRepository.reminderLoads, 2);
   });
+
+  for (final signedIn in [true, false]) {
+    testWidgets(
+        'a reminder tap that starts the app '
+        '${signedIn ? 'opens its dose' : 'is dropped when signed out'}',
+        (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final sync = SyncCoordinator(database: db, transport: _Transport());
+      addTearDown(sync.dispose);
+      // The tap is known before the session is restored, as on a cold start.
+      final taps = NotificationTapEvents()..notifyDoseTapped('dose-reminder');
+      addTearDown(taps.dispose);
+      final tokens = _TokenStore();
+      if (!signedIn) tokens.tokens = null;
+      final container = ProviderContainer(
+        overrides: [
+          tokenStoreProvider.overrideWithValue(tokens),
+          authRepositoryProvider.overrideWithValue(_AuthRepository()),
+          todayRepositoryProvider.overrideWithValue(_TodayRepository()),
+          familyRepositoryProvider.overrideWithValue(_FamilyRepository()),
+          syncCoordinatorProvider.overrideWithValue(sync),
+          notificationSchedulerProvider.overrideWithValue(_Scheduler()),
+          notificationTapEventsProvider.overrideWithValue(taps),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const FamilyMedApp(locale: Locale('en')),
+        ),
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+        container.read(routerProvider).state.uri.path,
+        signedIn ? '/doses/dose-reminder' : '/welcome',
+      );
+    });
+  }
 
   testWidgets('terminal sync failure is visible to the caregiver', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());

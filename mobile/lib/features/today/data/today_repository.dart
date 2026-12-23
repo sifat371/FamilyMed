@@ -207,7 +207,7 @@ class ApiTodayRepository implements TodayRepository {
         .getSingleOrNull();
     final eligible = reminderEligible ?? existing?.reminderEligible ?? false;
     final medicationName =
-        dose.medicationName == 'Medication' && existing != null
+        dose.medicationName == unnamedMedication && existing != null
             ? existing.medicationName
             : dose.medicationName;
     final strength = dose.strength ?? existing?.strength;

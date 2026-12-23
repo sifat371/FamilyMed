@@ -16,7 +16,9 @@ class AuthController extends StateNotifier<AuthState> {
     required AuthRepository repository,
     required TokenStore tokenStore,
     required SessionEvents sessionEvents,
+    Duration restoreWait = const Duration(seconds: 6),
   }) : _repository = repository,
+       _restoreWait = restoreWait,
        _tokenStore = tokenStore,
        _sessionEvents = sessionEvents,
        super(const AuthState.loading()) {
@@ -28,6 +30,9 @@ class AuthController extends StateNotifier<AuthState> {
   final AuthRepository _repository;
   final TokenStore _tokenStore;
   final SessionEvents _sessionEvents;
+
+  /// How long to wait for a slow server before opening with the saved profile.
+  final Duration _restoreWait;
   late final StreamSubscription<void> _expiredSubscription;
 
   Future<void> restore() async {
@@ -38,15 +43,63 @@ class AuthController extends StateNotifier<AuthState> {
       return;
     }
 
+    final saved = await _readProfile();
+    if (!mounted) return;
+    final check = _checkSession(saved);
+    if (saved == null) return check;
+    await Future.any([check, Future<void>.delayed(_restoreWait)]);
+    if (mounted && state.status == AuthStatus.loading) {
+      state = AuthState.authenticated(saved);
+    }
+  }
+
+  Future<void> _checkSession(CurrentUser? saved) async {
     try {
       final user = await _repository.me();
+      // The user may have signed out while a slow check was running.
+      if (!mounted || state.status == AuthStatus.unauthenticated) return;
+      final current = state.user;
+      if (current != null && current.id != user.id) return;
       state = AuthState.authenticated(user);
+      await _saveProfile(user);
     } on ApiError catch (error) {
+      if (!mounted) return;
+      if (saved != null && _serverUnreachable(error)) {
+        // Offline is not signed out: cached doses and queued actions still work.
+        if (state.status == AuthStatus.loading) {
+          state = AuthState.authenticated(saved);
+        }
+        return;
+      }
       if (error.code == 'INVALID_TOKEN') {
         await _tokenStore.clear();
       }
-      state = AuthState.unauthenticated(error.message);
+      if (mounted) state = AuthState.unauthenticated(error.message);
     }
+  }
+
+  Future<CurrentUser?> _readProfile() async {
+    final store = _tokenStore;
+    return store is SessionProfileStore
+        ? (store as SessionProfileStore).readProfile()
+        : null;
+  }
+
+  Future<void> _saveProfile(CurrentUser user) async {
+    final store = _tokenStore;
+    if (store is! SessionProfileStore) return;
+    try {
+      await (store as SessionProfileStore).writeProfile(user);
+    } on Object {
+      return; // Signing in must not fail because of this copy.
+    }
+  }
+
+  static bool _serverUnreachable(ApiError error) {
+    final status = error.statusCode;
+    return status == null
+        ? error.code == 'NETWORK_ERROR'
+        : status >= 500 || status == 429;
   }
 
   Future<CurrentUser> register({
@@ -61,6 +114,7 @@ class AuthController extends StateNotifier<AuthState> {
         password: password,
       );
       await _tokenStore.write(session.tokens);
+      await _saveProfile(session.user);
       state = AuthState.authenticated(session.user);
       return session.user;
     } on ApiError catch (error) {
@@ -76,6 +130,7 @@ class AuthController extends StateNotifier<AuthState> {
     try {
       final session = await _repository.login(email: email, password: password);
       await _tokenStore.write(session.tokens);
+      await _saveProfile(session.user);
       state = AuthState.authenticated(session.user);
       return session.user;
     } on ApiError catch (error) {
@@ -88,6 +143,7 @@ class AuthController extends StateNotifier<AuthState> {
     try {
       final session = await _repository.googleSignIn(idToken: idToken);
       await _tokenStore.write(session.tokens);
+      await _saveProfile(session.user);
       state = AuthState.authenticated(session.user);
       return session.user;
     } on ApiError catch (error) {
@@ -102,7 +158,9 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   void updateCurrentUser(CurrentUser user) {
-    if (state.user?.id == user.id) state = AuthState.authenticated(user);
+    if (state.user?.id != user.id) return;
+    state = AuthState.authenticated(user);
+    unawaited(_saveProfile(user));
   }
 
   Future<void> _expireSession() async {

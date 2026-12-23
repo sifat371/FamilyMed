@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/auth/auth_state.dart';
@@ -181,4 +183,89 @@ void main() {
     expect(controller.state.status, AuthStatus.unauthenticated);
     expect(store.tokens, isNull);
   });
+
+  group('server cannot be reached at start', () {
+    const tokens = AuthTokens(accessToken: 'access', refreshToken: 'refresh');
+
+    Future<AuthController> restore(
+      _ProfileTokenStore store,
+      FakeAuthRepository repository,
+    ) async {
+      final events = SessionEvents();
+      addTearDown(events.dispose);
+      final controller = AuthController(
+        repository: repository,
+        tokenStore: store,
+        sessionEvents: events,
+        restoreWait: const Duration(milliseconds: 20),
+      );
+      addTearDown(controller.dispose);
+      await controller.restore();
+      return controller;
+    }
+
+    test('offline or failing server keeps the user signed in', () async {
+      for (final error in const [
+        ApiError(code: 'NETWORK_ERROR', message: 'x'),
+        ApiError(code: 'NETWORK_ERROR', message: 'x', statusCode: 503),
+      ]) {
+        final store = _ProfileTokenStore(tokens, user);
+        final controller = await restore(
+          store,
+          FakeAuthRepository(meError: error),
+        );
+        expect(controller.state.status, AuthStatus.authenticated);
+        expect(controller.state.user?.id, user.id);
+        expect(store.tokens, isNotNull);
+      }
+    });
+
+    test('a sleeping server does not hold the user on the splash', () async {
+      final controller = await restore(
+        _ProfileTokenStore(tokens, user),
+        _HangingAuthRepository(),
+      );
+      expect(controller.state.status, AuthStatus.authenticated);
+    });
+
+    test('a rejected session still signs out and forgets the profile', () async {
+      final store = _ProfileTokenStore(tokens, user);
+      final controller = await restore(
+        store,
+        FakeAuthRepository(
+          meError: const ApiError(
+            code: 'INVALID_TOKEN',
+            message: 'x',
+            statusCode: 401,
+          ),
+        ),
+      );
+      expect(controller.state.status, AuthStatus.unauthenticated);
+      expect(store.tokens, isNull);
+      expect(store.profile, isNull);
+    });
+  });
+}
+
+class _HangingAuthRepository extends FakeAuthRepository {
+  @override
+  Future<CurrentUser> me() => Completer<CurrentUser>().future;
+}
+
+class _ProfileTokenStore extends FakeTokenStore implements SessionProfileStore {
+  _ProfileTokenStore(super.tokens, this.profile);
+
+  CurrentUser? profile;
+
+  @override
+  Future<void> clear() async {
+    await super.clear();
+    profile = null;
+  }
+
+  @override
+  Future<CurrentUser?> readProfile() async => profile;
+
+  @override
+  Future<void> writeProfile(CurrentUser user) async => profile = user;
 }

@@ -282,6 +282,12 @@ class SyncCoordinator {
             ? null
             : existing.memberName);
 
+    // The reply to an action carries no names: keep the ones already shown.
+    final medicationName =
+        dose.medicationName == unnamedMedication && existing != null
+            ? existing.medicationName
+            : dose.medicationName;
+
     await _database.into(_database.cachedDoses).insertOnConflictUpdate(
           CachedDosesCompanion.insert(
             doseId: dose.id,
@@ -291,8 +297,8 @@ class SyncCoordinator {
             memberId: dose.familyMemberId,
             memberName: Value<String>(memberName ?? ''),
             medicationId: dose.memberMedicationId,
-            medicationName: dose.medicationName,
-            strength: Value<String?>(dose.strength),
+            medicationName: medicationName,
+            strength: Value<String?>(dose.strength ?? existing?.strength),
             quantityText: dose.quantityText,
             unit: dose.unit,
             mealRelation: Value<String?>(dose.mealRelation),
