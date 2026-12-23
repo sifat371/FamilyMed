@@ -5,6 +5,7 @@ import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/core/time/local_time_format.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
+import 'package:familymed/features/prescriptions/domain/dose_pattern.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/schedules/data/schedule_repository.dart';
@@ -20,10 +21,38 @@ class SetRoutineScreen extends ConsumerStatefulWidget {
     super.key,
     required this.memberId,
     required this.medicationId,
+    this.routinePrefill,
+    this.blankFirstRow = false,
+    this.progressLabel,
+    this.saveLabel,
+    this.prefillNotice,
+    this.sourceNote,
+    this.onSaved,
   });
 
   final String memberId;
   final String medicationId;
+
+  /// Prescription-derived defaults. Only applied when no routine exists yet.
+  final RoutinePrefill? routinePrefill;
+
+  /// Start with an empty row when the prescription pattern could not be read.
+  final bool blankFirstRow;
+
+  /// Replaces the default "Set routine" pill, e.g. "Medicine 1 of 2".
+  final String? progressLabel;
+
+  /// Replaces the default save label, e.g. "Next medicine".
+  final String? saveLabel;
+
+  /// Explains a prefill or a missing pattern. Shown above the form.
+  final String? prefillNotice;
+
+  /// Short line under the medicine name, e.g. "Confirmed from prescription".
+  final String? sourceNote;
+
+  /// When set, called after a successful save instead of the default navigation.
+  final VoidCallback? onSaved;
 
   @override
   ConsumerState<SetRoutineScreen> createState() => _SetRoutineScreenState();
@@ -70,6 +99,32 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
         if (!mounted) return;
         _medication = medication;
         _memberTimezone = member.timezone;
+        final prefill = widget.routinePrefill;
+        if (prefill != null) {
+          _instruction.text = prefill.rawInstruction;
+          _mealRelation = prefill.mealRelation;
+          for (final row in _rows) {
+            row.dispose();
+          }
+          _rows
+            ..clear()
+            ..addAll(
+              prefill.times.map(
+                (item) => _RoutineRow(
+                  time: item.localTime,
+                  quantity: item.quantity,
+                  unit: medication.dosageForm ?? '',
+                ),
+              ),
+            );
+        } else if (widget.blankFirstRow) {
+          for (final row in _rows) {
+            row.dispose();
+          }
+          _rows
+            ..clear()
+            ..add(_RoutineRow(quantity: '', unit: medication.dosageForm ?? ''));
+        }
         return;
       }
       _scheduleId = schedule.id;
@@ -167,6 +222,11 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
       ref.invalidate(todayProvider);
       ref.invalidate(memberMedicationsProvider(widget.memberId));
       if (!mounted) return;
+      final onSaved = widget.onSaved;
+      if (onSaved != null) {
+        onSaved();
+        return;
+      }
       if (isNewRoutine) {
         context.pushReplacement(
           '/family/${widget.memberId}/medications/${widget.medicationId}/reminders',
@@ -210,12 +270,28 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                     if (_initializing) const LinearProgressIndicator(),
                     if (_medication != null) ...[
                       FamilyMedSoftCard(
-                        child: Text(
-                          [
-                            _medication!.displayName,
-                            _medication!.strength,
-                          ].whereType<String>().join(' '),
-                          style: Theme.of(context).textTheme.titleLarge,
+                        color: widget.sourceNote == null
+                            ? FamilyMedColors.primarySoft
+                            : FamilyMedColors.successSoft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              [
+                                _medication!.displayName,
+                                _medication!.strength,
+                              ].whereType<String>().join(' '),
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            if (widget.sourceNote != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                widget.sourceNote!,
+                                key: const Key('routineSourceNote'),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -226,9 +302,20 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      l10n.setRoutine,
+                      widget.progressLabel ?? l10n.setRoutine,
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
+                    if (widget.prefillNotice != null) ...[
+                      const SizedBox(height: 14),
+                      FamilyMedSoftCard(
+                        key: const Key('routinePrefillNotice'),
+                        color: FamilyMedColors.warningSoft,
+                        child: Text(
+                          widget.prefillNotice!,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 18),
                     FamilyMedSoftCard(
                       child: Text(
@@ -346,7 +433,7 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(l10n.saveRoutine),
+                          : Text(widget.saveLabel ?? l10n.saveRoutine),
                     ),
                     if (_loadFailed)
                       TextButton(

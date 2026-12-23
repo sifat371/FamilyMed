@@ -21,6 +21,14 @@ import 'package:familymed/features/history/presentation/correct_record_screen.da
 import 'package:familymed/features/history/presentation/member_history_screen.dart';
 import 'package:familymed/features/medications/presentation/add_manual_medication_screen.dart';
 import 'package:familymed/features/medications/presentation/edit_medication_screen.dart';
+import 'package:familymed/features/prescriptions/domain/prescription.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_detail_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_list_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_routine_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/process_prescription_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/readable_check_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/review_prescription_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/scan_prescription_screen.dart';
 import 'package:familymed/features/schedules/presentation/enable_reminders_screen.dart';
 import 'package:familymed/features/schedules/presentation/set_routine_screen.dart';
 import 'package:familymed/features/today/presentation/today_screen.dart';
@@ -183,6 +191,66 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/family/:memberId/prescriptions',
+            builder: (context, state) => PrescriptionListScreen(
+              memberId: state.pathParameters['memberId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/family/:memberId/prescriptions/new',
+            builder: (context, state) => ScanPrescriptionScreen(
+              memberId: state.pathParameters['memberId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/family/:memberId/prescriptions/check',
+            builder: (context, state) {
+              final memberId = state.pathParameters['memberId']!;
+              final extra = state.extra;
+              if (extra is! PrescriptionScanInput) {
+                return ScanPrescriptionScreen(memberId: memberId);
+              }
+              return ReadableCheckScreen(memberId: memberId, input: extra);
+            },
+          ),
+          GoRoute(
+            path: '/family/:memberId/prescriptions/process',
+            builder: (context, state) {
+              final memberId = state.pathParameters['memberId']!;
+              final extra = state.extra;
+              if (extra is! PrescriptionScanInput) {
+                return ScanPrescriptionScreen(memberId: memberId);
+              }
+              return ProcessPrescriptionScreen(memberId: memberId, input: extra);
+            },
+          ),
+          GoRoute(
+            path: '/prescriptions/:prescriptionId',
+            builder: (context, state) => PrescriptionDetailScreen(
+              prescriptionId: state.pathParameters['prescriptionId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/prescriptions/:prescriptionId/review',
+            builder: (context, state) => ReviewPrescriptionScreen(
+              prescriptionId: state.pathParameters['prescriptionId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/prescriptions/:prescriptionId/routines/:index',
+            builder: (context, state) => PrescriptionRoutineScreen(
+              prescriptionId: state.pathParameters['prescriptionId']!,
+              index: int.tryParse(state.pathParameters['index']!) ?? 0,
+            ),
+          ),
+          GoRoute(
+            path: '/prescriptions/:prescriptionId/medications/:medicationId/routine',
+            builder: (context, state) => PrescriptionRoutineScreen(
+              prescriptionId: state.pathParameters['prescriptionId']!,
+              medicationId: state.pathParameters['medicationId']!,
+            ),
+          ),
+          GoRoute(
             path: '/family/:memberId',
             builder: (context, state) => MemberProfileScreen(
               memberId: state.pathParameters['memberId']!,
@@ -204,7 +272,8 @@ bool _isProtected(String path) {
       path == '/today' ||
       path.startsWith('/doses/') ||
       path == '/family' ||
-      path.startsWith('/family/');
+      path.startsWith('/family/') ||
+      path.startsWith('/prescriptions');
 }
 
 class _SplashScreen extends StatelessWidget {

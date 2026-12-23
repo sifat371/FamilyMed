@@ -409,7 +409,7 @@ void main() {
     expect(currentPath(container), '/today');
   });
 
-  testWidgets('member profile shows identity empty state and disabled scan', (
+  testWidgets('member profile shows identity empty state and enabled scan', (
     tester,
   ) async {
     final repository = RecordingFamilyRepository(const [amma]);
@@ -423,12 +423,14 @@ void main() {
     expect(find.text('Amma'), findsOneWidget);
     expect(find.text('Mother'), findsOneWidget);
     expect(find.text('No medicines yet'), findsOneWidget);
-    expect(find.text('Scan prescription — coming soon'), findsOneWidget);
+    expect(find.text('Scan prescription'), findsOneWidget);
+    expect(find.text('Add manually'), findsOneWidget);
+    expect(find.text('You stay in control'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
 
     final scanButton = tester.widget<FilledButton>(
       find.byKey(const Key('scanPrescriptionButton')),
     );
-    expect(scanButton.onPressed, isNull);
+    expect(scanButton.onPressed, isNotNull);
   });
 }
