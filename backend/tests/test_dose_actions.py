@@ -265,7 +265,7 @@ async def test_undo_reopens_a_dose_and_keeps_both_steps_in_the_log(client, db_se
             .order_by(DoseLog.recorded_at, DoseLog.id)
         )
     ).all()
-    assert list(actions) == ["taken", "corrected", "taken"]
+    assert list(actions) == ["marked_taken", "corrected", "marked_taken"]
 
 
 async def test_finalized_conflict_returns_current_projection_for_offline_reconciliation(

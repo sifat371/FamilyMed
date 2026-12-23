@@ -75,6 +75,6 @@ Not verified: a real phone, camera capture, real or handwritten prescriptions, c
 - Bundled Inter and Hind Siliguri fonts (OFL), natural Bangla times and amounts, text contrast of at least 4.5:1.
 - `flutter test tool/render_screens_test.dart` draws the main screens in both languages, normal and small phone with 150% text, into `mobile/build/screens/` in seconds.
 
-**Checks:** backend 237 passed plus Ruff; mobile analyze clean, 351 passed. Release build on the Android 16 emulator: updated over the old version, all tabs in Bangla, "Mark all as taken" and Undo confirmed on the server.
+**Checks:** backend 306 passed plus Ruff; mobile analyze clean, 351 passed. Release build on the Android 16 emulator: updated over the old version, all tabs in Bangla, "Mark all as taken" and Undo confirmed on the server.
 
 Still not verified: everything in the list above, and the 12-hour reminder top-up over real time.
