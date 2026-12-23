@@ -26,6 +26,11 @@ if not os.path.isdir(os.path.join(os.path.dirname(os.path.dirname(MOBILE)), "doc
     STORE = os.path.join(MOBILE, "..", "docs", "release", "assets")
 
 
+# A heart's visual mass sits in its upper lobes, so the geometric centre looks
+# slightly high. Nudge it down by this fraction of its size (optical centring).
+OPTICAL_DROP = 0.02
+
+
 def heart_points(cx, cy, size, samples=360):
     """Classic parametric heart, scaled so its width is `size` pixels."""
     pts = []
@@ -37,7 +42,8 @@ def heart_points(cx, cy, size, samples=360):
     scale = size / 32.0
     # Heart spans roughly -17..12 vertically; centre the bounding box on cy.
     mid_y = (max(p[1] for p in pts) + min(p[1] for p in pts)) / 2
-    return [(cx + x * scale, cy + (y - mid_y) * scale) for x, y in pts]
+    drop = OPTICAL_DROP * size
+    return [(cx + x * scale, cy + drop + (y - mid_y) * scale) for x, y in pts]
 
 
 def draw_heart(canvas_size, heart_size, colour, background=None):
@@ -70,6 +76,57 @@ def legacy_launcher(size):
     return base
 
 
+def _font(path_candidates, size):
+    for path in path_candidates:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
+
+
+BOLD_FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+REGULAR_FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+
+
+def fit_text(draw, text, font_paths, max_width, start_size, min_size=18):
+    """Largest font size (<= start_size) whose measured width fits max_width."""
+    size = start_size
+    while size > min_size:
+        font = _font(font_paths, size)
+        left, _, right, _ = draw.textbbox((0, 0), text, font=font)
+        if right - left <= max_width:
+            return font
+        size -= 2
+    return _font(font_paths, min_size)
+
+
+def make_feature_graphic():
+    """1024x500 Play feature graphic. Everything sits inside a 60px margin and
+    the text width is measured, never guessed."""
+    width, height, margin = 1024, 500, 60
+    feature = Image.new("RGBA", (width, height), GREEN)
+    heart_size = 190
+    heart_cx = margin + heart_size / 2 + 10
+    feature.alpha_composite(draw_heart(height, heart_size, CREAM), (int(heart_cx - height / 2), 0))
+
+    text_left = int(heart_cx + heart_size / 2 + 50)
+    max_width = width - margin - text_left
+    draw = ImageDraw.Draw(feature)
+    title = "FamilyMed"
+    tagline = "Medication care for the people you love."
+    title_font = fit_text(draw, title, BOLD_FONTS, max_width, 96)
+    tag_font = fit_text(draw, tagline, REGULAR_FONTS, max_width, 36)
+
+    t_left, t_top, t_right, t_bottom = draw.textbbox((0, 0), title, font=title_font)
+    g_left, g_top, g_right, g_bottom = draw.textbbox((0, 0), tagline, font=tag_font)
+    gap = 26
+    block_h = (t_bottom - t_top) + gap + (g_bottom - g_top)
+    y = (height - block_h) / 2
+    draw.text((text_left - t_left, y - t_top), title, font=title_font, fill=CREAM)
+    y2 = y + (t_bottom - t_top) + gap
+    draw.text((text_left - g_left, y2 - g_top), tagline, font=tag_font, fill=CREAM)
+    return feature
+
+
 def main():
     # Legacy (pre-API 26) launcher icons.
     legacy = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
@@ -94,17 +151,7 @@ def main():
     store_icon.alpha_composite(draw_heart(512, 300, GREEN))
     save(store_icon, os.path.join(STORE, "store_icon_512.png"))
 
-    feature = Image.new("RGBA", (1024, 500), GREEN)
-    feature.alpha_composite(draw_heart(500, 210, CREAM).crop((0, 0, 500, 500)), (60, 0))
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 96)
-        sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 40)
-    except OSError:
-        font = ImageFont.load_default()
-        sub = ImageFont.load_default()
-    draw = ImageDraw.Draw(feature)
-    draw.text((560, 170), "FamilyMed", font=font, fill=CREAM)
-    draw.text((560, 300), "Medication care for the people you love.", font=sub, fill=CREAM)
+    feature = make_feature_graphic()
     save(feature, os.path.join(STORE, "feature_graphic_1024x500.png"))
 
 
