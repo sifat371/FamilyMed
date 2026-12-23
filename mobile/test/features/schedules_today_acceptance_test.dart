@@ -496,7 +496,7 @@ void main() {
     await tester.tap(find.text('Continue to Today'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.byKey(const Key('todayGreeting')), findsOneWidget);
     await tester.tap(find.byKey(const Key('doseCard-dose-1')));
     await tester.pumpAndSettle();
     expect(
