@@ -101,6 +101,8 @@ _DOSE_UNIT_WORDS = frozenset(
         "mon",
         "spoon",
         "spoons",
+        "chamoch",
+        "চামচ",
         "sachet",
         "sachets",
         "amp",
@@ -108,6 +110,29 @@ _DOSE_UNIT_WORDS = frozenset(
         "vials",
     }
 )
+# A number before one of these is an amount to take, which is evidence of a medicine.
+_COUNT_UNITS = _DOSE_UNIT_WORDS - {
+    "x",
+    "বার",
+    "দিন",
+    "সপ্তাহ",
+    "মাস",
+    "day",
+    "days",
+    "d",
+    "week",
+    "weeks",
+    "wk",
+    "month",
+    "months",
+    "mon",
+    "ml",
+    "pc",
+    "পিস",
+    "টা",
+    "টি",
+}
+_SITE_WORDS = frozenset({"eye", "ear", "nasal", "oral"})
 _FREQUENCY_WORDS = frozenset(
     {
         "daily",
@@ -119,6 +144,7 @@ _FREQUENCY_WORDS = frozenset(
         "weekly",
         "monthly",
         "sos",
+        "stat",
         "prn",
         "bid",
         "tid",
@@ -129,12 +155,19 @@ _FREQUENCY_WORDS = frozenset(
         "hs",
         "দিনে",
         "বার",
+        "সপ্তাহে",
+        "মাসে",
+        "প্রতিদিন",
+        "দৈনিক",
+        "half",
+        "আধা",
+        "অর্ধেক",
         "alternate",
         "alt",
     }
 )
 _AMBIGUOUS_TIMING = re.compile(
-    r"\b(?:weekly|monthly|alternate|alt|sos|prn|every|needed|required)\b|প্রয়োজন|দরকার|যখন",
+    r"\b(?:weekly|monthly|alternate|alt|sos|stat|prn|every|needed|required)\b|সপ্তাহে|মাসে|একদিন\s*পর|প্রয়োজন|দরকার|যখন",
     re.IGNORECASE,
 )
 _CONTINUE_WORDS = frozenset({"continue", "continued", "চলবে"})
@@ -148,6 +181,14 @@ _INSTRUCTION_WORDS = (
     | _MEAL_WORDS
     | frozenset(
         {
+            "half",
+            "আধা",
+            "অর্ধেক",
+            "সপ্তাহে",
+            "মাসে",
+            "প্রতি",
+            "প্রতিদিন",
+            "দৈনিক",
             "for",
             "at",
             "and",
@@ -194,14 +235,14 @@ _LABEL_RE = re.compile(
     r"date|dob|bp|b\.p|pulse|temp|temperature|wt|weight|ht|height|bmi|spo2|o2|rbs|fbs|"
     r"sugar|hb|cbc|test|tests|investigation|investigations|diagnosis|dx|complaint|c/o|"
     r"chief|advice|follow|next|visit|reg|mr|mrs|id|doctor|dr|chamber|hospital|clinic|"
-    r"bmdc|prescription|medicine|medicines|note|notes|signature|total|fee|fees|bill|amount|"
+    r"ix|o/e|allergy|allergies|bmdc|prescription|medicine|medicines|note|notes|signature|total|fee|fees|bill|amount|"
     r"ref|referred|pharmacy|received|serial|sl|ward|bed|result|"
     r"নাম|রোগী|বয়স|ঠিকানা|মোবাইল|ফোন|তারিখ|রোগ|পরীক্ষা|রক্ত|ওজন|প্রেশার|বিপি|"
     r"জ্বর|নিদান|পরামর্শ|ডাক্তার|চেম্বার|ফি|মোট)\b",
     re.IGNORECASE,
 )
 _NON_MEDICINE_WORDS = re.compile(
-    r"\b(?:test|tests|investigation|cbc|hemoglobin|haemoglobin|creatinine|urine|blood|"
+    r"\b(?:test|tests|investigation|cbc|hemoglobin|haemoglobin|creatinine|hba1c|ecg|lipid|urine|blood|"
     r"sugar|glucose|cholesterol|report|advice|diet|exercise|follow)\b",
     re.IGNORECASE,
 )
@@ -384,7 +425,18 @@ def _evidence_at(tokens: list[str], index: int) -> bool:
         return False
     if _dose_end(tokens, index) is not None or _strength_at(tokens, index) is not None:
         return True
+    if _is_count(tokens, index):
+        return True
     return _comparable(tokens[index]) in _FREQUENCY_WORDS
+
+
+def _is_count(tokens: list[str], index: int) -> bool:
+    """An amount such as "1 sachet" or "2 puff"."""
+    return (
+        index + 1 < len(tokens)
+        and _NUM.fullmatch(_comparable(tokens[index])) is not None
+        and _comparable(tokens[index + 1]).rstrip(".") in _COUNT_UNITS
+    )
 
 
 def _has_evidence_from(tokens: list[str], index: int) -> bool:
@@ -399,8 +451,27 @@ def _is_label_line(text: str) -> bool:
     )
 
 
+def _has_list_mark(tokens: list[str]) -> bool:
+    """A leading list number. "1 + 0 + 1" and "2 tsp" open with a dose, not a list number."""
+    if len(tokens) < 2:
+        return False
+    first = tokens[0].translate(_BANGLA_DIGITS)
+    if not _LIST_MARK.match(first):
+        return False
+    if not _NUM.fullmatch(first):
+        return True
+    following = _comparable(tokens[1])
+    if following[:1] in {"+", "-", "–", "/", "½"}:
+        return False
+    # "2 tab daily" is an amount; "2 Tab. Napa 500mg" and "2 Tab Napa" are list entries.
+    if following.rstrip(".") in _DOSE_UNIT_WORDS and _split_form(tokens[1])[0] is not None:
+        after = _comparable(tokens[2]) if len(tokens) > 2 else ""
+        return bool(_LETTER.search(after)) and after not in _INSTRUCTION_WORDS
+    return following not in _INSTRUCTION_WORDS
+
+
 def _without_list_mark(tokens: list[str]) -> list[str]:
-    if len(tokens) > 1 and _LIST_MARK.match(tokens[0].translate(_BANGLA_DIGITS)):
+    if _has_list_mark(tokens):
         return tokens[1:]
     return tokens
 
@@ -440,6 +511,10 @@ def _read_name(tokens: list[str], has_form: bool) -> tuple[list[str], int]:
             collected.append(token)
             index += 1
             continue
+        if collected and token == "D":  # "Osteocal D", "Vit D"; a lone d elsewhere means days
+            collected.append(token)
+            index += 1
+            continue
         if _comparable(token) in _INSTRUCTION_WORDS or not _LETTER.search(comparable):
             break
         collected.append(token)
@@ -459,12 +534,17 @@ def _read_strength(tokens: list[str], index: int, has_name: bool) -> tuple[str |
     unit = _strength_at(tokens, position)
     if unit is not None:
         return unit[1], unit[0]
+    if _dose_end(tokens, position) is not None:
+        return None, index
     token = tokens[position].translate(_BANGLA_DIGITS).strip(",;")
     if has_name and _COMBO.fullmatch(token) and token not in {"1/2"}:
         return token, position + 1
     if has_name and _NUM.fullmatch(token) and position + 1 < len(tokens):
-        following = _comparable(tokens[position + 1])
-        if following not in _DOSE_UNIT_WORDS and _has_evidence_from(tokens, position + 1):
+        # Only directly before a dose or frequency; "2 chamoch" is an amount, not a strength.
+        if (
+            _dose_end(tokens, position + 1) is not None
+            or _comparable(tokens[position + 1]) in _FREQUENCY_WORDS | _MEAL_WORDS
+        ):
             return token, position + 1
     return None, index
 
@@ -474,6 +554,8 @@ def _try_start(tokens: list[str], numbered: bool) -> _Start | None:
         tokens = tokens[1:]
     if not tokens:
         return None
+    if _has_site_form(tokens):
+        tokens = tokens[1:]
     form, rest = _split_form(tokens[0])
     if form is not None:
         tokens = ([rest] if rest else []) + tokens[1:]
@@ -494,12 +576,21 @@ def _try_start(tokens: list[str], numbered: bool) -> _Start | None:
     return _Start(form=form, name=name, strength=strength, instruction=tokens[after_strength:])
 
 
+def _has_site_form(tokens: list[str]) -> bool:
+    """ "Eye drop X" and "Nasal drops X": the site word belongs to the form, not the name."""
+    return (
+        len(tokens) > 2
+        and _comparable(tokens[0]) in _SITE_WORDS
+        and _split_form(tokens[1])[0] is not None
+    )
+
+
 def _build(tokens: list[str], raw: str) -> ParsedMedicine | None:
     has_form = _split_form(tokens[0])[0] is not None or (
         len(tokens) > 1 and bool(_RX.match(tokens[0])) and _split_form(tokens[1])[0] is not None
     )
     attempts: list[tuple[list[str], bool]] = []
-    if len(tokens) > 1 and _LIST_MARK.match(tokens[0].translate(_BANGLA_DIGITS)):
+    if _has_list_mark(tokens):
         attempts.append((tokens[1:], True))
     attempts.append((tokens, False))
     for candidate, numbered in attempts:
@@ -533,10 +624,11 @@ def _derive(medicine: ParsedMedicine) -> None:
     medicine.meal_relation = meals[0] if len(meals) == 1 else "unspecified"
 
     medicine.duration_days = None
-    durations = {
+    durations = [
         int(match.group("n")) * _DAYS_PER_UNIT[match.group("unit").lower()]
         for match in _DURATION.finditer(reading)
-    }
+    ]
+    # Two durations mean a changing dose (a taper), so no single length is claimed.
     if len(durations) == 1 and not _AMBIGUOUS_TIMING.search(reading):
         days = durations.pop()
         if 1 <= days <= _MAX_DURATION_DAYS:
@@ -548,6 +640,15 @@ def _is_instruction_only(tokens: list[str]) -> bool:
     if _split_form(tokens[0])[0] is not None:
         return False
     if any(_strength_at(tokens, position) is not None for position in range(len(tokens))):
+        return False
+    # A line opening with an unknown word ("ORS 1 sachet after ...") may be another medicine.
+    opening = _comparable(tokens[0])
+    if (
+        _LETTER.search(opening)
+        and opening not in _INSTRUCTION_WORDS
+        and _dose_end(tokens, 0) is None
+        and any(_evidence_at(tokens, position) for position in range(1, len(tokens)))
+    ):
         return False
     if any(_comparable(token) in _CONTINUE_WORDS | _MEAL_WORDS for token in tokens):
         return True
