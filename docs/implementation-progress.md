@@ -49,3 +49,15 @@ Updated 2026-10-09. Canonical handoff; fetch and verify remote before resuming.
 - D optional: Prescription capture/OCR deferred; no fake extraction.
 - Next: device/Figma render QA when available; remaining device-dependent acceptance is listed above. History return/refresh and compact navigation task is complete.
 - Use the live runner instructions in `docs/DEVELOPMENT_RUNBOOK.md`; do not point it at a database containing actual family records.
+
+## 2026-12-23: closed-testing build (branch `feat/v1-closed-testing`, PR #17)
+Plan and API contract: `docs/CLOSED_TESTING_PLAN.md`. Owner steps: `docs/release/OWNER_CHECKLIST.md`.
+
+- Added prescription photo -> on-device text reading -> medicine suggestions -> human confirmation -> routine, optional consent-gated Claude reading, prescription history/deletion, reminder check, app icon, Play documents. This replaces "Prescription capture/OCR deferred" above.
+- Checks: backend 286 passed and Ruff clean; mobile analyze clean, 315 passed, 1 opt-in live test skipped.
+- Emulator (Android 16), debug build: sign-up, printed-prescription scan, review, routines, reminder with the app closed, tap opens the dose, offline "Taken" syncs later, snooze.
+- Emulator, shrunken release build: sign-in, scan, 97 reminders scheduled, test reminder shown, reminders kept after a restart, Bangla screens, duplicate warning, prescription and account deletion (no user, family, medicine, dose or photo rows left, no pending alarms). This used a throwaway copy allowed to use the local http API; everything else was the same code.
+- Release-only bugs found and fixed: ML Kit crashed at launch; the notification icon was stripped so no reminder could be scheduled. `mobile/test/release` guards the settings, but **always run a real release build before uploading**.
+- The last fix (account errors shown next to the delete button) has a widget test and compiles in the release bundle; it was not re-run on the emulator.
+
+Not verified: a real phone, camera capture, real or handwritten prescriptions, cloud reading (no key, never called), Google sign-in, the hosted server. Known limit: routines are daily only; weekly medicines are flagged and must be skipped or knowingly saved as daily.

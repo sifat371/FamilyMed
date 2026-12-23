@@ -2,6 +2,9 @@
 
 Do these in order. Nothing here can be done by the app or the repository.
 
+## 0. Merge
+1. Review and merge PR #17. Render deploys from `main`, so nothing below works before this.
+
 ## 1. Neon (database)
 1. Create a Neon Free project in a region close to Render Singapore.
 2. Copy the direct (unpooled) connection string. Keep it private. Do not paste it into chat or commit it.
@@ -17,8 +20,8 @@ Do these in order. Nothing here can be done by the app or the repository.
 2. Send only the **web** client ID to the build as `FAMILYMED_GOOGLE_WEB_CLIENT_ID`. If you skip this, Google buttons stay hidden. That is expected.
 
 ## 4. Build the release (on your machine)
-1. Create the upload key yourself (command in `docs/RELEASE_RUNBOOK.md`). Back it up in two places.
-2. Create `mobile/android/key.properties` (git-ignored) with the real paths and passwords.
+1. The upload key already exists on the build machine in `~/familymed-signing/`. **Back up that folder in two private places.**
+2. `mobile/android/key.properties` (git-ignored) is already set up there. On another machine, create it from the backup.
 3. Build with the verified host, for example:
    `flutter build appbundle --release --dart-define=FAMILYMED_API_BASE_URL=https://<host>/api/v1 --dart-define=FAMILYMED_SUPPORT_EMAIL=<inbox>`
 4. Install on a real phone and check: sign-up, a reminder at a real time, the Reminder check, and a test reminder.
