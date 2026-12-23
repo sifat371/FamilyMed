@@ -24,4 +24,6 @@ EXPOSE 10000
 
 # Single-instance V1: migrate before accepting traffic; a failed migration
 # prevents serving an API against the wrong schema.
-CMD ["/bin/sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
+# The medicine list loads after migrations and is idempotent. A seed failure is reported
+# but does not stop the API: medicine search is then empty and manual entry still works.
+CMD ["/bin/sh", "-c", "alembic upgrade head && (python -m app.medications.seed || echo 'medicine seed failed; search will be empty') && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
