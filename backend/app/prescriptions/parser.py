@@ -117,32 +117,94 @@ _DURATION_EN = re.compile(
     r"(?<![\d.\-–])(?P<n>\d{1,4})\s*(?P<unit>days?|d|weeks?|wks?|months?|mon)\b",
     re.IGNORECASE,
 )
-_DURATION_BN = re.compile(
-    r"(?<![\d.\-–])(?P<n>\d{1,4})\s*(?P<unit>দিন|দিনের|সপ্তাহ|সপ্তাহের|মাস|মাসের)"
-)
+_DURATION_BN = re.compile(r"(?<![\d.\-–])(?P<n>\d{1,4})\s*(?P<unit>দিন|দিনের|সপ্তাহ|সপ্তাহের|মাস|মাসের)")
 _DAYS_PER_UNIT = {
-    "day": 1, "days": 1, "d": 1,
-    "week": 7, "weeks": 7, "wk": 7, "wks": 7,
-    "month": 30, "months": 30, "mon": 30,
-    "দিন": 1, "দিনের": 1,
-    "সপ্তাহ": 7, "সপ্তাহের": 7,
-    "মাস": 30, "মাসের": 30,
+    "day": 1,
+    "days": 1,
+    "d": 1,
+    "week": 7,
+    "weeks": 7,
+    "wk": 7,
+    "wks": 7,
+    "month": 30,
+    "months": 30,
+    "mon": 30,
+    "দিন": 1,
+    "দিনের": 1,
+    "সপ্তাহ": 7,
+    "সপ্তাহের": 7,
+    "মাস": 30,
+    "মাসের": 30,
 }
 _MAX_DURATION_DAYS = 3650
 
 # Words that end a medicine name and belong to the instruction instead.
 _INSTRUCTION_WORDS = frozenset(
     {
-        "after", "before", "with", "for", "daily", "day", "days", "night", "morning",
-        "noon", "take", "times", "once", "twice", "thrice", "at", "and", "food", "meal",
-        "meals", "bedtime", "empty", "stomach", "week", "weeks", "month", "months",
-        "খাবার", "খাবারের", "দিন", "সকালে", "সকাল", "দুপুরে", "দুপুর", "রাতে", "রাত",
-        "বিকেলে", "বিকাল", "সাথে", "সঙ্গে", "আগে", "পরে", "পর", "মাস", "সপ্তাহ",
+        "after",
+        "before",
+        "with",
+        "for",
+        "daily",
+        "day",
+        "days",
+        "night",
+        "morning",
+        "noon",
+        "take",
+        "times",
+        "once",
+        "twice",
+        "thrice",
+        "at",
+        "and",
+        "food",
+        "meal",
+        "meals",
+        "bedtime",
+        "empty",
+        "stomach",
+        "week",
+        "weeks",
+        "month",
+        "months",
+        "খাবার",
+        "খাবারের",
+        "দিন",
+        "সকালে",
+        "সকাল",
+        "দুপুরে",
+        "দুপুর",
+        "রাতে",
+        "রাত",
+        "বিকেলে",
+        "বিকাল",
+        "সাথে",
+        "সঙ্গে",
+        "আগে",
+        "পরে",
+        "পর",
+        "মাস",
+        "সপ্তাহ",
     }
 )
 # Words allowed in an instruction-only continuation line.
 _CONTINUATION_WORDS = _INSTRUCTION_WORDS | frozenset(
-    {"tab", "tabs", "tablet", "tablets", "cap", "capsule", "capsules", "x", "pc", "পিস", "টা", "টি", "বার"}
+    {
+        "tab",
+        "tabs",
+        "tablet",
+        "tablets",
+        "cap",
+        "capsule",
+        "capsules",
+        "x",
+        "pc",
+        "পিস",
+        "টা",
+        "টি",
+        "বার",
+    }
 )
 # A number followed by one of these is a count or duration, not a strength.
 _BARE_STRENGTH_BLOCKERS = re.compile(
@@ -259,7 +321,7 @@ def _strip_form(line: str) -> tuple[str, str | None]:
         ),
         None,
     )
-    return remainder[match.end():], canonical
+    return remainder[match.end() :], canonical
 
 
 def _read_name(rest: str) -> str | None:
@@ -295,7 +357,7 @@ def _bare_strength(rest: str, name: str | None, dose_span: tuple[int, int] | Non
         absolute = start + match.start()
         if dose_span and dose_span[0] <= absolute < dose_span[1]:
             continue
-        following = re.match(r"\s*(\S+)", rest[start + match.end():])
+        following = re.match(r"\s*(\S+)", rest[start + match.end() :])
         if following and _BARE_STRENGTH_BLOCKERS.match(following.group(1)):
             continue
         if match.group(1).strip("0.") == "":
