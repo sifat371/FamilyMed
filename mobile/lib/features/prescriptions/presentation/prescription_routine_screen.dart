@@ -142,7 +142,19 @@ class _RoutineStep extends ConsumerWidget {
         final routineBase =
             '/prescriptions/${prescription.id}/routines';
 
+        void goNext() {
+          if (!context.mounted) return;
+          context.pushReplacement(
+            isLast
+                ? '/family/${prescription.familyMemberId}/reminders'
+                : '$routineBase/${position + 1}',
+          );
+        }
+
         return SetRoutineScreen(
+          onSkip: goNext,
+          sourceInstruction: rawInstruction,
+          nonDaily: isNonDailyInstruction(rawInstruction),
           memberId: prescription.familyMemberId,
           medicationId: medicationId,
           routinePrefill: prefill,
@@ -153,16 +165,7 @@ class _RoutineStep extends ConsumerWidget {
           prefillNotice: prefill != null
               ? l10n.rxPatternPrefilled
               : _unprefilledNotice(l10n, rawInstruction),
-          onSaved: () {
-            if (!context.mounted) return;
-            if (isLast) {
-              context.pushReplacement(
-                '/family/${prescription.familyMemberId}/reminders',
-              );
-            } else {
-              context.pushReplacement('$routineBase/${position + 1}');
-            }
-          },
+          onSaved: goNext,
         );
       },
     );

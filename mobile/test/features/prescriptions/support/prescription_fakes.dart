@@ -69,10 +69,11 @@ class FakePrescriptionRepository implements PrescriptionRepository {
   /// Errors to throw on the next call, consumed in order.
   final List<Object> uploadErrors = <Object>[];
   final List<Object> extractErrors = <Object>[];
+  final List<Object> confirmErrors = <Object>[];
 
   final List<String> uploadCreationIds = <String>[];
-  final List<({String engine, String? ocrText, bool cloudConsent})> extractCalls =
-      <({String engine, String? ocrText, bool cloudConsent})>[];
+  final List<({String engine, String? ocrText, bool cloudConsent})>
+  extractCalls = <({String engine, String? ocrText, bool cloudConsent})>[];
   final List<String> confirmCreationIds = <String>[];
   final List<String> selectedCandidates = <String>[];
   int rejectCalls = 0;
@@ -113,8 +114,7 @@ class FakePrescriptionRepository implements PrescriptionRepository {
       prescriptionWith(extractions);
 
   @override
-  Future<Uint8List> fetchImageBytes(String prescriptionId) async =>
-      onePixelPng;
+  Future<Uint8List> fetchImageBytes(String prescriptionId) async => onePixelPng;
 
   @override
   Future<Prescription> extract(
@@ -123,7 +123,11 @@ class FakePrescriptionRepository implements PrescriptionRepository {
     String? ocrText,
     bool cloudConsent = false,
   }) async {
-    extractCalls.add((engine: engine, ocrText: ocrText, cloudConsent: cloudConsent));
+    extractCalls.add((
+      engine: engine,
+      ocrText: ocrText,
+      cloudConsent: cloudConsent,
+    ));
     final gate = extractGate;
     if (gate != null) await gate;
     if (extractErrors.isNotEmpty) throw extractErrors.removeAt(0);
@@ -166,6 +170,7 @@ class FakePrescriptionRepository implements PrescriptionRepository {
     DateTime? endDate,
   }) async {
     confirmCreationIds.add(creationId);
+    if (confirmErrors.isNotEmpty) throw confirmErrors.removeAt(0);
     final gate = confirmGate;
     if (gate != null) await gate;
     final updated = _replace(

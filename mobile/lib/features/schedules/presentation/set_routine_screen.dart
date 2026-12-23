@@ -28,6 +28,9 @@ class SetRoutineScreen extends ConsumerStatefulWidget {
     this.prefillNotice,
     this.sourceNote,
     this.onSaved,
+    this.onSkip,
+    this.sourceInstruction,
+    this.nonDaily = false,
   });
 
   final String memberId;
@@ -53,6 +56,15 @@ class SetRoutineScreen extends ConsumerStatefulWidget {
 
   /// When set, called after a successful save instead of the default navigation.
   final VoidCallback? onSaved;
+
+  /// When set, the user may leave this medicine without a routine.
+  final VoidCallback? onSkip;
+
+  /// The written instruction, kept with the routine even when no time was filled in.
+  final String? sourceInstruction;
+
+  /// The prescription does not describe a daily medicine. Saving asks first.
+  final bool nonDaily;
 
   @override
   ConsumerState<SetRoutineScreen> createState() => _SetRoutineScreenState();
@@ -118,6 +130,7 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
               ),
             );
         } else if (widget.blankFirstRow) {
+          _instruction.text = widget.sourceInstruction ?? '';
           for (final row in _rows) {
             row.dispose();
           }
@@ -181,6 +194,8 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
       );
       return;
     }
+    if (widget.nonDaily && !await _confirmDaily()) return;
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -243,6 +258,31 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// A weekly medicine taken daily can be dangerous, so this is never a silent save.
+  Future<bool> _confirmDaily() async {
+    final l10n = AppLocalizations.of(context);
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.rxDailyWarningTitle),
+        content: Text(l10n.rxDailyWarningBody(widget.sourceInstruction ?? '')),
+        actions: [
+          TextButton(
+            key: const Key('saveAsDaily'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.rxSaveAsDaily),
+          ),
+          FilledButton(
+            key: const Key('cancelDaily'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.rxDailyGoBack),
+          ),
+        ],
+      ),
+    );
+    return answer ?? false;
   }
 
   String _periodForTime(String localTime) {
@@ -435,6 +475,12 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                             )
                           : Text(widget.saveLabel ?? l10n.saveRoutine),
                     ),
+                    if (widget.onSkip != null)
+                      TextButton(
+                        key: const Key('skipRoutine'),
+                        onPressed: _loading ? null : widget.onSkip,
+                        child: Text(l10n.rxSkipRoutine),
+                      ),
                     if (_loadFailed)
                       TextButton(
                         onPressed: _loadExisting,

@@ -77,7 +77,10 @@ class ApiPrescriptionRepository implements PrescriptionRepository {
       '/family-members/$memberId/prescriptions',
     );
     return (response.data ?? const <dynamic>[])
-        .map((item) => Prescription.fromJson(Map<String, dynamic>.from(item as Map)))
+        .map(
+          (item) =>
+              Prescription.fromJson(Map<String, dynamic>.from(item as Map)),
+        )
         .toList(growable: false);
   }
 
@@ -97,7 +100,10 @@ class ApiPrescriptionRepository implements PrescriptionRepository {
     }
     final form = FormData.fromMap({
       'creation_id': creationId,
-      'image': await MultipartFile.fromFile(imagePath, filename: 'prescription.jpg'),
+      'image': await MultipartFile.fromFile(
+        imagePath,
+        filename: 'prescription.jpg',
+      ),
     });
     final response = await _client.post<Map<String, dynamic>>(
       '/family-members/$memberId/prescriptions',
@@ -214,11 +220,12 @@ final prescriptionRepositoryProvider = Provider<PrescriptionRepository>((ref) {
 });
 
 /// Prescriptions for a member. Scoped to the signed-in user so sign-out or an account switch refetches.
-final memberPrescriptionsProvider =
-    FutureProvider.family<List<Prescription>, String>((ref, memberId) {
-  ref.watch(authControllerProvider.select((auth) => auth.user?.id));
-  return ref.watch(prescriptionRepositoryProvider).listForMember(memberId);
-});
+// autoDispose: each visit re-reads the server, so a stale confirm state is never shown.
+final memberPrescriptionsProvider = FutureProvider.autoDispose
+    .family<List<Prescription>, String>((ref, memberId) {
+      ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+      return ref.watch(prescriptionRepositoryProvider).listForMember(memberId);
+    });
 
 /// Never kept between visits: review changes it, and a stale copy would hide confirmed medicines.
 final prescriptionDetailProvider =
