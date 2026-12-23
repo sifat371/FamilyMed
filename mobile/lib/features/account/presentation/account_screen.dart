@@ -1,6 +1,7 @@
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/api/api_config.dart';
 import 'package:familymed/core/database/app_database.dart';
+import 'package:familymed/core/notifications/reminder_check_card.dart';
 import 'package:familymed/core/notifications/reminder_coordinator.dart';
 import 'package:familymed/features/account/data/account_deletion_repository.dart';
 import 'package:familymed/features/account/data/account_repository.dart';
@@ -239,6 +240,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 onPressed: _saving ? null : _save,
                 child: Text(l10n.saveAccount),
               ),
+              const SizedBox(height: 20),
+              const ReminderCheckCard(),
               const SizedBox(height: 20),
               Card(
                 child: ListTile(

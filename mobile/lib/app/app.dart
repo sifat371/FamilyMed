@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:familymed/app/router.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/auth/auth_state.dart';
+import 'package:familymed/core/notifications/flutter_notification_scheduler.dart';
 import 'package:familymed/core/notifications/notification_providers.dart';
 import 'package:familymed/core/notifications/reminder_coordinator.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
@@ -28,6 +29,15 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Initialise notifications early so a tap that launched the app from a
+    // reminder is captured before any sync or navigation runs.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final scheduler = ref.read(notificationSchedulerProvider);
+      if (scheduler is FlutterNotificationScheduler) {
+        unawaited(scheduler.ensureReady().catchError((Object _) {}));
+      }
+    });
   }
 
   @override
@@ -70,6 +80,10 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
     ref.listen<AuthState>(authControllerProvider, (previous, next) {
       if (previous?.user != null && previous?.user?.id != next.user?.id) {
         unawaited(_cancelSessionReminders());
+      }
+      final scheduler = ref.read(notificationSchedulerProvider);
+      if (scheduler is FlutterNotificationScheduler) {
+        scheduler.languageCode = next.user?.preferredLanguage ?? 'en';
       }
       if (next.status == AuthStatus.authenticated &&
           previous?.user?.id != next.user?.id) {
