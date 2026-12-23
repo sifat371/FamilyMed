@@ -136,9 +136,11 @@ def main():
     jobs = [
         (vectors["app_icon.svg"], 512, 512, [((p, p), RES / f"mipmap-{d}/ic_launcher.png") for d, p in legacy.items()], False),
         # Adaptive layers are a 108dp canvas; the art stays inside the 66dp safe zone.
-        (framed(art, 0.74), 512, 512, [((432, 432), nodpi / "ic_launcher_foreground.png")], False),
-        (framed(silhouette("#fff"), 0.74), 512, 512, [((432, 432), nodpi / "ic_launcher_monochrome.png")], False),
+        (framed(art, 0.64), 512, 512, [((432, 432), nodpi / "ic_launcher_foreground.png")], False),
+        (framed(silhouette("#fff"), 0.64), 512, 512, [((432, 432), nodpi / "ic_launcher_monochrome.png")], False),
         (framed(art, 1.0), 512, 512, [((432, 432), nodpi / "splash_logo.png")], False),
+        # Android 12+ shows only the middle circle (2/3 of the width) of its splash icon.
+        (framed(art, 0.6), 512, 512, [((864, 864), nodpi / "splash_icon.png")], False),
         (vectors["logo_mark.svg"], 512, 512, [((768, 768), REPO / "mobile/assets/brand/logo_mark.png")], False),
         (framed(art, 0.9, True), 512, 512, [((512, 512), STORE / "store_icon_512.png")], True),
         (feature, 1024, 500, [((1024, 500), STORE / "feature_graphic_1024x500.png")], True),
