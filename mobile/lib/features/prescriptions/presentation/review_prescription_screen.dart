@@ -7,7 +7,7 @@ import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
-import 'package:familymed/features/prescriptions/data/medicine_search_repository.dart';
+import 'package:familymed/features/medications/data/medicine_search_repository.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/l10n/app_localizations.dart';
@@ -553,7 +553,7 @@ class _ExtractionCard extends ConsumerStatefulWidget {
 
 class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
   Timer? _debounce;
-  List<MedicineSearchResult> _results = const <MedicineSearchResult>[];
+  List<MedicineSuggestion> _results = const <MedicineSuggestion>[];
   bool _searching = false;
   final _searchController = TextEditingController();
 
@@ -571,7 +571,7 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
 
   Future<void> _search(String value) async {
     if (value.trim().length < 2) {
-      if (mounted) setState(() => _results = const <MedicineSearchResult>[]);
+      if (mounted) setState(() => _results = const <MedicineSuggestion>[]);
       return;
     }
     if (mounted) setState(() => _searching = true);
@@ -581,13 +581,13 @@ class _ExtractionCardState extends ConsumerState<_ExtractionCard> {
           .search(value);
       if (mounted) setState(() => _results = results);
     } on Object {
-      if (mounted) setState(() => _results = const <MedicineSearchResult>[]);
+      if (mounted) setState(() => _results = const <MedicineSuggestion>[]);
     } finally {
       if (mounted) setState(() => _searching = false);
     }
   }
 
-  void _applySearchResult(MedicineSearchResult result) {
+  void _applySearchResult(MedicineSuggestion result) {
     final card = widget.card;
     card.name.text = result.brandName;
     card.strength.text = result.strength ?? '';

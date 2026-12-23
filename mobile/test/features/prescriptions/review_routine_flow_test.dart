@@ -8,8 +8,8 @@ import 'package:familymed/core/notifications/reminder_coordinator.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/family/domain/family_member.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
+import 'package:familymed/features/medications/data/medicine_search_repository.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
-import 'package:familymed/features/prescriptions/data/medicine_search_repository.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/prescriptions/presentation/prescription_routine_screen.dart';
@@ -105,7 +105,7 @@ class _NoopScheduler implements NotificationScheduler {
 
 class _Search implements MedicineSearchRepository {
   @override
-  Future<List<MedicineSearchResult>> search(String query, {int limit = 10}) async =>
+  Future<List<MedicineSuggestion>> search(String query, {int limit = 10}) async =>
       const [];
 }
 

@@ -195,35 +195,6 @@ class ExtractionCandidate {
   final double score;
 }
 
-class MedicineSearchResult {
-  const MedicineSearchResult({
-    required this.id,
-    required this.brandName,
-    this.genericName,
-    this.strength,
-    this.dosageForm,
-    this.manufacturer,
-  });
-
-  factory MedicineSearchResult.fromJson(Map<String, dynamic> json) {
-    return MedicineSearchResult(
-      id: json['id'] as String,
-      brandName: json['brand_name'] as String,
-      genericName: _nullableString(json['generic_name']),
-      strength: _nullableString(json['strength']),
-      dosageForm: _nullableString(json['dosage_form']),
-      manufacturer: _nullableString(json['manufacturer']),
-    );
-  }
-
-  final String id;
-  final String brandName;
-  final String? genericName;
-  final String? strength;
-  final String? dosageForm;
-  final String? manufacturer;
-}
-
 class ScanCapabilities {
   const ScanCapabilities({required this.cloudExtraction});
 
