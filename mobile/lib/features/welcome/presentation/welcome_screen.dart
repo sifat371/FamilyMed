@@ -24,25 +24,17 @@ class WelcomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 44),
+                    const SizedBox(height: 24),
                     Align(
                       alignment: Alignment.center,
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: FamilyMedColors.primarySoft,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.favorite,
-                          color: FamilyMedColors.primary,
-                          size: 32,
-                        ),
+                      child: Image.asset(
+                        'assets/brand/logo_mark.png',
+                        width: 168,
+                        height: 168,
+                        excludeFromSemantics: true,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 4),
                     Text(
                       l10n.appName,
                       textAlign: TextAlign.center,

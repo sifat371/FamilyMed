@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Adaptive icon background and splash background (cream, from the Figma frames). -->
-    <color name="ic_launcher_background">#FBF6EE</color>
-    <color name="splash_background">#FBF6EE</color>
+    <!-- Same cream as the first Flutter screen, so start-up does not flash. -->
+    <color name="splash_background">#FFF9F3</color>
 </resources>
