@@ -77,6 +77,11 @@ class DoseProjection {
     );
   }
 
+  /// The saved status still says "upcoming" after the time has passed until the
+  /// server is asked again, for example when a reminder opens the dose offline.
+  String statusAt(DateTime now) =>
+      status == 'upcoming' && !scheduledAt.isAfter(now) ? 'pending' : status;
+
   DoseProjection copyWith({
     String? status,
     DateTime? snoozedUntil,

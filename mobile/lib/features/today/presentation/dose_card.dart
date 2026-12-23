@@ -23,7 +23,7 @@ class DoseCard extends StatelessWidget {
         : '${dose.medicationName} ${dose.strength}';
     final snoozed = dose.status == 'pending' && dose.snoozedUntil != null;
     final status =
-        snoozed ? l10n.snoozedStatus : _statusLabel(l10n, dose.status);
+        snoozed ? l10n.snoozedStatus : _statusLabel(l10n, dose.statusAt(DateTime.now()));
     final isTaken = dose.status == 'taken';
     final isProblem = dose.status == 'skipped' || dose.status == 'missed';
     final background = isTaken

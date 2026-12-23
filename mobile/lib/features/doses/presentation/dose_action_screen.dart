@@ -107,7 +107,8 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
     final header = memberName == null || memberName.isEmpty
         ? l10n.doseDetails
         : l10n.doseForMember(memberName);
-    final snoozed = dose.status == 'pending' && dose.snoozedUntil != null;
+    final status = dose.statusAt(DateTime.now());
+    final snoozed = status == 'pending' && dose.snoozedUntil != null;
 
     return Scaffold(
       appBar: AppBar(title: Text(header)),
@@ -175,11 +176,11 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                           ] else ...[
                             const SizedBox(height: 10),
                             FamilyMedPill(
-                              label: _statusLabel(l10n, dose.status),
-                              backgroundColor: _isFinal(dose.status)
+                              label: _statusLabel(l10n, status),
+                              backgroundColor: _isFinal(status)
                                   ? FamilyMedColors.successSoft
                                   : FamilyMedColors.primarySoft,
-                              foregroundColor: _isFinal(dose.status)
+                              foregroundColor: _isFinal(status)
                                   ? FamilyMedColors.success
                                   : FamilyMedColors.primary,
                             ),
@@ -212,7 +213,7 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                     ],
                     const Spacer(),
                     FilledButton.icon(
-                      onPressed: _acting || _isFinal(dose.status)
+                      onPressed: _acting || _isFinal(status)
                           ? null
                           : () => _act(
                                 () => widget.repository.markTaken(
@@ -225,7 +226,7 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton(
-                      onPressed: _acting || dose.status != 'pending'
+                      onPressed: _acting || status != 'pending'
                           ? null
                           : () async {
                               final now = DateTime.now().toUtc();
@@ -242,7 +243,7 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                     ),
                     const SizedBox(height: 8),
                     TextButton(
-                      onPressed: _acting || _isFinal(dose.status)
+                      onPressed: _acting || _isFinal(status)
                           ? null
                           : () => _act(
                                 () => widget.repository.skip(
@@ -252,14 +253,14 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                               ),
                       child: Text(l10n.skipThisDose),
                     ),
-                    if (_isFinal(dose.status)) ...[
+                    if (_isFinal(status)) ...[
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: _acting
                             ? null
                             : () => context.push(
                                   '/doses/${dose.id}/correct'
-                                  '?status=${dose.status}',
+                                  '?status=$status',
                                 ),
                         icon: const Icon(Icons.edit_outlined),
                         label: Text(l10n.correctRecord),

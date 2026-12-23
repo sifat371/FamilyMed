@@ -35,7 +35,11 @@ class _FakeScheduler implements NotificationScheduler {
   Future<void> snoozeDose(DoseProjection dose) async {}
 }
 
-Future<DoseRepository> _repository({DateTime? snoozedUntil}) async {
+Future<DoseRepository> _repository({
+  DateTime? snoozedUntil,
+  String status = 'pending',
+  DateTime? scheduledAt,
+}) async {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   await db.customInsert(
     'INSERT INTO cached_doses '
@@ -54,12 +58,12 @@ Future<DoseRepository> _repository({DateTime? snoozedUntil}) async {
       const Variable<String>('1'),
       const Variable<String>('tablet'),
       const Variable<String>('after_food'),
-      Variable<DateTime>(DateTime.utc(2026, 9, 23, 14)),
+      Variable<DateTime>(scheduledAt ?? DateTime.utc(2026, 9, 23, 14)),
       const Variable<String>('2026-09-23'),
       const Variable<String>('20:00'),
       const Variable<String>('Asia/Dhaka'),
-      const Variable<String>('pending'),
-      Variable<DateTime>(DateTime.utc(2026, 9, 23, 14)),
+      Variable<String>(status),
+      Variable<DateTime>(scheduledAt ?? DateTime.utc(2026, 9, 23, 14)),
       Variable<DateTime>(DateTime.utc(2026, 9, 23, 13)),
     ],
   );
@@ -84,6 +88,30 @@ Future<DoseRepository> _repository({DateTime? snoozedUntil}) async {
 }
 
 void main() {
+  for (final (name, offset, enabled) in [
+    ('just arrived', const Duration(seconds: -5), true),
+    ('is still ahead', const Duration(hours: 1), false),
+  ]) {
+    testWidgets('snooze when a dose saved as upcoming $name', (tester) async {
+      final repository = await _repository(
+        status: 'upcoming',
+        scheduledAt: DateTime.now().toUtc().add(offset),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DoseActionScreen(doseId: 'dose-1', repository: repository),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final snooze = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Snooze 15 min'),
+      );
+      expect(snooze.onPressed != null, enabled);
+    });
+  }
+
   testWidgets('pending dose shows confirmation-safe actions', (tester) async {
     final repository = await _repository();
     await tester.pumpWidget(
