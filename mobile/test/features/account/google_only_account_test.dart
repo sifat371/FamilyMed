@@ -108,6 +108,10 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     // The message sits above the delete button in a lazy list: scroll to it.
     expect(find.text(l10n.ctGoogleOnlyDeleteUnavailable), findsOneWidget);
+    final gap =
+        tester.getTopLeft(deleteButton).dy -
+        tester.getBottomLeft(find.byKey(const Key('accountActionError'))).dy;
+    expect(gap, inInclusiveRange(0, 40));
     expect(tester.takeException(), isNull);
   });
 }

@@ -28,6 +28,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   bool _saving = false;
   bool _deleting = false;
   String? _error;
+  // Shown beside the account buttons; the form error is far above them.
+  String? _accountError;
 
   @override
   void initState() {
@@ -84,7 +86,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     if (_saving || _deleting) return;
     setState(() {
       _saving = true;
-      _error = null;
+      _accountError = null;
     });
     try {
       final token = await ref.read(googleIdentityServiceProvider).getIdToken();
@@ -98,10 +100,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       }
     } on GoogleSignInException catch (error) {
       if (mounted && error.code != GoogleSignInExceptionCode.canceled) {
-        setState(() => _error = AppLocalizations.of(context).googleSignInFailed);
+        setState(() => _accountError = AppLocalizations.of(context).googleSignInFailed);
       }
     } on Object {
-      if (mounted) setState(() => _error = AppLocalizations.of(context).googleSignInFailed);
+      if (mounted) setState(() => _accountError = AppLocalizations.of(context).googleSignInFailed);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -114,7 +116,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     if (googleOnly && !ref.read(googleSignInEnabledProvider)) {
       // This build cannot obtain a Google token, so do not start a deletion
       // that is bound to fail. Point the user to the public deletion help.
-      setState(() => _error = l10n.ctGoogleOnlyDeleteUnavailable);
+      setState(() => _accountError = l10n.ctGoogleOnlyDeleteUnavailable);
       try {
         final destination = Uri.parse(apiBaseUrl)
             .replace(path: '/account-deletion', query: null);
@@ -153,7 +155,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
     setState(() {
       _deleting = true;
-      _error = null;
+      _accountError = null;
     });
     try {
       final googleToken = googleOnly
@@ -189,7 +191,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         }
       }
     } on Object {
-      if (mounted) setState(() => _error = l10n.deleteAccountFailed);
+      if (mounted) setState(() => _accountError = l10n.deleteAccountFailed);
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -283,7 +285,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           }
                         } on Object {
                           if (mounted) {
-                            setState(() => _error = l10n.networkError);
+                            setState(() => _accountError = l10n.networkError);
                           }
                         }
                       },
@@ -305,6 +307,20 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 child: Text(l10n.accountDeletionHelp),
               ),
               const SizedBox(height: 12),
+              if (_accountError != null) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _accountError!,
+                    key: const Key('accountActionError'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               TextButton.icon(
                 key: const Key('deleteAccountButton'),
                 onPressed: _saving || _deleting ? null : _deleteAccount,
