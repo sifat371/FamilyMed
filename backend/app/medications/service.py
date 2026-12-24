@@ -1,19 +1,20 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import case, delete, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.errors import ApiError
 from app.doses.models import DoseLog, ScheduledDose
-from app.medications.models import MemberMedication
+from app.medications.models import MedicineMaster, MemberMedication
 from app.medications.repository import (
     list_member_medications,
     require_accessible_medication,
     require_writable_member,
 )
 from app.medications.schemas import ManualMedicationCreate, ManualMedicationUpdate
+from app.prescriptions.matching import normalize_for_match
 from app.schedules.generation import generate_schedule_window
 from app.schedules.repository import get_current_schedule
 
@@ -24,6 +25,39 @@ async def list_for_member(
     member_id: UUID,
 ) -> list[MemberMedication]:
     return await list_member_medications(session, user_id, member_id)
+
+
+async def search_medicines(
+    session: AsyncSession,
+    query: str,
+    limit: int,
+) -> list[MedicineMaster]:
+    """Prefix matches rank first, then trigram similarity. Only active medicines."""
+    needle = normalize_for_match(query)
+    if len(needle.replace(" ", "")) < 2:
+        return []
+    prefix_rank = case(
+        (MedicineMaster.normalized_search_text.like(f"{needle}%"), 0),
+        else_=1,
+    )
+    result = await session.scalars(
+        select(MedicineMaster)
+        .where(
+            MedicineMaster.active.is_(True),
+            or_(
+                MedicineMaster.normalized_search_text.like(f"%{needle}%"),
+                MedicineMaster.normalized_search_text.op("%")(needle),
+            ),
+        )
+        .order_by(
+            prefix_rank,
+            func.similarity(MedicineMaster.normalized_search_text, needle).desc(),
+            MedicineMaster.brand_name,
+            MedicineMaster.id,
+        )
+        .limit(limit)
+    )
+    return list(result.all())
 
 
 async def create_manual_medication(
@@ -201,9 +235,7 @@ async def _remove_future_untouched_doses(
     schedule_id: UUID,
     now_utc: datetime,
 ) -> None:
-    has_event = exists(
-        select(DoseLog.id).where(DoseLog.scheduled_dose_id == ScheduledDose.id)
-    )
+    has_event = exists(select(DoseLog.id).where(DoseLog.scheduled_dose_id == ScheduledDose.id))
     await session.execute(
         delete(ScheduledDose).where(
             ScheduledDose.schedule_id == schedule_id,

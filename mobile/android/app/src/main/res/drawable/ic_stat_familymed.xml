@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome status bar icon: the logo's outline (two parents, one child).
+     Android tints only the alpha channel, so it must be white on transparent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.97,17.28L16.78,16.58L21.45,11.40L22.06,10.51L22.42,9.50L22.50,8.43L22.30,7.37L21.84,6.41L21.15,5.59L20.26,4.98L19.25,4.62L18.18,4.54L17.12,4.73L16.15,5.20L15.34,5.89L12.70,8.82L13.93,10.18L13.98,10.21L14.80,10.83L15.43,11.65L15.82,12.61L15.96,13.63L15.96,16.55L15.85,17.33Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.03,17.28L8.15,17.33L8.04,16.55L8.04,13.63L8.18,12.61L8.57,11.65L9.20,10.83L10.02,10.21L10.98,9.81L12.00,9.68L12.08,9.69L8.66,5.89L7.85,5.20L6.88,4.73L5.82,4.54L4.75,4.62L3.74,4.98L2.85,5.59L2.16,6.41L1.70,7.37L1.50,8.43L1.58,9.50L1.94,10.51L2.55,11.40L7.22,16.58Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.09,16.55L9.18,17.30L9.48,18.00L9.94,18.61L10.54,19.07L11.25,19.36L12.00,19.46L12.75,19.36L13.46,19.07L14.06,18.61L14.52,18.00L14.82,17.30L14.91,16.55L14.91,13.63L14.82,12.88L14.52,12.17L14.06,11.57L13.46,11.11L12.75,10.82L12.00,10.72L11.25,10.82L10.54,11.11L9.94,11.57L9.48,12.17L9.18,12.88L9.09,13.63Z" />
+</vector>

@@ -23,8 +23,6 @@ import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
-import '../core/notifications/notification_scheduler_test.dart'
-    show FakeNotificationScheduler;
 
 class _Tokens implements TokenStore {
   AuthTokens? value;
@@ -130,7 +128,7 @@ void main() {
       final doses = DoseRepository(
         database: database,
         syncCoordinator: sync,
-        notificationScheduler: FakeNotificationScheduler(),
+        refreshReminders: () async {},
         userId: session.user.id,
       );
       final firstDoses = initial.doses
@@ -195,7 +193,7 @@ void main() {
       final freshDoses = DoseRepository(
         database: freshDatabase,
         syncCoordinator: freshSync,
-        notificationScheduler: FakeNotificationScheduler(),
+        refreshReminders: () async {},
         userId: restored.user.id,
       );
       final restoredHistory = await ApiHistoryRepository(

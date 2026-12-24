@@ -7,6 +7,7 @@ import 'package:familymed/features/family/presentation/family_relationship_label
 import 'package:familymed/features/medications/data/medication_lifecycle_repository.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_list_screen.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -14,10 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 class MemberProfileScreen extends ConsumerWidget {
-  const MemberProfileScreen({
-    super.key,
-    required this.memberId,
-  });
+  const MemberProfileScreen({super.key, required this.memberId});
 
   final String memberId;
 
@@ -29,6 +27,7 @@ class MemberProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        title: Text(member.valueOrNull?.name ?? ''),
         actions: [
           IconButton(
             tooltip: l10n.editFamilyMember,
@@ -40,19 +39,8 @@ class MemberProfileScreen extends ConsumerWidget {
       body: SafeArea(
         child: member.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(l10n.networkError),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => ref.invalidate(familyMemberProvider(memberId)),
-                  icon: const Icon(Icons.refresh),
-                  label: Text(l10n.retry),
-                ),
-              ],
-            ),
+          error: (_, _) => FamilyMedLoadError(
+            onRetry: () => ref.invalidate(familyMemberProvider(memberId)),
           ),
           data: (value) {
             final medicationItems =
@@ -62,42 +50,42 @@ class MemberProfileScreen extends ConsumerWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
               children: [
-                Text(
-                  value.name,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 18),
                 FamilyMedSoftCard(
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const CircleAvatar(
-                        radius: 24,
-                        backgroundColor: FamilyMedColors.surface,
-                        child: Icon(
-                          Icons.person_outline,
-                          color: FamilyMedColors.primary,
-                        ),
+                      FamilyMedAvatar(
+                        name: value.name,
+                        size: 52,
+                        onSoftCard: true,
                       ),
-                      const SizedBox(width: 13),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              familyRelationshipLabel(
-                                l10n,
-                                value.relationship,
+                              '${familyRelationshipLabel(l10n, value.relationship)}'
+                              ' • ${value.preferredLanguage == 'bn' ? l10n.banglaLanguage : l10n.englishLanguage}',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: FamilyMedColors.textSecondary,
+                                  ),
+                            ),
+                            if (medications.hasValue) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.activeMedicineCount(
+                                  medicationItems
+                                      .where((item) => item.status == 'active')
+                                      .length,
+                                ),
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(
+                                      color: FamilyMedColors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                               ),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              value.preferredLanguage == 'bn'
-                                  ? l10n.banglaLanguage
-                                  : l10n.englishLanguage,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
+                            ],
                           ],
                         ),
                       ),
@@ -117,15 +105,16 @@ class MemberProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   key: const Key('scanPrescriptionButton'),
-                  onPressed: null,
+                  onPressed: () =>
+                      context.push('/family/$memberId/prescriptions/new'),
                   icon: const Icon(Icons.document_scanner_outlined),
-                  label: Text(l10n.scanPrescriptionComingSoon),
+                  label: Text(l10n.rxScanPrescription),
                 ),
                 const SizedBox(height: 10),
-                FilledButton.icon(
-                  onPressed: () => context.push(
-                    '/family/$memberId/medications/new',
-                  ),
+                OutlinedButton.icon(
+                  key: const Key('addManuallyButton'),
+                  onPressed: () =>
+                      context.push('/family/$memberId/medications/new'),
                   icon: const Icon(Icons.add),
                   label: Text(l10n.addManually),
                 ),
@@ -143,10 +132,8 @@ class MemberProfileScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         Text(
                           l10n.aiSuggestionSafety,
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: FamilyMedColors.textSecondary,
-                                  ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: FamilyMedColors.textSecondary),
                         ),
                       ],
                     ),
@@ -174,17 +161,27 @@ class MemberProfileScreen extends ConsumerWidget {
                         _EmptyMedicationCard(label: l10n.noMedicinesYet),
                   ),
                 ],
+                const SizedBox(height: 18),
+                PrescriptionsSummary(memberId: memberId),
                 const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/family/$memberId/history'),
-                  icon: const Icon(Icons.history),
-                  label: Text(l10n.historyTitle),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/family/$memberId/reminders'),
-                  icon: const Icon(Icons.notifications_outlined),
-                  label: Text(l10n.reminderSettings),
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      _LinkRow(
+                        icon: Icons.history,
+                        label: l10n.historyTitle,
+                        onTap: () => context.push('/family/$memberId/history'),
+                      ),
+                      const Divider(height: 1),
+                      _LinkRow(
+                        icon: Icons.notifications_outlined,
+                        label: l10n.reminderSettings,
+                        onTap: () =>
+                            context.push('/family/$memberId/reminders'),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             );
@@ -193,7 +190,27 @@ class MemberProfileScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    minTileHeight: 56,
+    leading: Icon(icon, color: FamilyMedColors.primary),
+    title: Text(label, style: Theme.of(context).textTheme.bodyLarge),
+    trailing: const Icon(Icons.chevron_right, color: FamilyMedColors.primary),
+    onTap: onTap,
+  );
 }
 
 class _EmptyMedicationCard extends StatelessWidget {
@@ -230,9 +247,7 @@ class _MedicationCard extends ConsumerStatefulWidget {
 class _MedicationCardState extends ConsumerState<_MedicationCard> {
   bool _working = false;
 
-  Future<void> _runLifecycle(
-    Future<MemberMedication> Function() action,
-  ) async {
+  Future<void> _runLifecycle(Future<MemberMedication> Function() action) async {
     if (_working) return;
     setState(() => _working = true);
     final medication = widget.medication;
@@ -248,14 +263,14 @@ class _MedicationCardState extends ConsumerState<_MedicationCard> {
       ref.invalidate(todayProvider);
     } on ApiError catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.networkError)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.networkError)));
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -319,67 +334,132 @@ class _MedicationCardState extends ConsumerState<_MedicationCard> {
         medication.status == 'active' ||
         medication.status == 'paused';
 
+    final needsRoutine = medication.status == 'draft';
+    final (soft, strong) = switch (medication.status) {
+      'active' => (FamilyMedColors.successSoft, FamilyMedColors.success),
+      'draft' => (FamilyMedColors.warningSoft, FamilyMedColors.warning),
+      _ => (FamilyMedColors.appBackground, FamilyMedColors.textSecondary),
+    };
+    void openRoutine() => context.push(
+      medication.prescriptionId != null
+          ? '/prescriptions/${medication.prescriptionId}/medications/${medication.id}/routine'
+          : '/family/${medication.familyMemberId}/medications/${medication.id}/routine',
+    );
+
     return Card(
-      child: ListTile(
-        title: Text(medication.displayName),
-        subtitle: Column(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (details.isNotEmpty) Text(details),
-            Text(_medicationStatusLabel(l10n, medication.status)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      Text(
+                        medication.displayName,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      if (details.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          details,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                PopupMenuButton<VoidCallback>(
+                  key: Key('medicationMenu-${medication.id}'),
+                  tooltip: l10n.moreActions,
+                  enabled: !_working,
+                  icon: const Icon(
+                    Icons.more_vert,
+                    color: FamilyMedColors.textSecondary,
+                  ),
+                  onSelected: (action) => action(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: () => context.push(
+                        '/family/${medication.familyMemberId}/medications/${medication.id}/edit',
+                      ),
+                      child: Text(l10n.editMedicine),
+                    ),
+                    if (medication.status == 'active')
+                      PopupMenuItem(
+                        key: Key('pauseMedication-${medication.id}'),
+                        value: _pause,
+                        child: Text(l10n.pauseMedicine),
+                      ),
+                    if (medication.status == 'paused')
+                      PopupMenuItem(
+                        key: Key('resumeMedication-${medication.id}'),
+                        value: _resume,
+                        child: Text(l10n.resumeMedicine),
+                      ),
+                    if (medication.status == 'active' ||
+                        medication.status == 'paused')
+                      PopupMenuItem(
+                        key: Key('endMedication-${medication.id}'),
+                        value: _end,
+                        child: Text(
+                          l10n.endMedicine,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                TextButton(
-                  onPressed: _working
-                      ? null
-                      : () => context.push(
-                            '/family/${medication.familyMemberId}/medications/${medication.id}/edit',
-                          ),
-                  child: Text(l10n.editMedicine),
+                FamilyMedPill(
+                  label: _medicationStatusLabel(l10n, medication.status),
+                  backgroundColor: soft,
+                  foregroundColor: strong,
                 ),
-                if (canEditRoutine)
-                  TextButton(
-                    onPressed: _working
-                        ? null
-                        : () => context.push(
-                              '/family/${medication.familyMemberId}/medications/${medication.id}/routine',
-                            ),
-                    child: Text(
-                      medication.status == 'draft'
-                          ? l10n.setRoutine
-                          : l10n.editRoutine,
-                    ),
-                  ),
-                if (medication.status == 'active')
-                  TextButton(
-                    key: Key('pauseMedication-${medication.id}'),
-                    onPressed: _working ? null : _pause,
-                    child: Text(l10n.pauseMedicine),
-                  ),
-                if (medication.status == 'paused')
-                  TextButton(
-                    key: Key('resumeMedication-${medication.id}'),
-                    onPressed: _working ? null : _resume,
-                    child: Text(l10n.resumeMedicine),
-                  ),
-                if (medication.status == 'active' ||
-                    medication.status == 'paused')
-                  TextButton(
-                    key: Key('endMedication-${medication.id}'),
-                    onPressed: _working ? null : _end,
-                    child: Text(
-                      l10n.endMedicine,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+                if (canEditRoutine && !needsRoutine)
+                  TextButton.icon(
+                    key: Key('routineAction-${medication.id}'),
+                    onPressed: _working ? null : openRoutine,
+                    icon: const Icon(Icons.schedule_rounded, size: 20),
+                    label: Text(l10n.editRoutine),
                   ),
               ],
             ),
+            if (needsRoutine) ...[
+              if (medication.prescriptionId != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.rxWaitingForRoutine,
+                  key: Key('waitingRoutine-${medication.id}'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilledButton.icon(
+                  key: Key('routineAction-${medication.id}'),
+                  onPressed: _working ? null : openRoutine,
+                  icon: const Icon(Icons.schedule_rounded, size: 20),
+                  label: Text(l10n.setRoutine),
+                ),
+              ),
+            ],
             if (_working) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               const LinearProgressIndicator(),
             ],
           ],
@@ -388,10 +468,7 @@ class _MedicationCardState extends ConsumerState<_MedicationCard> {
     );
   }
 
-  String _medicationStatusLabel(
-    AppLocalizations l10n,
-    String status,
-  ) {
+  String _medicationStatusLabel(AppLocalizations l10n, String status) {
     return switch (status) {
       'draft' => l10n.draftStatus,
       'active' => l10n.activeStatus,

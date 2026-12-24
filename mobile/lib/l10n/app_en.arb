@@ -1,5 +1,32 @@
 {
   "careTimezone": "Care timezone",
+  "ctReminderCheckTitle": "Reminder check",
+  "ctReminderCheckBody": "Medicine reminders need notifications and on-time alarms. Check both here.",
+  "ctNotificationsOn": "Notifications: allowed",
+  "ctNotificationsOff": "Notifications: blocked. Reminders cannot appear until you allow them.",
+  "ctAllowNotifications": "Allow notifications",
+  "ctExactOn": "On-time alarms: allowed",
+  "ctExactOff": "On-time alarms: not allowed. Reminders still arrive, but may be a few minutes late.",
+  "ctOpenExactSettings": "Open alarm settings",
+  "ctBatteryHint": "If reminders are often late, set FamilyMed's battery use to Unrestricted in your phone's app settings.",
+  "ctSendTestReminder": "Send a test reminder",
+  "ctTestReminderTitle": "FamilyMed test reminder",
+  "ctTestReminderBody": "If you can see this, medicine reminders can reach you.",
+  "ctTestReminderSent": "Test reminder sent.",
+  "ctTestReminderFailed": "Could not send the test reminder. Check notification permission.",
+  "ctMedicineSuggestionsLabel": "Suggestions from the medicine list",
+  "ctMedicineSuggestionHint": "Tap a suggestion to fill the fields. You can still edit them, or type your own name.",
+  "ctGreetingMorning": "Good morning",
+  "ctGreetingAfternoon": "Good afternoon",
+  "ctGreetingEvening": "Good evening",
+  "ctWelcomeScanBody": "Scan prescriptions, build routines, and stay connected with your family's medication care.",
+  "ctWelcomeAiNote": "AI assists. You always confirm.",
+  "ctNotMedicalAdvice": "FamilyMed is a reminder and record tool, not medical advice. It does not diagnose or recommend doses. Ask a doctor or pharmacist before you change any medicine.",
+  "ctVersionLabel": "Version",
+  "ctSupportLabel": "Support",
+  "ctMedicineDataNote": "Medicine names and strengths come from the Medicine Dataset of Bangladesh (ArnobBot, Hugging Face; labelled MIT by its uploader). Always check the medicine label or prescription before you take it.",
+  "ctOpenLicences": "Open-source licences",
+  "ctGoogleOnlyDeleteUnavailable": "This account signs in with Google, and this app build cannot use Google sign-in. Request deletion from the account-deletion help page.",
   "careTimezoneHelp": "Used for new routines. Existing routines keep their saved timezone.",
   "meTab": "Me",
   "accountDetails": "Your account",
@@ -19,6 +46,12 @@
   "passwordLabel": "Password",
   "createAccount": "Create account",
   "signIn": "Sign in",
+  "continueWithGoogle": "Continue with Google",
+  "linkGoogle": "Link Google account",
+  "googleLinked": "Google account linked",
+  "googleSignInFailed": "Google sign-in could not be completed. Try again.",
+  "googleDeleteConfirm": "Confirm permanent deletion using your Google account.",
+  "googleAccountLinked": "You can now sign in using Google.",
   "passwordLengthError": "Password must be 8–128 characters.",
   "invalidEmailError": "Enter a valid email address.",
   "networkError": "Could not connect. Try again.",
@@ -53,7 +86,7 @@
   "startDate": "Start date",
   "endDate": "End date",
   "saveMedicine": "Save medicine",
-  "draftStatus": "Draft",
+  "draftStatus": "No routine yet",
   "invalidDateRange": "End date cannot be before start date.",
   "setRoutine": "Set routine",
   "editRoutine": "Edit routine",
@@ -76,15 +109,11 @@
   "unspecified": "Unspecified",
   "todayTitle": "Today",
   "offlineSavedDoses": "Offline — showing saved doses",
-  "markedTakenSummary": "{taken} / {total} marked taken",
+  "markedTakenSummary": "{taken}/{total} taken",
   "@markedTakenSummary": {
     "placeholders": {
-      "taken": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
+      "taken": {"type": "int", "format": "decimalPattern"},
+      "total": {"type": "int", "format": "decimalPattern"}
     }
   },
   "noDosesToday": "No doses scheduled for today.",
@@ -196,5 +225,279 @@
         "type": "String"
       }
     }
-  }
+  },
+  "rxActivateRoutines": "Activate routines",
+  "rxCameraPermissionDenied": "Camera access is off. Allow it in Settings, or choose a photo from the gallery.",
+  "rxCameraUnavailable": "The camera could not open. Try again, or choose a photo from the gallery.",
+  "rxCapture": "Capture",
+  "rxChooseFromGallery": "Choose from gallery",
+  "rxCloudOfferBody": "Handwriting is hard to read on the phone. Cloud AI can read it better.",
+  "rxConfidenceLikely": "Likely",
+  "rxConfidenceUnreadable": "Unreadable",
+  "rxConfidenceUnsure": "Unsure",
+  "rxConfirmAndContinue": "Confirm & continue",
+  "rxConfirmMedicine": "Confirm",
+  "rxConfirmed": "Confirmed",
+  "rxConfirmedFromPrescription": "Confirmed from prescription",
+  "rxConfirmedMedicines": "Confirmed medicines",
+  "rxConsentAgree": "Send and read",
+  "rxConsentBody": "Your photo will be sent to FamilyMed's server and then to Anthropic's Claude to be read. It is used only to read this prescription.",
+  "rxConsentNothingAdded": "Nothing is added to your medicines without your confirmation.",
+  "rxConsentTitle": "Send this photo to cloud AI?",
+  "rxContinueBlocked": "Confirm or remove the pending medicines to continue, or leave them for later.",
+  "rxCouldNotReadLine": "We couldn't read this line clearly. Choose a suggestion or enter the medicine yourself.",
+  "rxDeleteBody": "The photo and what was read from it will be deleted. Medicines you already confirmed stay in the medicine list.",
+  "rxDeletePrescription": "Delete prescription",
+  "rxDeleteTitle": "Delete this prescription?",
+  "rxDeleted": "Prescription deleted.",
+  "rxDetailImageUnavailable": "The photo could not be loaded.",
+  "rxDetailTitle": "Prescription",
+  "rxEndDateSuggested": "Suggested from {days} days. You can change it.",
+  "@rxEndDateSuggested": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "rxEnterManually": "Enter manually",
+  "rxFailureExtractBody": "The reader could not finish. Nothing was added. Retry, or add the medicines yourself.",
+  "rxFailureExtractTitle": "We couldn't read this prescription",
+  "rxFailureOfflineBody": "FamilyMed could not be reached. Check your connection and try again. The photo stays on this phone until you finish.",
+  "rxFailureOfflineTitle": "You seem to be offline",
+  "rxFailureRateLimitBody": "Too many reads were started recently. Wait a few minutes, then try again.",
+  "rxFailureRateLimitTitle": "Please wait a little",
+  "rxFailureUploadBody": "Nothing was saved. Retry sends the same photo again, without creating a second prescription.",
+  "rxFailureUploadTitle": "The photo didn't upload",
+  "rxFieldName": "Medicine name",
+  "rxFooterCounts": "{confirmed} confirmed, {pending} pending",
+  "@rxFooterCounts": {
+    "placeholders": {
+      "confirmed": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
+  "rxFrameHint": "Position the whole prescription inside the frame",
+  "rxHintCheckFailed": "Could not check the photo on this phone. You can still continue.",
+  "rxHintChecking": "Checking the photo on this phone…",
+  "rxHintFoundText": "We found text on this photo. Check it matches the paper before you continue.",
+  "rxHintLittleText": "We found little or no text on this photo. A closer, brighter photo may help.",
+  "rxHistoryEmpty": "No prescriptions yet. Scan one to start.",
+  "rxHistoryFor": "Prescriptions for {name}",
+  "@rxHistoryFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rxHistoryTitle": "Prescriptions",
+  "rxHumanVerification": "Human verification required",
+  "rxLeaveForLater": "Leave for later",
+  "rxLeftForLater": "Left for later",
+  "rxLeftForLaterCount": "{count} left for later",
+  "@rxLeftForLaterCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rxMedicineCount": "{count, plural, =1{1 medicine} other{{count} medicines}}",
+  "@rxMedicineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rxMedicineOfTotal": "Medicine {index} of {total}",
+  "@rxMedicineOfTotal": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "rxNextMedicine": "Next medicine",
+  "rxNoConfirmedFromPrescription": "No medicines confirmed from this prescription.",
+  "rxNoEndDate": "No end date",
+  "rxNoExtractions": "Nothing could be read from this prescription.",
+  "rxNoPrescriptions": "No prescriptions yet.",
+  "rxNotAMedicine": "Not a medicine / remove",
+  "rxNothingFoundBody": "No medicine names were recognised. Try a closer, brighter photo, or add the medicines yourself.",
+  "rxNothingFoundTitle": "We couldn't find any medicines",
+  "rxNothingRead": "Nothing could be read",
+  "rxOriginalHandwriting": "Original prescription",
+  "rxOriginalPrescription": "Original prescription",
+  "rxOriginalUnavailable": "The original photo could not be loaded.",
+  "rxPatternMissing": "We couldn't find a dose pattern like 1+0+1 in the prescription. Set the times and amounts yourself.",
+  "rxPatternNotRead": "The dose pattern looked unusual, so nothing was filled in. Set the times and amounts yourself.",
+  "rxPatternPrefilled": "Amounts and periods are filled from the written dose. Check them before you save.",
+  "rxPickFailed": "Could not open that photo. Try again.",
+  "rxPinchToZoom": "Pinch to zoom",
+  "rxPrescriptionsSection": "Prescriptions",
+  "rxPreviewUnavailable": "The photo preview is unavailable.",
+  "rxPrivacyNote": "The photo is used only to read this prescription. Nothing becomes a medicine until you confirm it.",
+  "rxProcessingExtracting": "Finding medicines in the prescription…",
+  "rxProcessingNoneAdded": "Nothing is added until you confirm each medicine.",
+  "rxProcessingReading": "Reading the photo on this phone…",
+  "rxProcessingTitle": "Reading prescription",
+  "rxProcessingUploading": "Sending the photo securely…",
+  "rxReadWithCloud": "Read with cloud AI",
+  "rxReadableTitle": "Is the prescription readable?",
+  "rxRemovedFromPrescription": "Removed from this prescription.",
+  "rxResumeReview": "Resume review",
+  "rxRetake": "Retake",
+  "rxReviewSubtitle": "Compare each suggestion with the prescription before confirming.",
+  "rxReviewTitle": "Review {name}'s medicines",
+  "@rxReviewTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rxReviewTitleGeneric": "Review medicines",
+  "rxScanGuidance": "Lay the paper flat in good light. Keep the whole prescription in frame, and avoid shadows and blur.",
+  "rxScanPrescription": "Scan prescription",
+  "rxScanTitle": "Scan {name}'s prescription",
+  "@rxScanTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rxScanTitleGeneric": "Scan prescription",
+  "rxSearchMedicines": "Search medicine list",
+  "rxSeeAll": "See all",
+  "rxSelectedNotConfirmed": "Selected, not confirmed yet",
+  "rxStatusFailed": "Could not be read",
+  "rxStatusNeedsReview": "Needs your review",
+  "rxStatusProcessing": "Being read",
+  "rxStatusUploaded": "Uploaded",
+  "rxStatusVerified": "Verified",
+  "rxSuggestedMatches": "Suggested matches",
+  "rxTakeBackToReview": "Review now",
+  "rxWaitingForRoutine": "Waiting for your routine",
+  "rxZoomOriginal": "Tap to zoom",
+  "rxInstructionAskUser": "The prescription says: {instruction}. Set the times and amounts yourself.",
+  "@rxInstructionAskUser": {
+    "placeholders": {
+      "instruction": {
+        "type": "String"
+      }
+    }
+  },
+  "rxNonDailyNotSupported": "This instruction is not a plain daily routine. Only daily routines are supported for now, so set the reminders from the prescription yourself.",
+  "rxTypeNameRequired": "We could not read a name. Type the medicine name yourself.",
+  "rxCheckEveryMedicine": "Check that every medicine on the paper is listed. Missing one? Add it manually.",
+  "rxErrorNotFound": "This item is no longer available. Go back and refresh.",
+  "rxErrorImageTooLarge": "This photo is too large. Take a closer photo, or pick a smaller one.",
+  "rxErrorImageDimensions": "This photo is too big to read. Take a photo from a little further away, or pick a smaller one.",
+  "rxErrorImageType": "Use a JPEG, PNG or WebP photo.",
+  "rxErrorImageUnreadable": "We could not open this photo. Take a new one.",
+  "rxErrorImageEmpty": "The photo came out empty. Take a new one.",
+  "rxErrorCreationConflict": "This photo was already sent with different details. Start a new scan.",
+  "rxErrorInProgress": "This prescription is still being read. Refresh in a moment.",
+  "rxErrorAlreadyResolved": "This medicine was already handled. Showing the latest state.",
+  "rxErrorCloud": "Cloud reading is not available right now.",
+  "rxErrorGeneric": "Something went wrong. Try again.",
+  "rxRefresh": "Refresh",
+  "rxStartNewScan": "Start a new scan",
+  "rxStillReading": "Still being read",
+  "rxOpeningPhoto": "Opening photo…",
+  "rxSkipRoutine": "Skip, no reminders for this medicine",
+  "rxDailyWarningTitle": "Remind every day?",
+  "rxDailyWarningBody": "The prescription says: {instruction}. This does not look like a daily medicine. If you save, FamilyMed will remind you every day. Taking it too often can be dangerous. Check with the doctor or pharmacist.",
+  "@rxDailyWarningBody": {
+    "placeholders": {
+      "instruction": {
+        "type": "String"
+      }
+    }
+  },
+  "rxSaveAsDaily": "Save as daily",
+  "rxDailyGoBack": "Go back",
+  "rxDuplicateTitle": "{name} is already on the list",
+  "@rxDuplicateTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rxDuplicateBody": "This person already has a medicine with this name. Adding it again can cause double reminders. If this is the same medicine, go back and remove it from this review.",
+  "rxDuplicateAdd": "Add anyway",
+  "repeatRemindersTitle": "Remind again",
+  "repeatRemindersBody": "If nobody answers, remind again after 10 and 20 minutes.",
+  "howOften": "How often",
+  "repeatDaily": "Every day",
+  "repeatWeekdays": "Certain days of the week",
+  "repeatInterval": "Every few days",
+  "chooseDays": "Choose the days",
+  "chooseDaysError": "Choose at least one day.",
+  "everyNDays": "Every {count} days",
+  "intervalFrom": "First dose on",
+  "fewerDays": "Fewer days",
+  "moreDays": "More days",
+  "@everyNDays": {
+    "placeholders": {
+      "count": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "comingDoseDays": "Dose days: {dates}…",
+  "@comingDoseDays": {
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
+  },
+  "dueNow": "Due now",
+  "allTaken": "Mark all as taken",
+  "markedTakenNotice": "Marked as taken",
+  "undo": "Undo",
+  "undoFailed": "Could not undo. Open the dose to correct it.",
+  "allDoneToday": "All done for today",
+  "allDoneTodayBody": "Every dose has an answer. Well done.",
+  "nextDose": "Next: {time} • {name}",
+  "showEarlierTaken": "{count, plural, =1{1 earlier dose taken} other{{count} earlier doses taken}}",
+  "showLess": "Show less",
+  "moreActions": "More actions",
+  "activeMedicineCount": "{count, plural, =0{No active medicines yet} =1{1 active medicine} other{{count} active medicines}}",
+  "todayLabel": "Today",
+  "yesterdayLabel": "Yesterday",
+  "lastSevenDays": "Last 7 days",
+  "nothingToday": "No doses today",
+  "@nextDose": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@showEarlierTaken": {
+    "placeholders": {
+      "count": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "@activeMedicineCount": {
+    "placeholders": {
+      "count": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "todayProgress": "Today: {taken}/{total} taken",
+  "@todayProgress": {"placeholders": {"taken": {"type": "int", "format": "decimalPattern"}, "total": {"type": "int", "format": "decimalPattern"}}}
 }

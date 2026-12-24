@@ -6,12 +6,14 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Numeric,
     String,
     Time,
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -36,6 +38,12 @@ class ScheduledDose(TimestampMixin, Base):
             "scheduled_local_date",
             "scheduled_local_time",
             name="uq_scheduled_dose_occurrence",
+        ),
+        Index(
+            "ix_scheduled_doses_open",
+            "schedule_id",
+            "scheduled_at",
+            postgresql_where=text("status IN ('upcoming', 'pending')"),
         ),
     )
 
@@ -93,6 +101,7 @@ class DoseLog(Base):
             "action IN ('became_pending','snoozed','marked_taken','skipped','missed','corrected')",
             name="ck_dose_log_action",
         ),
+        Index("ix_dose_logs_scheduled_dose", "scheduled_dose_id"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)

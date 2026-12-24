@@ -37,6 +37,14 @@ class AcceptanceTokenStore implements TokenStore {
 }
 
 class AcceptanceAuthRepository implements AuthRepository {
+  @override
+  Future<AuthSession> googleSignIn({required String idToken}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> linkGoogle({required String idToken}) =>
+      throw UnimplementedError();
+
   static const session = AuthSession(
     user: user,
     tokens: AuthTokens(accessToken: 'access', refreshToken: 'refresh'),
@@ -206,7 +214,7 @@ void main() {
 
     expect(find.text('Amma'), findsOneWidget);
     expect(find.text('No medicines yet'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Add manually'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Add manually'));
     await tester.pumpAndSettle();
 
     await tester.enterText(

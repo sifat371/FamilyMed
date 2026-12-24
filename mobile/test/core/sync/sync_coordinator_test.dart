@@ -145,6 +145,39 @@ void main() {
     expect(row.read<int>('terminal_failure'), 1);
   });
 
+  test('a snooze reply without names keeps the medicine and its new time', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final transport = FakeSyncTransport()..response = _dose(status: 'pending');
+    final coordinator = SyncCoordinator(database: db, transport: transport);
+    await _seedOperation(db, operationId: 'first');
+    await coordinator.drain();
+
+    // The exact shape the server sends back for an action.
+    transport.response = DoseProjection.fromJson(const {
+      'id': 'dose-1',
+      'schedule_id': 'schedule-1',
+      'family_member_id': 'member-1',
+      'member_medication_id': 'med-1',
+      'scheduled_at': '2026-09-23T14:00:00Z',
+      'scheduled_local_date': '2026-09-23',
+      'scheduled_local_time': '20:00:00',
+      'timezone': 'Asia/Dhaka',
+      'quantity': '1',
+      'unit': 'tablet',
+      'meal_relation': 'after_food',
+      'status': 'pending',
+      'snoozed_until': '2026-09-23T14:20:00Z',
+    });
+    await _seedOperation(db, operationId: 'second', action: 'snooze');
+    await coordinator.drain();
+
+    final row = await db.select(db.cachedDoses).getSingle();
+    expect(row.medicationName, 'Metformin');
+    expect(row.strength, '500 mg');
+    expect(row.effectiveReminderAt.toUtc(), DateTime.utc(2026, 9, 23, 14, 20));
+  });
+
   test('409 adopts server projection and removes queued operation', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);

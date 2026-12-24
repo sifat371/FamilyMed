@@ -1,3 +1,4 @@
+import 'package:familymed/core/time/local_time_format.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/l10n/app_localizations.dart';
@@ -76,10 +77,7 @@ class _CorrectRecordScreenState extends State<CorrectRecordScreen> {
     final value = _effectiveAt;
     if (value == null) return '';
     final date = MaterialLocalizations.of(context).formatMediumDate(value);
-    final time = MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(value),
-      alwaysUse24HourFormat: false,
-    );
+    final time = formatTime12h(context, TimeOfDay.fromDateTime(value));
     return '$date, $time';
   }
 

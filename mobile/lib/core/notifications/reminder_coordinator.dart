@@ -32,6 +32,14 @@ class ReminderCoordinator {
     await _reconcile(doses, generation);
   }
 
+  /// Applies what this phone already knows, without asking the server. Used
+  /// right after a dose is answered so its repeats stop at once.
+  Future<void> refreshFromCache() async {
+    final generation = _generation;
+    final doses = await _todayRepository().cachedReminderDoses();
+    await _reconcile(doses, generation);
+  }
+
   Future<void> _reconcile(List<DoseProjection> doses, int generation) {
     final operation = _scheduling.then((_) async {
       if (generation == _generation) await _scheduler.reconcile(doses);

@@ -11,67 +11,70 @@ class WelcomeScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 44),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: FamilyMedColors.primarySoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.favorite,
-                    color: FamilyMedColors.primary,
-                    size: 32,
-                  ),
+        // Scrolls on small screens and with large text instead of overflowing;
+        // when there is room, the actions stay pinned to the bottom.
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight - 50,
+              ),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 24),
+                    Align(
+                      alignment: Alignment.center,
+                      child: Image.asset(
+                        'assets/brand/logo_mark.png',
+                        width: 168,
+                        height: 168,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.appName,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.welcomeHeadline,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.ctWelcomeScanBody,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: FamilyMedColors.textSecondary,
+                          ),
+                    ),
+                    const Spacer(),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: () => context.push('/register'),
+                      child: Text(l10n.getStarted),
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: () => context.push('/login'),
+                      child: Text(l10n.alreadyHaveAccount),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.ctWelcomeAiNote,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 20),
-              Text(
-                l10n.appName,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l10n.welcomeHeadline,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l10n.welcomeBody,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: FamilyMedColors.textSecondary,
-                    ),
-              ),
-              const Spacer(),
-              FilledButton(
-                onPressed: () => context.push('/register'),
-                child: Text(l10n.getStarted),
-              ),
-              const SizedBox(height: 6),
-              TextButton(
-                onPressed: () => context.push('/login'),
-                child: Text(l10n.alreadyHaveAccount),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                l10n.aiConfirmationNote,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const Spacer(),
-            ],
+            ),
           ),
         ),
       ),

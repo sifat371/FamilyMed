@@ -22,7 +22,8 @@ class SnoozeRequest(DoseActionRequest):
 
 
 class CorrectionRequest(DoseActionRequest):
-    new_status: Literal["taken", "skipped", "missed"]
+    # "pending" undoes an answer given by mistake.
+    new_status: Literal["pending", "taken", "skipped", "missed"]
     effective_at: datetime
     reason: str | None = Field(default=None, max_length=500)
 

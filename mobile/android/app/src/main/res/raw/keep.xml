@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dart names this icon as text, so resource shrinking cannot see it is used.
+     Without it the release app cannot schedule or show any medicine reminder. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_familymed" />

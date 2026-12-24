@@ -13,13 +13,14 @@ class AppShell extends StatelessWidget {
       ? 3
       : location == '/history' || location.endsWith('/history')
       ? 2
-      : location.startsWith('/family')
+      : location.startsWith('/family') || location.startsWith('/prescriptions')
       ? 1
       : 0;
 
   bool get _showBottomNavigation {
     if (location.endsWith('/edit') ||
         location.endsWith('/routine') ||
+        location.contains('/routines/') ||
         location.endsWith('/reminders') ||
         location.endsWith('/correct') ||
         location.contains('/medications/new')) {
@@ -50,32 +51,32 @@ class AppShell extends StatelessWidget {
                     '/me',
                   ][index];
                   if (location != target) {
-                    context.push(target);
+                    context.go(target);
                   }
                 },
                 destinations: [
                   NavigationDestination(
                     key: const Key('todayTab'),
-                    icon: _navIcon(context, 'today', false),
-                    selectedIcon: _navIcon(context, 'today', true),
+                    icon: const Icon(Icons.home_outlined),
+                    selectedIcon: const Icon(Icons.home_rounded),
                     label: l10n.todayTitle,
                   ),
                   NavigationDestination(
                     key: const Key('familyTab'),
-                    icon: _navIcon(context, 'family', false),
-                    selectedIcon: _navIcon(context, 'family', true),
+                    icon: const Icon(Icons.people_outline_rounded),
+                    selectedIcon: const Icon(Icons.people_rounded),
                     label: l10n.familyTab,
                   ),
                   NavigationDestination(
                     key: const Key('historyTab'),
-                    icon: _navIcon(context, 'history', false),
-                    selectedIcon: _navIcon(context, 'history', true),
+                    icon: const Icon(Icons.history_rounded),
+                    selectedIcon: const Icon(Icons.history_rounded),
                     label: l10n.historyTitle,
                   ),
                   NavigationDestination(
                     key: const Key('meTab'),
-                    icon: _navIcon(context, 'me', false),
-                    selectedIcon: _navIcon(context, 'me', true),
+                    icon: const Icon(Icons.person_outline_rounded),
+                    selectedIcon: const Icon(Icons.person_rounded),
                     label: l10n.meTab,
                   ),
                 ],
@@ -84,15 +85,4 @@ class AppShell extends StatelessWidget {
           : null,
     );
   }
-
-  Widget _navIcon(BuildContext context, String name, bool selected) =>
-      Image.asset(
-        'assets/figma/$name.png',
-        width: 20,
-        height: 20,
-        color: selected
-            ? FamilyMedColors.primary
-            : FamilyMedColors.textSecondary,
-        excludeFromSemantics: true,
-      );
 }

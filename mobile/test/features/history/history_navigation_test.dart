@@ -96,7 +96,7 @@ Future<ProviderContainer> _pump(
         DoseRepository(
           database: db,
           syncCoordinator: sync,
-          notificationScheduler: scheduler,
+          refreshReminders: () async {},
           userId: fixtures.currentUser.id,
         ),
       ),
@@ -126,8 +126,8 @@ void main() {
           container.read(routerProvider).go(path);
           await tester.pumpAndSettle();
           final before = server.loads;
-          await tester.ensureVisible(find.text('Correct record'));
-          await tester.tap(find.text('Correct record'));
+          await tester.ensureVisible(find.byTooltip('Correct record'));
+          await tester.tap(find.byTooltip('Correct record'));
           await tester.pumpAndSettle();
           expect(find.byType(CorrectRecordScreen), findsOneWidget);
           expect(find.byType(NavigationBar), findsNothing);
@@ -174,7 +174,7 @@ void main() {
       final container = await _pump(tester, server);
       container.read(routerProvider).go('/history');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Correct record'));
+      await tester.tap(find.byTooltip('Correct record'));
       await tester.pumpAndSettle();
       server.failRefresh = true;
       await tester.tap(find.text('Skipped'));
@@ -225,12 +225,12 @@ void main() {
       final context = tester.element(find.byType(NavigationBar));
       final l10n = AppLocalizations.of(context);
       await tester.scrollUntilVisible(
-        find.text(l10n.correctRecord),
+        find.byTooltip(l10n.correctRecord),
         150,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.correctRecord));
+      await tester.tap(find.byTooltip(l10n.correctRecord));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text(l10n.saveCorrection),

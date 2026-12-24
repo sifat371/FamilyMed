@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:familymed/core/api/api_client.dart';
+import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/core/auth/auth_tokens.dart';
 import 'package:familymed/core/auth/session_events.dart';
 import 'package:familymed/core/auth/token_store.dart';
@@ -112,6 +113,29 @@ class SuccessAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Answers with [status], or fails to connect when it is null.
+class _StatusAdapter implements HttpClientAdapter {
+  _StatusAdapter(this.status);
+
+  final int? status;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final code = status;
+    if (code == null) {
+      throw DioException.connectionError(requestOptions: options, reason: 'test');
+    }
+    return _jsonResponse(code, const <String, dynamic>{});
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 ResponseBody _jsonResponse(int statusCode, Map<String, dynamic> body) {
   return ResponseBody.fromString(
     jsonEncode(body),
@@ -158,6 +182,42 @@ void main() {
     expect(results[0].statusCode, 200);
     expect(results[1].statusCode, 200);
   });
+
+  for (final (name, status, staysSignedIn) in [
+    ('a dropped connection', null, true),
+    ('a sleeping server', 503, true),
+    ('a rejected refresh token', 401, false),
+  ]) {
+    test('$name during refresh ${staysSignedIn ? 'keeps' : 'ends'} the session', () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://test/api/v1'))
+        ..httpClientAdapter = _StatusAdapter(401);
+      final refreshDio = Dio(BaseOptions(baseUrl: 'http://test/api/v1'))
+        ..httpClientAdapter = _StatusAdapter(status);
+      final store = MemoryTokenStore(
+        const AuthTokens(accessToken: 'old-access', refreshToken: 'refresh-token'),
+      );
+      final events = SessionEvents();
+      addTearDown(events.dispose);
+      final client = ApiClient(
+        tokenStore: store,
+        sessionEvents: events,
+        dio: dio,
+        refreshDio: refreshDio,
+      );
+
+      await expectLater(
+        client.get<dynamic>('/protected'),
+        throwsA(
+          isA<ApiError>().having(
+            (error) => error.code,
+            'code',
+            staysSignedIn ? 'NETWORK_ERROR' : 'INVALID_TOKEN',
+          ),
+        ),
+      );
+      expect(store.tokens, staysSignedIn ? isNotNull : isNull);
+    });
+  }
 
   test('successful public request emits one API activity event', () async {
     final dio = Dio(BaseOptions(baseUrl: 'http://test/api/v1'));

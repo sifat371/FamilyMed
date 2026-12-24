@@ -66,5 +66,5 @@ class ApiNotificationPreferenceRepository
 
 final notificationPreferenceRepositoryProvider =
     Provider<NotificationPreferenceRepository>((ref) {
-  return ApiNotificationPreferenceRepository(ref.watch(apiClientProvider));
-});
+      return ApiNotificationPreferenceRepository(ref.watch(apiClientProvider));
+    });

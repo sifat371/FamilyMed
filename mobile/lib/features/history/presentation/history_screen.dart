@@ -1,3 +1,4 @@
+import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/history/data/history_repository.dart';
 import 'package:familymed/features/history/domain/member_history.dart';
@@ -45,49 +46,32 @@ class HistoryScreen extends ConsumerWidget {
       body: SafeArea(
         child: history.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(l10n.networkError),
-                TextButton(
-                  onPressed: () => ref.invalidate(familyHistoryProvider),
-                  child: Text(l10n.retry),
-                ),
-              ],
-            ),
+          error: (_, _) => FamilyMedLoadError(
+            onRetry: () => ref.invalidate(familyHistoryProvider),
           ),
           data: (members) => RefreshIndicator(
             onRefresh: refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
               children: [
                 if (members.isEmpty) Text(l10n.noFamilyMembersYet),
                 for (final member in members) ...[
-                  Text(
-                    member.memberName,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                  Row(
+                    children: [
+                      FamilyMedAvatar(name: member.memberName),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          member.memberName,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${member.fromDate} – ${member.toDate} • ${member.timezone}',
-                  ),
-                  const SizedBox(height: 12),
-                  if (member.days.every((day) => day.doses.isEmpty))
-                    Text(l10n.noHistoryYet),
-                  for (final day in member.days) ...[
-                    Text(
-                      MaterialLocalizations.of(
-                        context,
-                      ).formatMediumDate(DateTime.parse(day.localDate)),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    for (final item in day.doses)
-                      HistoryDoseCard(item: item, onChanged: refresh),
-                    const SizedBox(height: 12),
-                  ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
+                  ...historyDays(context, member, onChanged: refresh),
+                  const SizedBox(height: 20),
                 ],
               ],
             ),

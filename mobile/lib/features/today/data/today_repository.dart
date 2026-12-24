@@ -3,6 +3,7 @@ import 'package:familymed/core/api/api_client.dart';
 import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/database/app_database.dart';
+import 'package:familymed/core/notifications/reminder_settings.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/today/domain/today_member_group.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,6 +89,7 @@ class ApiTodayRepository implements TodayRepository {
           effectiveDoses.add(serverDose);
         }
       });
+      await ReminderSettingsStore(_database).markRefreshed(DateTime.now());
       return effectiveDoses;
     } on ApiError catch (error) {
       if (error.statusCode == 401 || error.statusCode == 403) rethrow;
@@ -207,7 +209,7 @@ class ApiTodayRepository implements TodayRepository {
         .getSingleOrNull();
     final eligible = reminderEligible ?? existing?.reminderEligible ?? false;
     final medicationName =
-        dose.medicationName == 'Medication' && existing != null
+        dose.medicationName == unnamedMedication && existing != null
             ? existing.medicationName
             : dose.medicationName;
     final strength = dose.strength ?? existing?.strength;

@@ -146,8 +146,10 @@ async def correct_dose(
         dose.taken_at = effective_at
     elif payload.new_status == "skipped":
         dose.skipped_at = effective_at
-    else:
+    elif payload.new_status == "missed":
         dose.missed_at = effective_at
+    else:
+        dose.taken_at = dose.skipped_at = dose.missed_at = None
 
     session.add(
         _user_log(

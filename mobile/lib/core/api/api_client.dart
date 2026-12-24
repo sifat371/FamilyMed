@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:familymed/core/api/api_config.dart';
 import 'package:familymed/core/api/api_error.dart';
@@ -12,8 +14,8 @@ class ApiClient {
     this.activityEvents,
     Dio? dio,
     Dio? refreshDio,
-  })  : _dio = dio ?? Dio(BaseOptions(baseUrl: apiBaseUrl)),
-        _refreshDio = refreshDio ?? Dio(BaseOptions(baseUrl: apiBaseUrl)) {
+  })  : _dio = dio ?? Dio(_defaultOptions),
+        _refreshDio = refreshDio ?? Dio(_defaultOptions) {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: _onRequest,
@@ -47,6 +49,14 @@ class ApiClient {
     }
   }
 
+  /// Bounded so a dead connection falls back to saved data. The long receive
+  /// time covers a sleeping free server and the optional cloud reading.
+  static final _defaultOptions = BaseOptions(
+    baseUrl: apiBaseUrl,
+    connectTimeout: const Duration(seconds: 20),
+    receiveTimeout: const Duration(seconds: 120),
+  );
+
   Future<Response<T>> post<T>(
     String path, {
     Object? data,
@@ -57,6 +67,35 @@ class ApiClient {
         path,
         data: data,
         options: Options(extra: {'skipAuth': skipAuth}),
+      );
+      activityEvents?.notifySuccess();
+      return response;
+    } on DioException catch (error) {
+      throw ApiError.fromDio(error);
+    }
+  }
+
+  Future<Uint8List> getBytes(String path) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        options: Options(
+          responseType: ResponseType.bytes,
+          extra: {'skipAuth': false},
+        ),
+      );
+      activityEvents?.notifySuccess();
+      return Uint8List.fromList(response.data ?? const <int>[]);
+    } on DioException catch (error) {
+      throw ApiError.fromDio(error);
+    }
+  }
+
+  Future<Response<T>> delete<T>(String path) async {
+    try {
+      final response = await _dio.delete<T>(
+        path,
+        options: Options(extra: {'skipAuth': false}),
       );
       activityEvents?.notifySuccess();
       return response;
@@ -176,6 +215,18 @@ class ApiClient {
       }
       await tokenStore.write(tokens.copyWith(accessToken: accessToken));
     } on Object catch (error) {
+      if (error is DioException) {
+        final status = error.response?.statusCode;
+        // Only the server can end a session. A dropped connection, a sleeping
+        // server or a rate limit must not sign the user out.
+        if (status == null || status >= 500 || status == 429) {
+          throw ApiError(
+            code: 'NETWORK_ERROR',
+            message: 'Could not connect. Try again.',
+            statusCode: status ?? 503,
+          );
+        }
+      }
       await _expireSession();
       if (error is ApiError) rethrow;
       throw _invalidToken();

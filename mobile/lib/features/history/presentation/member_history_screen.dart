@@ -1,10 +1,14 @@
 import 'package:familymed/core/formatters/quantity_format.dart';
+import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/time/local_time_format.dart';
+import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/history/data/history_repository.dart';
 import 'package:familymed/features/history/domain/member_history.dart';
+import 'package:familymed/features/today/presentation/dose_card.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 class MemberHistoryScreen extends StatefulWidget {
   const MemberHistoryScreen({
@@ -59,59 +63,205 @@ class _MemberHistoryScreenState extends State<MemberHistoryScreen> {
       ),
       body: SafeArea(
         child: _error != null
-            ? Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l10n.networkError),
-                    TextButton(onPressed: _load, child: Text(l10n.retry)),
-                  ],
-                ),
-              )
+            ? FamilyMedLoadError(onRetry: _load)
             : history == null
             ? const Center(child: CircularProgressIndicator())
             : ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                 children: [
-                  Text(
-                    history.memberName,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.markedAdherence,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    history.markedAdherencePercentage == null
-                        ? l10n.notAvailable
-                        : '${compactQuantity(history.markedAdherencePercentage!)}%',
-                  ),
-                  const SizedBox(height: 24),
-                  if (history.days.every((day) => day.doses.isEmpty))
-                    Text(l10n.noHistoryYet),
-                  for (final day in history.days) ...[
-                    Text(
-                      MaterialLocalizations.of(
-                        context,
-                      ).formatMediumDate(DateTime.parse(day.localDate)),
-                      style: Theme.of(context).textTheme.titleMedium,
+                  FamilyMedSoftCard(
+                    child: Row(
+                      children: [
+                        FamilyMedAvatar(
+                          name: history.memberName,
+                          size: 52,
+                          onSoftCard: true,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                history.memberName,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.markedAdherence,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _percentage(history) ?? l10n.notAvailable,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(color: FamilyMedColors.primary),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    for (final item in day.doses)
-                      HistoryDoseCard(item: item, onChanged: _load),
-                    const SizedBox(height: 16),
-                  ],
+                  ),
+                  const SizedBox(height: 14),
+                  ...historyDays(context, history, onChanged: _load),
                 ],
               ),
       ),
     );
   }
+
+  String? _percentage(MemberHistory history) {
+    final value = history.markedAdherencePercentage;
+    if (value == null) return null;
+    final text = '${compactQuantity(value)}%';
+    return Localizations.localeOf(context).languageCode == 'bn'
+        ? banglaDigits(text)
+        : text;
+  }
 }
 
-class HistoryDoseCard extends StatelessWidget {
-  const HistoryDoseCard({
+/// The last week at a glance, then each day with its doses in one card.
+List<Widget> historyDays(
+  BuildContext context,
+  MemberHistory history, {
+  required Future<void> Function() onChanged,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final days = history.days.where((day) => day.doses.isNotEmpty).toList();
+  if (days.isEmpty) return [Text(l10n.noHistoryYet)];
+  return [
+    _WeekStrip(history: history),
+    for (final day in days) ...[
+      const SizedBox(height: 20),
+      Text(
+        _dayTitle(context, history, day.localDate),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8),
+      Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (final (index, item) in day.doses.indexed) ...[
+              if (index > 0) const Divider(height: 1, indent: 64),
+              HistoryDoseRow(item: item, onChanged: onChanged),
+            ],
+          ],
+        ),
+      ),
+    ],
+  ];
+}
+
+String _dayTitle(BuildContext context, MemberHistory history, String date) {
+  final l10n = AppLocalizations.of(context);
+  final day = DateTime.parse(date);
+  final today = DateTime.parse(history.toDate);
+  return switch (DateUtils.dateOnly(today).difference(day).inHours) {
+    0 => l10n.todayLabel,
+    > 20 && < 28 => l10n.yesterdayLabel,
+    _ => MaterialLocalizations.of(context).formatMediumDate(day),
+  };
+}
+
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.history});
+
+  final MemberHistory history;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).toString();
+    final today = DateTime.parse(history.toDate);
+    final byDate = {for (final day in history.days) day.localDate: day.doses};
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.lastSevenDays, style: text.labelMedium),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (var back = 6; back >= 0; back--)
+                  Expanded(
+                    child: _day(
+                      context,
+                      DateTime(today.year, today.month, today.day - back),
+                      byDate,
+                      locale,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _day(
+    BuildContext context,
+    DateTime date,
+    Map<String, List<HistoryDose>> byDate,
+    String locale,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final statuses = [
+      for (final item
+          in byDate[DateFormat('yyyy-MM-dd', 'en').format(date)] ??
+              const <HistoryDose>[])
+        item.dose.status,
+    ];
+    // The most important thing about the day decides its mark.
+    final status = [
+      'missed',
+      'skipped',
+      'pending',
+      'upcoming',
+      'taken',
+    ].where(statuses.contains).firstOrNull;
+    return Semantics(
+      label:
+          '${DateFormat.EEEE(locale).format(date)}: '
+          '${status == null ? l10n.noHistoryYet : doseStatusLabel(l10n, status)}',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              DateFormat.E(locale).format(date),
+              maxLines: 1,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.15),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          const SizedBox(height: 6),
+          status == null
+              ? const SizedBox.square(
+                  dimension: 32,
+                  child: Icon(
+                    Icons.circle,
+                    size: 6,
+                    color: FamilyMedColors.border,
+                  ),
+                )
+              : DoseStatusIcon(status, size: 32),
+        ],
+      ),
+    );
+  }
+}
+
+class HistoryDoseRow extends StatelessWidget {
+  const HistoryDoseRow({
     super.key,
     required this.item,
     required this.onChanged,
@@ -123,71 +273,74 @@ class HistoryDoseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
     final dose = item.dose;
-    final title = dose.strength == null || dose.strength!.isEmpty
-        ? dose.medicationName
-        : '${dose.medicationName} ${dose.strength}';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              '${formatLocalTime12h(context, dose.scheduledLocalTime)} • '
-              '${_statusLabel(l10n, dose.status)}',
-            ),
-            if (item.events.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              for (final event in item.events)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(_eventLabel(l10n, event.action)),
+    // Being due or taken is already said by the status itself.
+    final notes = {
+      for (final event in item.events)
+        if (event.action == 'corrected')
+          _correction(l10n, event)
+        else if (event.action == 'snoozed')
+          l10n.snoozedEvent,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+      child: Row(
+        children: [
+          DoseStatusIcon(dose.status),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  doseMedicineName(dose),
+                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
                 ),
-            ],
-            if (_isFinal(dose.status)) ...[
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () async {
-                  await context.push(
-                    '/doses/${dose.id}/correct?status=${dose.status}',
-                    extra: dose,
-                  );
-                  if (context.mounted) await onChanged();
-                },
-                child: Text(l10n.correctRecord),
+                Text(
+                  '${formatLocalTime12h(context, dose.scheduledLocalTime)} • '
+                  '${doseStatusLabel(l10n, dose.status)}',
+                  style: text.bodySmall?.copyWith(
+                    color: doseStatusLook(dose.status).color,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (notes.isNotEmpty)
+                  Text(notes.join(' • '), style: text.bodySmall),
+              ],
+            ),
+          ),
+          if (_isFinal(dose.status))
+            IconButton(
+              key: Key('correct-${dose.id}'),
+              tooltip: l10n.correctRecord,
+              icon: const Icon(
+                Icons.edit_outlined,
+                size: 20,
+                color: FamilyMedColors.textSecondary,
               ),
-            ],
-          ],
-        ),
+              onPressed: () async {
+                await context.push(
+                  '/doses/${dose.id}/correct?status=${dose.status}',
+                  extra: dose,
+                );
+                if (context.mounted) await onChanged();
+              },
+            ),
+        ],
       ),
     );
   }
 
+  /// What the record said before, so a correction never hides anything.
+  String _correction(AppLocalizations l10n, DoseHistoryEvent event) {
+    final before = event.metadata['previous_status'];
+    final after = event.metadata['new_status'];
+    if (before is! String || after is! String) return l10n.correctedEvent;
+    return '${l10n.correctedEvent}: ${doseStatusLabel(l10n, before)} → '
+        '${doseStatusLabel(l10n, after)}';
+  }
+
   bool _isFinal(String status) =>
       status == 'taken' || status == 'skipped' || status == 'missed';
-
-  String _statusLabel(AppLocalizations l10n, String status) {
-    return switch (status) {
-      'taken' => l10n.takenStatus,
-      'skipped' => l10n.skippedStatus,
-      'missed' => l10n.missedStatus,
-      'pending' => l10n.pendingStatus,
-      _ => l10n.upcomingStatus,
-    };
-  }
-
-  String _eventLabel(AppLocalizations l10n, String action) {
-    return switch (action) {
-      'marked_taken' => l10n.takenStatus,
-      'skipped' => l10n.skippedStatus,
-      'missed' => l10n.missedStatus,
-      'corrected' => l10n.correctedEvent,
-      'snoozed' => l10n.snoozedEvent,
-      'became_pending' => l10n.pendingStatus,
-      _ => action,
-    };
-  }
 }

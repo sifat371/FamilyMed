@@ -187,6 +187,129 @@ void main() {
       expect(draft.endDate, DateTime(2026, 12, 20));
     },
   );
+  testWidgets('a weekly routine saves the chosen days', (tester) async {
+    tester.view.physicalSize = const Size(1080, 3200);
+    addTearDown(tester.view.resetPhysicalSize);
+    final repository = _FakeScheduleRepository(
+      schedule: MedicationSchedule(
+        id: 'schedule-1',
+        memberMedicationId: 'med-1',
+        timezone: 'Asia/Dhaka',
+        startDate: DateTime(2026, 1, 10),
+        repeat: const ScheduleRepeat(
+          kind: RepeatKind.weekdays,
+          weekdays: {5},
+        ),
+        status: 'active',
+        times: const [
+          ScheduleTimeEntry(
+            id: 'time-1',
+            period: 'morning',
+            localTime: '08:00',
+            quantityText: '1',
+            unit: 'tablet',
+            sortOrder: 0,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilterChip>(find.byKey(const Key('weekday5'))).selected,
+      isTrue,
+    );
+
+    // Without a day there is nothing to save.
+    await tester.tap(find.byKey(const Key('weekday5')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save routine'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose at least one day.'), findsOneWidget);
+    expect(repository.updatedDraft, isNull);
+
+    await tester.tap(find.byKey(const Key('weekday7')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('weekday3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save routine'));
+    await tester.pumpAndSettle();
+    final json = repository.updatedDraft!.toJson();
+    expect(json['repeat_kind'], 'weekdays');
+    expect(json['weekdays'], [3, 7]);
+    expect(json['interval_days'], isNull);
+  });
+
+  testWidgets('an every-few-days routine keeps its count and first day', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 3200);
+    addTearDown(tester.view.resetPhysicalSize);
+    final repository = _FakeScheduleRepository(
+      schedule: MedicationSchedule(
+        id: 'schedule-1',
+        memberMedicationId: 'med-1',
+        timezone: 'Asia/Dhaka',
+        startDate: DateTime(2026, 1, 10),
+        repeat: const ScheduleRepeat(
+          kind: RepeatKind.interval,
+          intervalDays: 2,
+        ),
+        status: 'active',
+        times: const [
+          ScheduleTimeEntry(
+            id: 'time-1',
+            period: 'morning',
+            localTime: '08:00',
+            quantityText: '1',
+            unit: 'tablet',
+            sortOrder: 0,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('moreDays')));
+    await tester.pumpAndSettle();
+    expect(find.text('Every 3 days'), findsOneWidget);
+    expect(find.byKey(const Key('comingDoseDays')), findsOneWidget);
+    expect(
+      find.textContaining('Test medicine'),
+      findsWidgets,
+      reason: 'editing must show which medicine it is',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save routine'));
+    await tester.pumpAndSettle();
+    final draft = repository.updatedDraft!;
+    expect(draft.startDate, DateTime(2026, 1, 10));
+    expect(draft.toJson()['interval_days'], 3);
+    expect(draft.toJson()['weekdays'], isNull);
+  });
+
+  test('coming dose days are counted from the first dose', () {
+    const everyTwo = ScheduleRepeat(kind: RepeatKind.interval);
+    List<int> days(DateTime today) => [
+      for (final day in everyTwo.comingDays(
+        from: DateTime(2026, 12, 24),
+        today: today,
+      ))
+        day.day,
+    ];
+    expect(days(DateTime(2026, 12, 20)), [24, 26, 28]);
+    expect(days(DateTime(2026, 12, 24)), [24, 26, 28]);
+    expect(days(DateTime(2026, 12, 25)), [26, 28, 30]);
+    expect(days(DateTime(2026, 12, 26)), [26, 28, 30]);
+  });
+
+  test('an unknown rhythm is an error, never shown as daily', () {
+    expect(
+      () => ScheduleRepeat.fromJson({'repeat_kind': 'monthly'}),
+      throwsArgumentError,
+    );
+    expect(ScheduleRepeat.fromJson({}).kind, RepeatKind.daily);
+  });
+
   testWidgets('routine meal relation choices use localized labels', (
     tester,
   ) async {
@@ -212,7 +335,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(const Key('addReminderTimeButton')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('addReminderTimeButton')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('addReminderTimeButton')));
     await tester.pump();

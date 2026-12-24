@@ -5,10 +5,12 @@ import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/core/time/local_time_format.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
+import 'package:familymed/features/prescriptions/domain/dose_pattern.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/schedules/data/schedule_repository.dart';
 import 'package:familymed/features/schedules/domain/medication_schedule.dart';
+import 'package:familymed/features/schedules/presentation/repeat_fields.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -20,10 +22,51 @@ class SetRoutineScreen extends ConsumerStatefulWidget {
     super.key,
     required this.memberId,
     required this.medicationId,
+    this.routinePrefill,
+    this.blankFirstRow = false,
+    this.progressLabel,
+    this.saveLabel,
+    this.prefillNotice,
+    this.sourceNote,
+    this.onSaved,
+    this.onSkip,
+    this.sourceInstruction,
+    this.nonDaily = false,
   });
 
   final String memberId;
   final String medicationId;
+
+  /// Prescription-derived defaults. Only applied when no routine exists yet.
+  final RoutinePrefill? routinePrefill;
+
+  /// Start with an empty row when the prescription pattern could not be read.
+  final bool blankFirstRow;
+
+  /// Replaces the default "Set routine" pill, e.g. "Medicine 1 of 2".
+  final String? progressLabel;
+
+  /// Replaces the default save label, e.g. "Next medicine".
+  final String? saveLabel;
+
+  /// Explains a prefill or a missing pattern. Shown above the form.
+  final String? prefillNotice;
+
+  /// Short line under the medicine name, e.g. "Confirmed from prescription".
+  final String? sourceNote;
+
+  /// When set, called after a successful save instead of the default navigation.
+  final VoidCallback? onSaved;
+
+  /// When set, the user may leave this medicine without a routine.
+  final VoidCallback? onSkip;
+
+  /// The written instruction, kept with the routine even when no time was filled in.
+  final String? sourceInstruction;
+
+  /// The prescription does not describe a daily medicine. The days must be
+  /// chosen, and saving it as daily asks first.
+  final bool nonDaily;
 
   @override
   ConsumerState<SetRoutineScreen> createState() => _SetRoutineScreenState();
@@ -34,6 +77,10 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
   final _instruction = TextEditingController();
   final List<_RoutineRow> _rows = <_RoutineRow>[_RoutineRow()];
   String _mealRelation = 'unspecified';
+  late ScheduleRepeat _repeat = ScheduleRepeat(
+    kind: widget.nonDaily ? RepeatKind.weekdays : RepeatKind.daily,
+  );
+  DateTime? _startDate;
   String? _scheduleId;
   MedicationSchedule? _existingSchedule;
   bool _loading = false;
@@ -60,20 +107,51 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
           .read(scheduleRepositoryProvider)
           .getCurrentSchedule(widget.medicationId);
       if (!mounted) return;
+      final medication = await ref
+          .read(medicationRepositoryProvider)
+          .getMedication(widget.medicationId);
+      if (!mounted) return;
+      _medication = medication;
       if (schedule == null) {
-        final medication = await ref
-            .read(medicationRepositoryProvider)
-            .getMedication(widget.medicationId);
         final member = await ref
             .read(familyRepositoryProvider)
             .getMember(widget.memberId);
         if (!mounted) return;
-        _medication = medication;
         _memberTimezone = member.timezone;
+        _startDate = medication.startDate;
+        final prefill = widget.routinePrefill;
+        if (prefill != null) {
+          _instruction.text = prefill.rawInstruction;
+          _mealRelation = prefill.mealRelation;
+          for (final row in _rows) {
+            row.dispose();
+          }
+          _rows
+            ..clear()
+            ..addAll(
+              prefill.times.map(
+                (item) => _RoutineRow(
+                  time: item.localTime,
+                  quantity: item.quantity,
+                  unit: medication.dosageForm ?? '',
+                ),
+              ),
+            );
+        } else if (widget.blankFirstRow) {
+          _instruction.text = widget.sourceInstruction ?? '';
+          for (final row in _rows) {
+            row.dispose();
+          }
+          _rows
+            ..clear()
+            ..add(_RoutineRow(quantity: '', unit: medication.dosageForm ?? ''));
+        }
         return;
       }
       _scheduleId = schedule.id;
       _existingSchedule = schedule;
+      _repeat = schedule.repeat;
+      _startDate = schedule.startDate;
       _instruction.text = schedule.rawInstruction ?? '';
       _mealRelation = schedule.mealRelation ?? 'unspecified';
       for (final row in _rows) {
@@ -126,6 +204,16 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
       );
       return;
     }
+    if (!_repeat.isComplete) {
+      setState(() => _error = AppLocalizations.of(context).chooseDaysError);
+      return;
+    }
+    if (widget.nonDaily &&
+        _repeat.kind == RepeatKind.daily &&
+        !await _confirmDaily()) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -136,8 +224,9 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
         rawInstruction: _instruction.text,
         mealRelation: _mealRelation,
         timezone: existing?.timezone ?? _memberTimezone!,
-        startDate: existing?.startDate ?? _medication!.startDate,
-        endDate: existing?.endDate ?? _medication?.endDate,
+        startDate: _startDate!,
+        endDate: existing == null ? _medication!.endDate : existing.endDate,
+        repeat: _repeat,
         times: _rows
             .map(
               (row) => ScheduleDraftTime(
@@ -167,6 +256,11 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
       ref.invalidate(todayProvider);
       ref.invalidate(memberMedicationsProvider(widget.memberId));
       if (!mounted) return;
+      final onSaved = widget.onSaved;
+      if (onSaved != null) {
+        onSaved();
+        return;
+      }
       if (isNewRoutine) {
         context.pushReplacement(
           '/family/${widget.memberId}/medications/${widget.medicationId}/reminders',
@@ -183,6 +277,31 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// A weekly medicine taken daily can be dangerous, so this is never a silent save.
+  Future<bool> _confirmDaily() async {
+    final l10n = AppLocalizations.of(context);
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.rxDailyWarningTitle),
+        content: Text(l10n.rxDailyWarningBody(widget.sourceInstruction ?? '')),
+        actions: [
+          TextButton(
+            key: const Key('saveAsDaily'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.rxSaveAsDaily),
+          ),
+          FilledButton(
+            key: const Key('cancelDaily'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.rxDailyGoBack),
+          ),
+        ],
+      ),
+    );
+    return answer ?? false;
   }
 
   String _periodForTime(String localTime) {
@@ -208,37 +327,64 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                   children: [
                     if (_initializing) const LinearProgressIndicator(),
-                    if (_medication != null) ...[
-                      FamilyMedSoftCard(
-                        child: Text(
-                          [
-                            _medication!.displayName,
-                            _medication!.strength,
-                          ].whereType<String>().join(' '),
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
+                    if (widget.progressLabel != null) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FamilyMedPill(label: widget.progressLabel!),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                     ],
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FamilyMedPill(label: l10n.setRoutine),
-                    ),
-                    const SizedBox(height: 18),
                     Text(
                       l10n.setRoutine,
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
-                    const SizedBox(height: 18),
-                    FamilyMedSoftCard(
-                      child: Text(
-                        l10n.reminderPrescriptionDisclaimer,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: FamilyMedColors.primary,
+                    if (_medication != null) ...[
+                      const SizedBox(height: 16),
+                      FamilyMedSoftCard(
+                        color: widget.sourceNote == null
+                            ? FamilyMedColors.primarySoft
+                            : FamilyMedColors.successSoft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              [
+                                _medication!.displayName,
+                                _medication!.strength,
+                              ].whereType<String>().join(' '),
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            if (widget.sourceNote != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                widget.sourceNote!,
+                                key: const Key('routineSourceNote'),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
+                    ],
+                    if (widget.prefillNotice != null) ...[
+                      const SizedBox(height: 14),
+                      FamilyMedSoftCard(
+                        key: const Key('routinePrefillNotice'),
+                        color: FamilyMedColors.warningSoft,
+                        child: Text(
+                          widget.prefillNotice!,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.reminderPrescriptionDisclaimer,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: FamilyMedColors.textSecondary,
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -284,6 +430,22 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                                 }
                               },
                             ),
+                            if (!_initializing && _startDate != null) ...[
+                              const SizedBox(height: 14),
+                              RepeatFields(
+                                repeat: _repeat,
+                                startDate: _startDate!,
+                                lastStartDate: _existingSchedule == null
+                                    ? _medication?.endDate
+                                    : _existingSchedule!.endDate,
+                                onChanged: (value) => setState(() {
+                                  _repeat = value;
+                                  _error = null;
+                                }),
+                                onStartDateChanged: (value) =>
+                                    setState(() => _startDate = value),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -346,8 +508,14 @@ class _SetRoutineScreenState extends ConsumerState<SetRoutineScreen> {
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(l10n.saveRoutine),
+                          : Text(widget.saveLabel ?? l10n.saveRoutine),
                     ),
+                    if (widget.onSkip != null)
+                      TextButton(
+                        key: const Key('skipRoutine'),
+                        onPressed: _loading ? null : widget.onSkip,
+                        child: Text(l10n.rxSkipRoutine),
+                      ),
                     if (_loadFailed)
                       TextButton(
                         onPressed: _loadExisting,
@@ -414,6 +582,8 @@ class _RoutineRowFields extends StatelessWidget {
     }
   }
 
+  static const _padding = EdgeInsets.symmetric(horizontal: 12, vertical: 16);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -423,7 +593,7 @@ class _RoutineRowFields extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            flex: 2,
+            flex: 9,
             child: InkWell(
               key: Key('routineTime$index'),
               onTap: () => _pickTime(context),
@@ -431,6 +601,7 @@ class _RoutineRowFields extends StatelessWidget {
               child: InputDecorator(
                 decoration: InputDecoration(
                   labelText: l10n.reminderTime,
+                  contentPadding: _padding,
                   suffixIcon: const Icon(Icons.schedule),
                 ),
                 child: Text(
@@ -442,12 +613,16 @@ class _RoutineRowFields extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
+            flex: 5,
             child: TextFormField(
               controller: row.quantity,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: InputDecoration(labelText: l10n.quantity),
+              decoration: InputDecoration(
+                labelText: l10n.quantity,
+                contentPadding: _padding,
+              ),
               validator: (value) {
                 final parsed = double.tryParse(value?.trim() ?? '');
                 return parsed != null && parsed > 0
@@ -458,9 +633,13 @@ class _RoutineRowFields extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
+            flex: 6,
             child: TextFormField(
               controller: row.unit,
-              decoration: InputDecoration(labelText: l10n.unitLabel),
+              decoration: InputDecoration(
+                labelText: l10n.unitLabel,
+                contentPadding: _padding,
+              ),
               validator: (value) => (value?.trim().isNotEmpty ?? false)
                   ? null
                   : l10n.requiredFieldError,

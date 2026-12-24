@@ -13,6 +13,8 @@ from pydantic import (
 )
 
 SchedulePeriod = Literal["morning", "afternoon", "evening", "night", "custom"]
+RepeatKind = Literal["daily", "weekdays", "interval"]
+IsoWeekday = Annotated[int, Field(ge=1, le=7)]
 MealRelation = Literal["before_food", "after_food", "with_food", "none", "unspecified"]
 UnitText = Annotated[
     str,
@@ -50,6 +52,11 @@ class ScheduleCreate(BaseModel):
     ]
     start_date: date
     end_date: date | None = None
+    repeat_kind: RepeatKind = "daily"
+    # ISO weekdays: 1 is Monday, 7 is Sunday.
+    weekdays: Annotated[list[IsoWeekday], Field(min_length=1, max_length=7)] | None = None
+    # Counted from start_date.
+    interval_days: Annotated[int, Field(ge=2, le=30)] | None = None
     times: Annotated[list[ScheduleTimeInput], Field(min_length=1, max_length=8)]
 
     @field_validator("raw_instruction")
@@ -61,6 +68,12 @@ class ScheduleCreate(BaseModel):
     def validate_schedule(self) -> "ScheduleCreate":
         if self.end_date is not None and self.end_date < self.start_date:
             raise ValueError("end date cannot be before start date")
+        if (self.repeat_kind == "weekdays") != (self.weekdays is not None):
+            raise ValueError("weekdays are required for, and only allowed with, weekday repeats")
+        if (self.repeat_kind == "interval") != (self.interval_days is not None):
+            raise ValueError("interval_days is required for, and only allowed with, intervals")
+        if self.weekdays is not None:
+            self.weekdays = sorted(set(self.weekdays))
         clocks = [item.local_time for item in self.times]
         if len(clocks) != len(set(clocks)):
             raise ValueError("reminder times must be unique")
@@ -88,5 +101,8 @@ class ScheduleResponse(BaseModel):
     timezone: str
     start_date: date
     end_date: date | None
+    repeat_kind: str
+    weekdays: list[int] | None
+    interval_days: int | None
     status: str
     times: list[ScheduleTimeResponse]

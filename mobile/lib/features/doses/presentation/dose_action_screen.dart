@@ -1,10 +1,10 @@
-import 'package:familymed/core/formatters/quantity_format.dart';
 import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/core/time/local_time_format.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
+import 'package:familymed/features/today/presentation/dose_card.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,7 +42,9 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
     setState(() {
       _dose = dose;
       _loading = false;
-      _error = dose == null ? AppLocalizations.of(context).doseNotAvailable : null;
+      _error = dose == null
+          ? AppLocalizations.of(context).doseNotAvailable
+          : null;
     });
   }
 
@@ -69,18 +71,12 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
   bool _isFinal(String status) =>
       status == 'taken' || status == 'skipped' || status == 'missed';
 
-  String _statusLabel(AppLocalizations l10n, String status) {
-    return switch (status) {
-      'taken' => l10n.takenStatus,
-      'skipped' => l10n.skippedStatus,
-      'missed' => l10n.missedStatus,
-      'pending' => l10n.pendingStatus,
-      _ => l10n.upcomingStatus,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
+    // The same dose may be answered from its notification meanwhile.
+    ref.listen(todayProvider, (_, next) {
+      if (next.hasValue && !next.isLoading && !_acting) _load();
+    });
     final l10n = AppLocalizations.of(context);
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -93,21 +89,14 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
       );
     }
 
-    final title = dose.strength == null || dose.strength!.isEmpty
-        ? dose.medicationName
-        : '${dose.medicationName} ${dose.strength}';
-    final meal = switch (dose.mealRelation) {
-      'after_food' => l10n.afterFood,
-      'before_food' => l10n.beforeFood,
-      'with_food' => l10n.withFood,
-      'none' => l10n.noMealRelation,
-      _ => l10n.unspecified,
-    };
+    final title = doseMedicineName(dose);
     final memberName = dose.familyMemberName?.trim();
     final header = memberName == null || memberName.isEmpty
         ? l10n.doseDetails
         : l10n.doseForMember(memberName);
-    final snoozed = dose.status == 'pending' && dose.snoozedUntil != null;
+    final status = dose.statusAt(DateTime.now());
+    final look = doseStatusLook(status);
+    final snoozed = status == 'pending' && dose.snoozedUntil != null;
 
     return Scaffold(
       appBar: AppBar(title: Text(header)),
@@ -122,8 +111,26 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     FamilyMedSoftCard(
+                      color: look.soft,
+                      padding: const EdgeInsets.all(20),
                       child: Column(
                         children: [
+                          if (_isFinal(status)) ...[
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: const BoxDecoration(
+                                color: FamilyMedColors.surface,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                look.icon,
+                                size: 36,
+                                color: look.color,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
                           Text(
                             title,
                             textAlign: TextAlign.center,
@@ -131,10 +138,10 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${compactQuantity(dose.quantityText)} '
-                            '${dose.unit} • $meal',
+                            doseInstruction(context, dose),
                             textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(
                                   color: FamilyMedColors.textSecondary,
                                 ),
                           ),
@@ -147,7 +154,8 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                               ),
                             ),
                             textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
                                   color: FamilyMedColors.textSecondary,
                                 ),
                           ),
@@ -164,9 +172,7 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                                 ),
                               ),
                               textAlign: TextAlign.center,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
+                              style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: FamilyMedColors.primary,
                                     fontWeight: FontWeight.w600,
@@ -174,33 +180,33 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                             ),
                           ] else ...[
                             const SizedBox(height: 10),
-                            FamilyMedPill(
-                              label: _statusLabel(l10n, dose.status),
-                              backgroundColor: _isFinal(dose.status)
-                                  ? FamilyMedColors.successSoft
-                                  : FamilyMedColors.primarySoft,
-                              foregroundColor: _isFinal(dose.status)
-                                  ? FamilyMedColors.success
-                                  : FamilyMedColors.primary,
+                            Text(
+                              doseStatusLabel(l10n, status),
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(color: look.color),
                             ),
                           ],
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          memberName == null || memberName.isEmpty
-                              ? l10n.takenConfirmationDisclaimer
-                              : l10n.markDoseCareNote(memberName),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: FamilyMedColors.textSecondary,
-                              ),
+                    if (!_isFinal(status)) ...[
+                      const SizedBox(height: 16),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            memberName == null || memberName.isEmpty
+                                ? l10n.takenConfirmationDisclaimer
+                                : l10n.markDoseCareNote(memberName),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: FamilyMedColors.textSecondary,
+                                ),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: 16),
                       Text(
@@ -210,57 +216,65 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 16),
                     const Spacer(),
-                    FilledButton.icon(
-                      onPressed: _acting || _isFinal(dose.status)
-                          ? null
-                          : () => _act(
+                    if (!_isFinal(status)) ...[
+                      FilledButton.icon(
+                        onPressed: _acting
+                            ? null
+                            : () => _act(
                                 () => widget.repository.markTaken(
                                   dose.id,
                                   occurredAt: DateTime.now().toUtc(),
                                 ),
                               ),
-                      icon: const Icon(Icons.check),
-                      label: Text(l10n.markAsTaken),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton(
-                      onPressed: _acting || dose.status != 'pending'
-                          ? null
-                          : () async {
-                              final now = DateTime.now().toUtc();
-                              await _act(
-                                () => widget.repository.snooze(
-                                  dose.id,
-                                  occurredAt: now,
-                                  snoozedUntil:
-                                      now.add(const Duration(minutes: 15)),
-                                ),
-                              );
-                            },
-                      child: Text(l10n.snooze15Minutes),
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: _acting || _isFinal(dose.status)
-                          ? null
-                          : () => _act(
+                        icon: const Icon(Icons.check_rounded),
+                        label: Text(l10n.markAsTaken),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: _acting || status != 'pending'
+                            ? null
+                            : () async {
+                                final now = DateTime.now().toUtc();
+                                await _act(
+                                  () => widget.repository.snooze(
+                                    dose.id,
+                                    occurredAt: now,
+                                    snoozedUntil: now.add(
+                                      const Duration(minutes: 15),
+                                    ),
+                                  ),
+                                );
+                              },
+                        child: Text(l10n.snooze15Minutes),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _acting
+                            ? null
+                            : () => _act(
                                 () => widget.repository.skip(
                                   dose.id,
                                   occurredAt: DateTime.now().toUtc(),
                                 ),
                               ),
-                      child: Text(l10n.skipThisDose),
-                    ),
-                    if (_isFinal(dose.status)) ...[
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          foregroundColor: FamilyMedColors.textSecondary,
+                        ),
+                        child: Text(l10n.skipThisDose),
+                      ),
+                    ],
+                    if (_isFinal(status)) ...[
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: _acting
                             ? null
                             : () => context.push(
-                                  '/doses/${dose.id}/correct'
-                                  '?status=${dose.status}',
-                                ),
+                                '/doses/${dose.id}/correct'
+                                '?status=$status',
+                              ),
                         icon: const Icon(Icons.edit_outlined),
                         label: Text(l10n.correctRecord),
                       ),
@@ -282,5 +296,4 @@ class _DoseActionScreenState extends ConsumerState<DoseActionScreen> {
       ),
     );
   }
-
 }

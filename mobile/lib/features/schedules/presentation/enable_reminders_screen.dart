@@ -147,11 +147,6 @@ class _EnableRemindersScreenState extends ConsumerState<EnableRemindersScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FamilyMedPill(label: l10n.enableReminders),
-              ),
-              const SizedBox(height: 18),
               Text(
                 l10n.reminderSettings,
                 style: Theme.of(context).textTheme.headlineMedium,
@@ -235,7 +230,9 @@ class _EnableRemindersScreenState extends ConsumerState<EnableRemindersScreen> {
                 ),
               const SizedBox(height: 10),
               TextButton(
-                onPressed: _loading ? null : () => context.pushReplacement('/today'),
+                onPressed: _loading
+                    ? null
+                    : () => context.pushReplacement('/today'),
                 child: Text(l10n.continueToToday),
               ),
             ],

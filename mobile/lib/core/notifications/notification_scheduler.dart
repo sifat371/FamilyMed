@@ -1,17 +1,28 @@
 import 'package:familymed/features/today/domain/dose_projection.dart';
+
 abstract interface class NotificationScheduler {
   Future<bool> requestPermission();
+
+  /// Makes the phone's reminders match [doses]: sets, moves and removes
+  /// alarms, and clears reminders already on screen that were answered.
   Future<void> reconcile(List<DoseProjection> doses);
-  Future<void> scheduleDose(DoseProjection dose);
-  Future<void> cancelDose(String doseId);
-  Future<void> snoozeDose(DoseProjection dose);
 }
 
-int notificationIdForDose(String doseId) {
-  var hash = 0x811c9dc5;
-  for (final codeUnit in doseId.codeUnits) {
-    hash ^= codeUnit;
-    hash = (hash * 0x01000193) & 0x7fffffff;
-  }
-  return hash;
+/// What the phone currently allows. Used by the "Reminder check" section.
+class ReminderStatus {
+  const ReminderStatus({
+    required this.notificationsEnabled,
+    required this.exactAlarmsAllowed,
+  });
+
+  final bool notificationsEnabled;
+  final bool exactAlarmsAllowed;
+}
+
+/// Diagnostics and user-initiated actions that only the platform scheduler can
+/// perform. Kept separate so simple fakes need not implement it.
+abstract interface class ReminderDiagnostics {
+  Future<ReminderStatus> status();
+  Future<void> openExactAlarmSettings();
+  Future<bool> sendTestReminder({required String title, required String body});
 }

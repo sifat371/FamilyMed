@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:familymed/core/database/app_database.dart';
-import 'package:familymed/core/notifications/notification_scheduler.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
 import 'package:familymed/features/history/data/history_repository.dart';
@@ -85,19 +84,6 @@ class _OfflineTransport implements SyncTransport {
   }
 }
 
-class _Scheduler implements NotificationScheduler {
-  @override
-  Future<void> cancelDose(String doseId) async {}
-  @override
-  Future<bool> requestPermission() async => true;
-  @override
-  Future<void> reconcile(List<DoseProjection> doses) async {}
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {}
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {}
-}
-
 Widget _localized(Widget child) {
   return MaterialApp(
     locale: const Locale('en'),
@@ -128,9 +114,8 @@ void main() {
 
     expect(find.text('Marked adherence'), findsOneWidget);
     expect(find.text('50%'), findsOneWidget);
-    expect(find.text('Missed'), findsOneWidget);
-    expect(find.text('Corrected'), findsOneWidget);
-    expect(find.text('Correct record'), findsOneWidget);
+    expect(find.text('Corrected: Missed → Taken'), findsOneWidget);
+    expect(find.byTooltip('Correct record'), findsOneWidget);
   });
 
   testWidgets('history correction works with a fresh empty Today cache', (
@@ -147,7 +132,7 @@ void main() {
     final repository = DoseRepository(
       database: db,
       syncCoordinator: coordinator,
-      notificationScheduler: _Scheduler(),
+      refreshReminders: () async {},
       userId: 'user-1',
       idFactory: () => 'history-action',
     );
@@ -212,7 +197,7 @@ void main() {
     final repository = DoseRepository(
       database: db,
       syncCoordinator: coordinator,
-      notificationScheduler: _Scheduler(),
+      refreshReminders: () async {},
       idFactory: () => 'correction-1',
     );
 

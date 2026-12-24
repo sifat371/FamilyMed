@@ -21,8 +21,18 @@ import 'package:familymed/features/history/presentation/correct_record_screen.da
 import 'package:familymed/features/history/presentation/member_history_screen.dart';
 import 'package:familymed/features/medications/presentation/add_manual_medication_screen.dart';
 import 'package:familymed/features/medications/presentation/edit_medication_screen.dart';
+import 'package:familymed/features/prescriptions/data/prescription_temp_store.dart';
+import 'package:familymed/features/prescriptions/domain/prescription.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_detail_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_list_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_routine_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/process_prescription_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/readable_check_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/review_prescription_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/scan_prescription_screen.dart';
 import 'package:familymed/features/schedules/presentation/enable_reminders_screen.dart';
 import 'package:familymed/features/schedules/presentation/set_routine_screen.dart';
+import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/presentation/today_screen.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/welcome/presentation/welcome_screen.dart';
@@ -36,6 +46,8 @@ class _RouterRefreshNotifier extends ChangeNotifier {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  // Leftover prescription photo copies from an earlier session. Best effort.
+  unawaited(ref.read(prescriptionTempStoreProvider).clearStale());
   final refreshNotifier = _RouterRefreshNotifier();
   ref.onDispose(refreshNotifier.dispose);
   ref.listen<AuthState>(authControllerProvider, (_, _) {
@@ -96,18 +108,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) =>
-            AppShell(location: GoRouter.of(context).state.uri.path, child: child),
+        builder: (context, state, child) => AppShell(
+          location: GoRouter.of(context).state.uri.path,
+          child: child,
+        ),
         routes: [
           GoRoute(
             path: '/history',
-            builder: (context, state) =>
-                const ExitConfirmationGuard(child: HistoryScreen()),
+            builder: (context, state) => const ExitConfirmationGuard(
+              returnTo: '/today',
+              child: HistoryScreen(),
+            ),
           ),
           GoRoute(
             path: '/me',
-            builder: (context, state) =>
-                const ExitConfirmationGuard(child: AccountScreen()),
+            builder: (context, state) => const ExitConfirmationGuard(
+              returnTo: '/today',
+              child: AccountScreen(),
+            ),
           ),
           GoRoute(
             path: '/today',
@@ -134,8 +152,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/family',
-            builder: (context, state) =>
-                const ExitConfirmationGuard(child: FamilyListScreen()),
+            builder: (context, state) => const ExitConfirmationGuard(
+              returnTo: '/today',
+              child: FamilyListScreen(),
+            ),
           ),
           GoRoute(
             path: '/family/:memberId/edit',
@@ -183,6 +203,70 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/family/:memberId/prescriptions',
+            builder: (context, state) => PrescriptionListScreen(
+              memberId: state.pathParameters['memberId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/family/:memberId/prescriptions/new',
+            builder: (context, state) => ScanPrescriptionScreen(
+              memberId: state.pathParameters['memberId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/family/:memberId/prescriptions/check',
+            builder: (context, state) {
+              final memberId = state.pathParameters['memberId']!;
+              final extra = state.extra;
+              if (extra is! PrescriptionScanInput) {
+                return ScanPrescriptionScreen(memberId: memberId);
+              }
+              return ReadableCheckScreen(memberId: memberId, input: extra);
+            },
+          ),
+          GoRoute(
+            path: '/family/:memberId/prescriptions/process',
+            builder: (context, state) {
+              final memberId = state.pathParameters['memberId']!;
+              final extra = state.extra;
+              if (extra is! PrescriptionScanInput) {
+                return ScanPrescriptionScreen(memberId: memberId);
+              }
+              return ProcessPrescriptionScreen(
+                memberId: memberId,
+                input: extra,
+              );
+            },
+          ),
+          GoRoute(
+            path: '/prescriptions/:prescriptionId',
+            builder: (context, state) => PrescriptionDetailScreen(
+              prescriptionId: state.pathParameters['prescriptionId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/prescriptions/:prescriptionId/review',
+            builder: (context, state) => ReviewPrescriptionScreen(
+              prescriptionId: state.pathParameters['prescriptionId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/prescriptions/:prescriptionId/routines/:index',
+            builder: (context, state) => PrescriptionRoutineScreen(
+              prescriptionId: state.pathParameters['prescriptionId']!,
+              index: int.tryParse(state.pathParameters['index']!) ?? 0,
+            ),
+          ),
+          GoRoute(
+            path:
+                '/prescriptions/:prescriptionId/medications/:medicationId/routine',
+            builder: (context, state) => PrescriptionRoutineScreen(
+              prescriptionId: state.pathParameters['prescriptionId']!,
+              medicationId: state.pathParameters['medicationId']!,
+            ),
+          ),
+          GoRoute(
             path: '/family/:memberId',
             builder: (context, state) => MemberProfileScreen(
               memberId: state.pathParameters['memberId']!,
@@ -204,7 +288,8 @@ bool _isProtected(String path) {
       path == '/today' ||
       path.startsWith('/doses/') ||
       path == '/family' ||
-      path.startsWith('/family/');
+      path.startsWith('/family/') ||
+      path.startsWith('/prescriptions');
 }
 
 class _SplashScreen extends StatelessWidget {
@@ -235,6 +320,17 @@ class _AuthenticatedLandingScreenState
     unawaited(_resolveDestination());
   }
 
+  /// Without a network, saved doses are worth more than an error screen.
+  Future<bool> _hasSavedDoses() async {
+    if (!mounted) return false;
+    try {
+      final today = await ref.read(todayRepositoryProvider).loadToday();
+      return today.groups.isNotEmpty;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _resolveDestination() async {
     if (_resolving) return;
     setState(() {
@@ -247,6 +343,10 @@ class _AuthenticatedLandingScreenState
       if (!mounted) return;
       context.go(members.isEmpty ? '/care-for' : '/today');
     } on Object {
+      if (await _hasSavedDoses()) {
+        if (mounted) context.go('/today');
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _failed = true;

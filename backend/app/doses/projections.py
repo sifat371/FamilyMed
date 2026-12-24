@@ -186,6 +186,15 @@ async def build_member_history(
         ).all()
     )
 
+    logs_by_dose: dict[UUID, list[DoseLog]] = defaultdict(list)
+    if rows:
+        for log in await session.scalars(
+            select(DoseLog)
+            .where(DoseLog.scheduled_dose_id.in_([dose.id for dose, _ in rows]))
+            .order_by(DoseLog.recorded_at, DoseLog.id)
+        ):
+            logs_by_dose[log.scheduled_dose_id].append(log)
+
     by_day: dict[date, list[HistoryDoseResponse]] = defaultdict(list)
     taken = skipped = missed = 0
     for dose, medication in rows:
@@ -195,15 +204,6 @@ async def build_member_history(
             skipped += 1
         elif dose.status == "missed":
             missed += 1
-        logs = list(
-            (
-                await session.scalars(
-                    select(DoseLog)
-                    .where(DoseLog.scheduled_dose_id == dose.id)
-                    .order_by(DoseLog.recorded_at, DoseLog.id)
-                )
-            ).all()
-        )
         base = _today_dose(dose, medication, member.name)
         by_day[dose.scheduled_local_date].append(
             HistoryDoseResponse(
@@ -215,7 +215,7 @@ async def build_member_history(
                         recorded_at=log.recorded_at,
                         metadata=log.event_metadata,
                     )
-                    for log in logs
+                    for log in logs_by_dose[dose.id]
                 ],
             )
         )

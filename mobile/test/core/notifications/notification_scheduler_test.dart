@@ -1,6 +1,7 @@
 import 'package:familymed/core/notifications/notification_providers.dart';
 import 'package:familymed/core/notifications/flutter_notification_scheduler.dart';
 import 'package:familymed/core/notifications/notification_scheduler.dart';
+import 'package:familymed/core/notifications/reminder_plan.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,9 +12,6 @@ class FakeNotificationScheduler implements NotificationScheduler {
   final List<String> scheduled = <String>[];
 
   @override
-  Future<void> cancelDose(String doseId) async {}
-
-  @override
   Future<bool> requestPermission() async => permission;
 
   @override
@@ -21,16 +19,6 @@ class FakeNotificationScheduler implements NotificationScheduler {
     scheduled
       ..clear()
       ..addAll(doses.map((dose) => dose.id));
-  }
-
-  @override
-  Future<void> scheduleDose(DoseProjection dose) async {
-    scheduled.add(dose.id);
-  }
-
-  @override
-  Future<void> snoozeDose(DoseProjection dose) async {
-    scheduled.add(dose.id);
   }
 }
 
@@ -45,17 +33,22 @@ void main() {
   });
 
   test('notification IDs are deterministic and positive', () {
-    expect(notificationIdForDose('dose-123'), notificationIdForDose('dose-123'));
+    expect(
+      notificationIdForDose('dose-123'),
+      notificationIdForDose('dose-123'),
+    );
     expect(notificationIdForDose('dose-123'), greaterThanOrEqualTo(0));
     expect(notificationIdForDose('dose-123'), lessThan(0x80000000));
   });
 
-  test('notification abstraction remains fakeable when permission is denied',
-      () async {
-    final scheduler = FakeNotificationScheduler();
-    expect(await scheduler.requestPermission(), isFalse);
-    expect(scheduler.scheduled, isEmpty);
-  });
+  test(
+    'notification abstraction remains fakeable when permission is denied',
+    () async {
+      final scheduler = FakeNotificationScheduler();
+      expect(await scheduler.requestPermission(), isFalse);
+      expect(scheduler.scheduled, isEmpty);
+    },
+  );
 
   test('production scheduler forwards dose notification payload', () {
     String? tappedDoseId;
@@ -66,6 +59,11 @@ void main() {
     scheduler.handleNotificationPayload('dose:dose-123');
 
     expect(tappedDoseId, 'dose-123');
+
+    scheduler.handleNotificationPayload('doses:dose-7|1790000000000|1');
+    expect(tappedDoseId, 'dose-7');
+    scheduler.handleNotificationPayload('doses:dose-7,dose-8|1790000000000|1');
+    expect(tappedDoseId, todayTapTarget);
   });
 
   test('production scheduler forwards notification app launch details', () {
@@ -109,5 +107,4 @@ void main() {
 
     expect(notificationTitleForDose(dose), 'Amma · Napa 500');
   });
-
 }

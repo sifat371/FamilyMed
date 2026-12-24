@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:familymed/core/database/tables/cached_doses.dart';
 import 'package:familymed/core/database/tables/cached_today_members.dart';
+import 'package:familymed/core/database/tables/local_settings.dart';
 import 'package:familymed/core/database/tables/sync_operations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -16,6 +17,7 @@ part 'app_database.g.dart';
     CachedTodayMembers,
     CachedDoses,
     SyncOperations,
+    LocalSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -24,7 +26,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -59,6 +61,9 @@ class AppDatabase extends _$AppDatabase {
               cachedDoses.memberName,
             );
           }
+          if (from < 6) {
+            await migrator.createTable(localSettings);
+          }
         },
       );
 }
@@ -72,6 +77,14 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final directory = await getApplicationDocumentsDirectory();
-    return NativeDatabase(File(p.join(directory.path, 'familymed.sqlite')));
+    return NativeDatabase(
+      File(p.join(directory.path, 'familymed.sqlite')),
+      // A notification button is handled in the background, beside the open
+      // app. Both may write, so wait for each other instead of failing.
+      setup: (database) {
+        database.execute('PRAGMA busy_timeout = 5000');
+        database.execute('PRAGMA journal_mode = WAL');
+      },
+    );
   });
 }
