@@ -23,6 +23,10 @@ class ReminderStatus {
 /// perform. Kept separate so simple fakes need not implement it.
 abstract interface class ReminderDiagnostics {
   Future<ReminderStatus> status();
+
+  /// Asks for permission. Where Android no longer asks, opens the phone's own
+  /// settings page instead, so the button always leads somewhere.
+  Future<void> turnOnNotifications();
   Future<void> openExactAlarmSettings();
   Future<bool> sendTestReminder({required String title, required String body});
 }

@@ -18,7 +18,12 @@ from app.schedules.router import router as schedule_router
 
 settings = get_settings()
 
-app = FastAPI(title="FamilyMed API", version="0.1.0")
+# The API description is for developers, not for the public server.
+app = FastAPI(
+    title="FamilyMed API",
+    version="0.1.0",
+    openapi_url=None if settings.env == "production" else "/openapi.json",
+)
 app.add_middleware(UploadBodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,

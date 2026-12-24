@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:familymed/app/chosen_language.dart';
 import 'package:familymed/app/router.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/auth/auth_state.dart';
@@ -57,7 +58,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
       if (doseId == todayTapTarget) {
         router.go('/today');
       } else {
-        router.push('/doses/$doseId');
+        router.go('/today?dose=$doseId');
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -99,6 +100,8 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // The user may be back from the phone's notification settings.
+      ref.invalidate(reminderStatusProvider);
       unawaited(_syncAndRefreshReminders());
     }
   }
@@ -159,17 +162,16 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
       });
     });
 
+    final language =
+        ref.watch(authControllerProvider).user?.preferredLanguage ??
+        ref.watch(chosenLanguageProvider);
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       theme: FamilyMedTheme.light,
       locale:
           widget.locale ??
-          (ref.watch(authControllerProvider).user == null
-              ? null
-              : Locale(
-                  ref.watch(authControllerProvider).user!.preferredLanguage,
-                )),
+          (language == null ? null : Locale(language)),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
@@ -193,7 +195,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
                     padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
                     child: Row(
                       children: [
-                        Expanded(child: Text(l10n.syncDoseChangeFailed)),
+                        Expanded(child: Text(l10n.answerSaveFailed)),
                         IconButton(
                           onPressed: () {
                             setState(() => _showSyncFailure = false);

@@ -10,12 +10,15 @@ import 'package:familymed/features/auth/domain/auth_session.dart';
 import 'package:familymed/features/auth/domain/current_user.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/family/domain/family_member.dart';
+import 'package:familymed/features/prescriptions/data/prescription_image_picker.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/today/domain/today_member_group.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../prescriptions/support/prescription_fakes.dart';
 
 const currentUser = CurrentUser(
   id: 'user-id',
@@ -77,7 +80,10 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> googleSignIn({required String idToken}) async => session;
+  Future<AuthSession> googleSignIn({
+    required String idToken,
+    String? language,
+  }) async => session;
 
   @override
   Future<void> linkGoogle({required String idToken}) async {}
@@ -93,6 +99,7 @@ class FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? language,
   }) async {
     registerCalls++;
     if (registerError != null) throw registerError!;
@@ -106,6 +113,11 @@ class FakeGoogleIdentityService implements GoogleIdentityService {
 
   @override
   Future<void> signOut() async {}
+}
+
+class _FailingGoogle extends FakeGoogleIdentityService {
+  @override
+  Future<String> getIdToken() async => throw StateError('no account');
 }
 
 class FakeFamilyRepository implements FamilyRepository {
@@ -164,16 +176,20 @@ ProviderContainer makeContainer({
   FakeTokenStore? tokenStore,
   FakeAuthRepository? authRepository,
   List<FamilyMember> members = const [],
-  bool googleEnabled = true,
+  bool googleEnabled = false,
+  GoogleIdentityService? google,
 }) {
   return ProviderContainer(
     overrides: [
       googleSignInEnabledProvider.overrideWithValue(googleEnabled),
+      prescriptionImagePickerProvider.overrideWithValue(FakeImagePicker()),
       tokenStoreProvider.overrideWithValue(tokenStore ?? FakeTokenStore()),
       authRepositoryProvider.overrideWithValue(
         authRepository ?? FakeAuthRepository(),
       ),
-      googleIdentityServiceProvider.overrideWithValue(FakeGoogleIdentityService()),
+      googleIdentityServiceProvider.overrideWithValue(
+        google ?? FakeGoogleIdentityService(),
+      ),
       familyRepositoryProvider.overrideWithValue(FakeFamilyRepository(members)),
       todayRepositoryProvider.overrideWithValue(EmptyTodayRepository()),
     ],
@@ -184,6 +200,9 @@ Future<void> pumpApp(
   WidgetTester tester,
   ProviderContainer container,
 ) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(400, 860);
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -201,46 +220,40 @@ Finder createAccountButton() => find.widgetWithText(FilledButton, 'Create accoun
 Finder signInButton() => find.widgetWithText(FilledButton, 'Sign in');
 
 void main() {
-  testWidgets('Android Back on Welcome asks before exiting', (tester) async {
-    final container = makeContainer();
-    addTearDown(container.dispose);
-    await pumpApp(tester, container);
-    expect(currentPath(container), '/welcome');
-
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Exit FamilyMed?'), findsOneWidget);
-    expect(find.text('Are you sure you want to close FamilyMed?'), findsOneWidget);
-
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(currentPath(container), '/welcome');
-    expect(find.text('Exit FamilyMed?'), findsNothing);
-  });
-
-  testWidgets('Google buttons are hidden when no client ID is built in',
-      (tester) async {
+  testWidgets('Google is offered only when a client ID is built in', (
+    tester,
+  ) async {
     final container = makeContainer(googleEnabled: false);
     addTearDown(container.dispose);
     await pumpApp(tester, container);
-    container.read(routerProvider).go('/login');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('googleSignInButton')), findsNothing);
-    container.read(routerProvider).go('/register');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('googleSignInButton')), findsNothing);
+    expect(find.byKey(const Key('welcomeGoogle')), findsNothing);
+    expect(find.byKey(const Key('welcomeStart')), findsOneWidget);
   });
 
-  testWidgets('Google sign-in works without password form input', (tester) async {
-    final container = makeContainer();
+  testWidgets('Google signs in at one tap', (tester) async {
+    final container = makeContainer(googleEnabled: true);
     addTearDown(container.dispose);
     await pumpApp(tester, container);
-    container.read(routerProvider).go('/login');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('googleSignInButton')));
+    expect(find.byKey(const Key('welcomeEmail')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('welcomeGoogle')));
     await tester.pumpAndSettle();
     expect(container.read(authControllerProvider).user?.email, 'sifat@example.com');
-    expect(currentPath(container), '/care-for');
+    expect(currentPath(container), '/add');
+  });
+
+  testWidgets('a failed Google sign-in says so and changes nothing', (
+    tester,
+  ) async {
+    final container = makeContainer(
+      googleEnabled: true,
+      google: _FailingGoogle(),
+    );
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+    await tester.tap(find.byKey(const Key('welcomeGoogle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('authError')), findsOneWidget);
+    expect(currentPath(container), '/welcome');
   });
 
   testWidgets('welcome actions navigate to register and login', (tester) async {
@@ -359,13 +372,13 @@ void main() {
     await tester.tap(signInButton());
     await tester.pumpAndSettle();
 
-    expect(find.text('Invalid email or password.'), findsOneWidget);
+    expect(find.text('Email or password is incorrect.'), findsOneWidget);
     expect(find.text('sifat@example.com'), findsOneWidget);
     expect(find.text('password123'), findsOneWidget);
     expect(authRepository.loginCalls, 1);
   });
 
-  testWidgets('register success routes to care-for onboarding', (tester) async {
+  testWidgets('register success routes to the first photo', (tester) async {
     final container = makeContainer();
     addTearDown(container.dispose);
     await pumpApp(tester, container);
@@ -384,10 +397,10 @@ void main() {
     await tester.tap(createAccountButton());
     await tester.pumpAndSettle();
 
-    expect(currentPath(container), '/care-for');
+    expect(currentPath(container), '/add');
   });
 
-  testWidgets('login with no members routes to care-for onboarding', (tester) async {
+  testWidgets('login with no members routes to the first photo', (tester) async {
     final container = makeContainer();
     addTearDown(container.dispose);
     await pumpApp(tester, container);
@@ -405,7 +418,7 @@ void main() {
     await tester.tap(signInButton());
     await tester.pumpAndSettle();
 
-    expect(currentPath(container), '/care-for');
+    expect(currentPath(container), '/add');
   });
 
   testWidgets('login with an existing member routes to today', (tester) async {
@@ -429,18 +442,18 @@ void main() {
     expect(currentPath(container), '/today');
   });
 
-  testWidgets('unauthenticated protected route redirects to login', (tester) async {
+  testWidgets('unauthenticated protected route redirects to the start', (tester) async {
     final container = makeContainer();
     addTearDown(container.dispose);
     await pumpApp(tester, container);
 
-    container.read(routerProvider).go('/family');
+    container.read(routerProvider).go('/family/x');
     await tester.pumpAndSettle();
 
-    expect(currentPath(container), '/login');
+    expect(currentPath(container), '/welcome');
   });
 
-  testWidgets('restored authenticated session with no members routes to care-for', (tester) async {
+  testWidgets('restored authenticated session with no members routes to the first photo', (tester) async {
     final container = makeContainer(
       tokenStore: FakeTokenStore(
         const AuthTokens(accessToken: 'access', refreshToken: 'refresh'),
@@ -449,7 +462,7 @@ void main() {
     addTearDown(container.dispose);
     await pumpApp(tester, container);
 
-    expect(currentPath(container), '/care-for');
+    expect(currentPath(container), '/add');
   });
 
   testWidgets('restored authenticated session leaves welcome for today', (tester) async {

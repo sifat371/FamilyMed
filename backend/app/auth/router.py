@@ -9,6 +9,7 @@ from app.auth.google_service import google_sign_in, link_google_to_account
 from app.auth.schemas import (
     AuthResponse,
     DeleteAccountRequest,
+    GoogleLoginRequest,
     GoogleSignInRequest,
     LoginRequest,
     RefreshRequest,
@@ -38,8 +39,8 @@ async def login(payload: LoginRequest, session: DbSession) -> AuthResponse:
 
 
 @router.post("/google", response_model=AuthResponse)
-async def login_with_google(payload: GoogleSignInRequest, session: DbSession) -> AuthResponse:
-    return await google_sign_in(session, payload.id_token)
+async def login_with_google(payload: GoogleLoginRequest, session: DbSession) -> AuthResponse:
+    return await google_sign_in(session, payload.id_token, payload.preferred_language)
 
 
 @router.post("/me/google", status_code=status.HTTP_204_NO_CONTENT)

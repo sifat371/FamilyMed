@@ -1,5 +1,7 @@
 # FamilyMed V1 — fastest safe Android release
 
+**Short steps:** `docs/release/OWNER_CHECKLIST.md`. After every deploy run `infra/check_server.py`. Backup and restore: `infra/backup.sh`. The rest of this file is background.
+
 ## Free beta deployment: Render Free + Neon Free
 
 **Use synthetic demo data only.** Free instances can sleep, be suspended at monthly quotas, and cannot guarantee availability for medication reminders. This is not a suitable service for patient reliance.
@@ -36,7 +38,7 @@ Status: repository preparation only. A successful PR CI run is not a public depl
 1. Connect the owner's GitHub repository to Render. Import the root `render.yaml` as a Blueprint **only after it lands on main**.
 2. Review the billed web and PostgreSQL plans, region, and available backup/storage settings before approving service creation.
 3. Render generates a strong `FAMILYMED_JWT_SECRET` and injects private `FAMILYMED_DATABASE_URL` automatically. Keep both secret, never put them in commits or chats.
-4. The Docker image installs locked Python 3.13 dependencies, starts Alembic migrations, then binds FastAPI to Render's `PORT`. If migration fails, the API should not begin accepting traffic. V1 assumes **one API instance**. Do not scale multiple instances before separating migrations from startup.
+4. The Docker image installs locked Python 3.13 dependencies, runs `app/serve.py` (Alembic migrations, medicine list), then binds FastAPI to Render's `PORT`. If migration fails, the API should not begin accepting traffic. V1 assumes **one API instance**. Do not scale multiple instances before separating migrations from startup.
 5. Verify `https://<actual-service>.onrender.com/api/v1/health` and `.../api/v1/ready` return success. Copy **the actual assigned Render hostname**, never guess it.
 6. Check application logs, account registration/login using synthetic data, medication and reminder flows, and database persistence after deploy/restart. Ensure backup and restore procedures have been rehearsed before storing real patient information.
 7. Consider custom domain, billing alerts, uptime alerts, database backups and retention. Do not put production data on Render free Postgres.

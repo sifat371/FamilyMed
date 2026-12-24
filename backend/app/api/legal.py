@@ -102,7 +102,8 @@ async def account_deletion() -> HTMLResponse:
         "Account deletion",
         "<h1>Request deletion of your FamilyMed account</h1>"
         "<p>If FamilyMed is installed and you can sign in: open "
-        "<strong>Me → Delete account</strong>, confirm with your password or Google account, "
+        "<strong>your picture → Privacy and about → Delete account</strong>, "
+        "confirm with your password or Google account, "
         "and confirm permanent deletion. This also removes the "
         "single-owner family medication-care records from the live database.</p>"
         "<p>If you cannot access the app or already uninstalled it, "

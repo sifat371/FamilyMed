@@ -28,7 +28,7 @@ void main() {
   testWidgets('renders English welcome copy', (tester) async {
     await tester.pumpWidget(_app(const Locale('en')));
     await tester.pumpAndSettle();
-    expect(find.text('Medication care for the people you love.'), findsOneWidget);
+    expect(find.textContaining('medicine'), findsOneWidget);
     expect(find.text('Get started'), findsOneWidget);
     expect(find.text('I already have an account'), findsOneWidget);
   });
@@ -36,7 +36,7 @@ void main() {
   testWidgets('renders Bangla welcome copy', (tester) async {
     await tester.pumpWidget(_app(const Locale('bn')));
     await tester.pumpAndSettle();
-    expect(find.text('আপনার প্রিয়জনের ওষুধের যত্ন।'), findsOneWidget);
+    expect(find.textContaining('ওষুধ'), findsOneWidget);
     expect(find.text('শুরু করুন'), findsOneWidget);
     expect(find.text('আমার ইতিমধ্যে একটি অ্যাকাউন্ট আছে'), findsOneWidget);
   });

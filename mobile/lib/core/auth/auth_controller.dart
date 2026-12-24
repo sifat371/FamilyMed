@@ -102,16 +102,19 @@ class AuthController extends StateNotifier<AuthState> {
         : status >= 500 || status == 429;
   }
 
+  /// [language] is what the person was reading; a new account keeps it.
   Future<CurrentUser> register({
     required String name,
     required String email,
     required String password,
+    String? language,
   }) async {
     try {
       final session = await _repository.register(
         name: name,
         email: email,
         password: password,
+        language: language,
       );
       await _tokenStore.write(session.tokens);
       await _saveProfile(session.user);
@@ -139,9 +142,15 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
-  Future<CurrentUser> googleSignIn({required String idToken}) async {
+  Future<CurrentUser> googleSignIn({
+    required String idToken,
+    String? language,
+  }) async {
     try {
-      final session = await _repository.googleSignIn(idToken: idToken);
+      final session = await _repository.googleSignIn(
+        idToken: idToken,
+        language: language,
+      );
       await _tokenStore.write(session.tokens);
       await _saveProfile(session.user);
       state = AuthState.authenticated(session.user);

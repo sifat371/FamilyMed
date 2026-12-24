@@ -3,6 +3,7 @@ import 'package:familymed/core/notifications/reminder_background.dart';
 import 'package:familymed/core/notifications/reminder_plan.dart';
 import 'package:familymed/core/notifications/reminder_settings.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -10,7 +11,6 @@ import 'package:timezone/timezone.dart' as tz;
 const String doseReminderChannelId = 'familymed_doses';
 const String takenActionId = 'taken';
 const String snoozeActionId = 'snooze';
-const Duration notificationSnooze = Duration(minutes: 15);
 
 final int _testReminderId = notificationIdForDose('test-reminder');
 
@@ -108,8 +108,8 @@ class FlutterNotificationScheduler
     final notificationsAllowed =
         await _android?.requestNotificationsPermission() ?? true;
     if (!notificationsAllowed) return false;
-    // Exact alarms are optional: without them reminders still arrive, a few
-    // minutes late at worst. The UI reports the state honestly.
+    // Exact alarms are optional: without them Android may hold a reminder back
+    // for up to an hour. Home says so and offers this again.
     await _android?.requestExactAlarmsPermission();
     return true;
   }
@@ -259,6 +259,14 @@ class FlutterNotificationScheduler
       notificationsEnabled: await _notificationsEnabled(),
       exactAlarmsAllowed: await _exactAllowed(),
     );
+  }
+
+  static const _settingsChannel = MethodChannel('familymed/notifications');
+
+  @override
+  Future<void> turnOnNotifications() async {
+    if (await requestPermission()) return;
+    await _settingsChannel.invokeMethod<void>('openSettingsIfRefused');
   }
 
   @override

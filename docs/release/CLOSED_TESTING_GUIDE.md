@@ -28,7 +28,7 @@
 - [ ] Did tapping a notification open the right dose, both when the app was closed and when open?
 - [ ] Did "Mark as taken" update Today and History?
 - [ ] Did snooze move the reminder?
-- [ ] Did the Me screen's Reminder check show the right state after you changed the notification or alarm setting?
+- [ ] Did the home screen and "Reminders not ringing?" show the right state after you changed the notification or alarm setting?
 - [ ] Did medicine suggestions appear while typing, and could you type your own name when offline?
 - [ ] Did the text fit on screen with your phone's large-text setting?
 - [ ] Bangla: is every screen translated and natural?

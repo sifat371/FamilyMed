@@ -12,7 +12,9 @@ from app.families.models import Family, FamilyMembership
 from app.users.models import User
 
 
-async def google_sign_in(session: AsyncSession, token: str) -> AuthResponse:
+async def google_sign_in(
+    session: AsyncSession, token: str, preferred_language: str = "en"
+) -> AuthResponse:
     identity = await verify_google_identity(token)
     try:
         async with session.begin():
@@ -26,13 +28,14 @@ async def google_sign_in(session: AsyncSession, token: str) -> AuthResponse:
                         409,
                         "ACCOUNT_LINK_REQUIRED",
                         "This email is already registered. Sign in with your password "
-                        "and link Google in Me.",
+                        "and link Google under Privacy and about.",
                     )
                 user = User(
                     name=identity.name,
                     email=identity.email,
                     password_hash=None,
                     google_subject=identity.subject,
+                    preferred_language=preferred_language,
                 )
                 session.add(user)
                 await session.flush()

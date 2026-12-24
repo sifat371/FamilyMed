@@ -129,3 +129,12 @@ async def test_invalid_google_token_does_not_issue_familymed_tokens(client, monk
     assert denied.status_code == 401
     assert denied.json()["error"]["code"] == "INVALID_GOOGLE_TOKEN"
     assert "access_token" not in denied.text
+
+
+async def test_google_uses_the_language_only_for_a_new_account(client, monkeypatch):
+    mock_google(monkeypatch)
+    body = {"id_token": "a" * 64}
+    first = await client.post(GOOGLE_URL, json={**body, "preferred_language": "bn"})
+    assert first.json()["user"]["preferred_language"] == "bn"
+    again = await client.post(GOOGLE_URL, json={**body, "preferred_language": "en"})
+    assert again.json()["user"]["preferred_language"] == "bn"

@@ -62,3 +62,11 @@ final reminderCoordinatorProvider = Provider<ReminderCoordinator>((ref) {
     scheduler: ref.watch(notificationSchedulerProvider),
   );
 });
+
+/// The "Turn on" button, wherever it is shown.
+Future<void> turnOnReminders(WidgetRef ref) async {
+  final reminders = ref.read(reminderCoordinatorProvider);
+  await ref.read(reminderDiagnosticsProvider)?.turnOnNotifications();
+  ref.invalidate(reminderStatusProvider);
+  await reminders.refreshFromCache();
+}

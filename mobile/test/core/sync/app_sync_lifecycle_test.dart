@@ -16,6 +16,7 @@ import 'package:familymed/features/auth/domain/auth_session.dart';
 import 'package:familymed/features/auth/domain/current_user.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/family/domain/family_member.dart';
+import 'package:familymed/features/prescriptions/data/prescription_image_picker.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/today/domain/today_member_group.dart';
@@ -23,6 +24,8 @@ import 'package:familymed/app/router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../features/prescriptions/support/prescription_fakes.dart';
 
 class _TokenStore implements TokenStore {
   AuthTokens? tokens =
@@ -40,7 +43,10 @@ class _TokenStore implements TokenStore {
 
 class _AuthRepository implements AuthRepository {
   @override
-  Future<AuthSession> googleSignIn({required String idToken}) =>
+  Future<AuthSession> googleSignIn({
+    required String idToken,
+    String? language,
+  }) =>
       throw UnimplementedError();
 
   @override
@@ -73,6 +79,7 @@ class _AuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? language,
   }) async =>
       const AuthSession(
         user: user,
@@ -213,6 +220,7 @@ void main() {
         overrides: [
           tokenStoreProvider.overrideWithValue(_TokenStore()),
           authRepositoryProvider.overrideWithValue(_AuthRepository()),
+          prescriptionImagePickerProvider.overrideWithValue(FakeImagePicker()),
           todayRepositoryProvider.overrideWithValue(todayRepository),
           syncCoordinatorProvider.overrideWithValue(coordinator),
         ],
@@ -251,6 +259,7 @@ void main() {
         overrides: [
           tokenStoreProvider.overrideWithValue(tokens),
           authRepositoryProvider.overrideWithValue(_AuthRepository()),
+          prescriptionImagePickerProvider.overrideWithValue(FakeImagePicker()),
           todayRepositoryProvider.overrideWithValue(_TodayRepository()),
           familyRepositoryProvider.overrideWithValue(_FamilyRepository()),
           syncCoordinatorProvider.overrideWithValue(sync),
@@ -269,8 +278,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(
-        container.read(routerProvider).state.uri.path,
-        signedIn ? '/doses/dose-reminder' : '/welcome',
+        container.read(routerProvider).state.uri.toString(),
+        signedIn ? '/today?dose=dose-reminder' : '/welcome',
       );
     });
   }
@@ -293,6 +302,7 @@ void main() {
         overrides: [
           tokenStoreProvider.overrideWithValue(_TokenStore()),
           authRepositoryProvider.overrideWithValue(_AuthRepository()),
+          prescriptionImagePickerProvider.overrideWithValue(FakeImagePicker()),
           todayRepositoryProvider.overrideWithValue(_TodayRepository()),
           syncCoordinatorProvider.overrideWithValue(coordinator),
         ],
@@ -302,7 +312,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Could not sync this dose change. Review it and try again.'),
+      find.textContaining('could not be saved'),
       findsOneWidget,
     );
   });
@@ -323,6 +333,7 @@ void main() {
         overrides: [
           tokenStoreProvider.overrideWithValue(_TokenStore()),
           authRepositoryProvider.overrideWithValue(_AuthRepository()),
+          prescriptionImagePickerProvider.overrideWithValue(FakeImagePicker()),
           todayRepositoryProvider.overrideWithValue(todayRepository),
           syncCoordinatorProvider.overrideWithValue(coordinator),
           notificationSchedulerProvider.overrideWithValue(scheduler),
@@ -355,6 +366,7 @@ void main() {
         overrides: [
           tokenStoreProvider.overrideWithValue(_TokenStore()),
           authRepositoryProvider.overrideWithValue(_AuthRepository()),
+          prescriptionImagePickerProvider.overrideWithValue(FakeImagePicker()),
           todayRepositoryProvider.overrideWithValue(todayRepository),
           syncCoordinatorProvider.overrideWithValue(coordinator),
           notificationSchedulerProvider.overrideWithValue(scheduler),

@@ -7,6 +7,7 @@ abstract interface class AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? language,
   });
 
   Future<AuthSession> login({
@@ -14,7 +15,7 @@ abstract interface class AuthRepository {
     required String password,
   });
 
-  Future<AuthSession> googleSignIn({required String idToken});
+  Future<AuthSession> googleSignIn({required String idToken, String? language});
 
   Future<void> linkGoogle({required String idToken});
 
@@ -31,10 +32,16 @@ class ApiAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? language,
   }) async {
     final response = await _client.post<Map<String, dynamic>>(
       '/auth/register',
-      data: {'name': name, 'email': email, 'password': password},
+      data: {
+        'name': name,
+        'email': email,
+        'password': password,
+        'preferred_language': ?language,
+      },
       skipAuth: true,
     );
     return AuthSession.fromJson(response.data!);
@@ -54,10 +61,13 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> googleSignIn({required String idToken}) async {
+  Future<AuthSession> googleSignIn({
+    required String idToken,
+    String? language,
+  }) async {
     final response = await _client.post<Map<String, dynamic>>(
       '/auth/google',
-      data: {'id_token': idToken},
+      data: {'id_token': idToken, 'preferred_language': ?language},
       skipAuth: true,
     );
     return AuthSession.fromJson(response.data!);

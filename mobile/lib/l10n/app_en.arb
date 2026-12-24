@@ -6,7 +6,7 @@
   "ctNotificationsOff": "Notifications: blocked. Reminders cannot appear until you allow them.",
   "ctAllowNotifications": "Allow notifications",
   "ctExactOn": "On-time alarms: allowed",
-  "ctExactOff": "On-time alarms: not allowed. Reminders still arrive, but may be a few minutes late.",
+  "ctExactOff": "On-time alarms: not allowed. Reminders may ring up to an hour late.",
   "ctOpenExactSettings": "Open alarm settings",
   "ctBatteryHint": "If reminders are often late, set FamilyMed's battery use to Unrestricted in your phone's app settings.",
   "ctSendTestReminder": "Send a test reminder",
@@ -14,13 +14,6 @@
   "ctTestReminderBody": "If you can see this, medicine reminders can reach you.",
   "ctTestReminderSent": "Test reminder sent.",
   "ctTestReminderFailed": "Could not send the test reminder. Check notification permission.",
-  "ctMedicineSuggestionsLabel": "Suggestions from the medicine list",
-  "ctMedicineSuggestionHint": "Tap a suggestion to fill the fields. You can still edit them, or type your own name.",
-  "ctGreetingMorning": "Good morning",
-  "ctGreetingAfternoon": "Good afternoon",
-  "ctGreetingEvening": "Good evening",
-  "ctWelcomeScanBody": "Scan prescriptions, build routines, and stay connected with your family's medication care.",
-  "ctWelcomeAiNote": "AI assists. You always confirm.",
   "ctNotMedicalAdvice": "FamilyMed is a reminder and record tool, not medical advice. It does not diagnose or recommend doses. Ask a doctor or pharmacist before you change any medicine.",
   "ctVersionLabel": "Version",
   "ctSupportLabel": "Support",
@@ -28,18 +21,11 @@
   "ctOpenLicences": "Open-source licences",
   "ctGoogleOnlyDeleteUnavailable": "This account signs in with Google, and this app build cannot use Google sign-in. Request deletion from the account-deletion help page.",
   "careTimezoneHelp": "Used for new routines. Existing routines keep their saved timezone.",
-  "meTab": "Me",
-  "accountDetails": "Your account",
   "saveAccount": "Save account",
   "accountSaved": "Account saved",
-  "familyCareSettings": "Family care settings",
-  "familyCareSettingsBody": "Choose a family member to manage their timezone and reminders.",
   "noHistoryYet": "No dose records in this period.",
   "appName": "FamilyMed",
-  "welcomeHeadline": "Medication care for the people you love.",
-  "welcomeBody": "Add medicines, build routines, and keep track of your family's medication care.",
   "getStarted": "Get started",
-  "aiConfirmationNote": "You stay in control of every medication record.",
   "alreadyHaveAccount": "I already have an account",
   "nameLabel": "Name",
   "emailLabel": "Email",
@@ -56,89 +42,28 @@
   "invalidEmailError": "Enter a valid email address.",
   "networkError": "Could not connect. Try again.",
   "requiredFieldError": "This field is required.",
-  "familyFirst": "Family first",
-  "whoDoYouCareFor": "Who do you care for?",
-  "myParent": "My parent",
-  "mySpouse": "My spouse",
-  "myChild": "My child",
   "myself": "Myself",
-  "someoneElse": "Someone else",
   "continueLabel": "Continue",
-  "familyProfile": "Family profile",
   "familyMemberName": "Name",
   "relationshipLabel": "Relationship",
   "preferredLanguage": "Preferred language",
-  "addFamilyMember": "Add family member",
-  "yourFamily": "Your family",
-  "noMedicinesYet": "No medicines yet",
-  "scanPrescriptionComingSoon": "Scan prescription — coming soon",
   "dateOfBirth": "Date of birth (optional)",
-  "futureDobError": "Date of birth cannot be in the future.",
-  "invalidDateError": "Enter a valid date as YYYY-MM-DD.",
-  "banglaLanguage": "Bangla",
-  "englishLanguage": "English",
-  "noFamilyMembersYet": "No family members yet",
-  "addManually": "Add manually",
-  "addMedicationManually": "Add medication manually",
   "medicineName": "Medicine name",
-  "strengthLabel": "Strength",
   "dosageForm": "Dosage form",
   "startDate": "Start date",
   "endDate": "End date",
-  "saveMedicine": "Save medicine",
-  "draftStatus": "No routine yet",
-  "invalidDateRange": "End date cannot be before start date.",
-  "setRoutine": "Set routine",
-  "editRoutine": "Edit routine",
-  "sourceInstruction": "Source instruction",
   "mealRelation": "Meal relation",
   "reminderTime": "Reminder time",
   "quantity": "Quantity",
   "unitLabel": "Unit",
-  "addReminderTime": "Add reminder time",
-  "saveRoutine": "Save routine",
-  "reminderPrescriptionDisclaimer": "Reminder times are not part of the prescription.",
-  "enableReminders": "Enable reminders",
-  "notNow": "Not now",
-  "continueToToday": "Continue to Today",
-  "notificationPermissionDenied": "Notifications are off. Your routine is still active.",
-  "notificationSchedulingFailed": "We could not schedule notifications. Your routine is still active.",
   "afterFood": "After food",
   "beforeFood": "Before food",
   "withFood": "With food",
   "unspecified": "Unspecified",
-  "todayTitle": "Today",
-  "offlineSavedDoses": "Offline — showing saved doses",
-  "markedTakenSummary": "{taken}/{total} taken",
-  "@markedTakenSummary": {
-    "placeholders": {
-      "taken": {"type": "int", "format": "decimalPattern"},
-      "total": {"type": "int", "format": "decimalPattern"}
-    }
-  },
-  "noDosesToday": "No doses scheduled for today.",
   "takenStatus": "Taken",
   "pendingStatus": "Pending",
   "upcomingStatus": "Upcoming",
-  "skippedStatus": "Skipped",
-  "missedStatus": "Missed",
-  "doseDetails": "Dose details",
-  "doseNotAvailable": "This dose is not available.",
-  "markAsTaken": "Mark as taken",
-  "snooze15Minutes": "Snooze 15 min",
-  "skipThisDose": "Skip this dose",
-  "takenConfirmationDisclaimer": "Taken status is based on family/user confirmation.",
-  "scheduledTime": "Scheduled {time}",
-  "@scheduledTime": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "historyTitle": "History",
   "markedAdherence": "Marked adherence",
-  "notAvailable": "Not available",
   "correctRecord": "Correct record",
   "correctedEvent": "Corrected",
   "snoozedEvent": "Snoozed",
@@ -146,23 +71,12 @@
   "correctionReason": "Reason (optional)",
   "invalidCorrectionTime": "Enter a valid date and time.",
   "saveCorrection": "Save correction",
-  "syncDoseChangeFailed": "Could not sync this dose change. Review it and try again.",
-  "activeStatus": "Active",
   "pausedStatus": "Paused",
   "completedStatus": "Completed",
   "endedStatus": "Ended",
-  "duplicateReminderTimes": "Reminder times must be unique.",
-  "noMealRelation": "No meal relation",
   "familyTab": "Family",
   "signOut": "Sign out",
-  "removeReminderTime": "Remove reminder time",
-  "enableRemindersBody": "Allow notifications and, if Android asks, Alarms & reminders so medication alerts can arrive close to the scheduled time.",
-  "reminderPermissionNote": "FamilyMed will keep the routine even if notification permission is unavailable.",
-  "reminderSettings": "Reminder settings",
   "remindersOn": "Medication reminders are on for this family member.",
-  "remindersOff": "Medication reminders are off for this family member.",
-  "disableReminders": "Turn off reminders",
-  "editMedicine": "Edit medicine",
   "saveChanges": "Save changes",
   "showPassword": "Show password",
   "hidePassword": "Hide password",
@@ -173,13 +87,8 @@
   "childRelationship": "Child",
   "selfRelationship": "Self",
   "otherRelationship": "Other",
-  "editFamilyMember": "Edit family member",
   "retry": "Retry",
-  "strengthHint": "e.g. 500 mg",
-  "dosageFormHint": "e.g. tablet, capsule, syrup",
-  "sourceInstructionHint": "Optional — copy the prescription wording if available",
   "pauseMedicine": "Pause medicine",
-  "resumeMedicine": "Resume medicine",
   "endMedicine": "End medicine",
   "endMedicineTitle": "End this medicine?",
   "endMedicineBody": "Future reminders and untouched doses will stop. Existing history will be kept.",
@@ -190,10 +99,6 @@
   "deleteAccountWarning": "This permanently deletes your account and the medication-care records in your family. Enter your password to confirm. This cannot be undone.",
   "deleteAccountConfirm": "Delete permanently",
   "deleteAccountFailed": "Could not delete your account. Check your password and connection, or contact support.",
-  "exitAppTitle": "Exit FamilyMed?",
-  "exitAppMessage": "Are you sure you want to close FamilyMed?",
-  "exitAppConfirm": "Exit",
-  "snoozedStatus": "Snoozed",
   "snoozedUntil": "Snoozed until {time}",
   "@snoozedUntil": {
     "placeholders": {
@@ -202,90 +107,19 @@
       }
     }
   },
-  "careForSubtitle": "Choose one person to begin. You can add everyone else later.",
-  "familyProfileIntro": "We'll use this profile to organize medicines and reminders.",
-  "privacyMedicationCare": "Only the information needed for medication care is required.",
-  "addMedicineSection": "Add medicine",
-  "youStayInControl": "You stay in control",
-  "aiSuggestionSafety": "AI suggestions are never activated until you review and confirm the medicine and routine.",
-  "todaysCare": "Today's care",
-  "familyCare": "Family care",
-  "doseForMember": "Dose for {member}",
-  "markDoseCareNote": "Mark this dose only after {member} has taken it.",
-  "@doseForMember": {
-    "placeholders": {
-      "member": {
-        "type": "String"
-      }
-    }
-  },
-  "@markDoseCareNote": {
-    "placeholders": {
-      "member": {
-        "type": "String"
-      }
-    }
-  },
-  "rxActivateRoutines": "Activate routines",
   "rxCameraPermissionDenied": "Camera access is off. Allow it in Settings, or choose a photo from the gallery.",
   "rxCameraUnavailable": "The camera could not open. Try again, or choose a photo from the gallery.",
-  "rxCapture": "Capture",
-  "rxChooseFromGallery": "Choose from gallery",
-  "rxCloudOfferBody": "Handwriting is hard to read on the phone. Cloud AI can read it better.",
-  "rxConfidenceLikely": "Likely",
-  "rxConfidenceUnreadable": "Unreadable",
-  "rxConfidenceUnsure": "Unsure",
-  "rxConfirmAndContinue": "Confirm & continue",
-  "rxConfirmMedicine": "Confirm",
-  "rxConfirmed": "Confirmed",
-  "rxConfirmedFromPrescription": "Confirmed from prescription",
   "rxConfirmedMedicines": "Confirmed medicines",
   "rxConsentAgree": "Send and read",
   "rxConsentBody": "Your photo will be sent to FamilyMed's server and then to Anthropic's Claude to be read. It is used only to read this prescription.",
   "rxConsentNothingAdded": "Nothing is added to your medicines without your confirmation.",
   "rxConsentTitle": "Send this photo to cloud AI?",
-  "rxContinueBlocked": "Confirm or remove the pending medicines to continue, or leave them for later.",
-  "rxCouldNotReadLine": "We couldn't read this line clearly. Choose a suggestion or enter the medicine yourself.",
   "rxDeleteBody": "The photo and what was read from it will be deleted. Medicines you already confirmed stay in the medicine list.",
   "rxDeletePrescription": "Delete prescription",
   "rxDeleteTitle": "Delete this prescription?",
   "rxDeleted": "Prescription deleted.",
   "rxDetailImageUnavailable": "The photo could not be loaded.",
   "rxDetailTitle": "Prescription",
-  "rxEndDateSuggested": "Suggested from {days} days. You can change it.",
-  "@rxEndDateSuggested": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "rxEnterManually": "Enter manually",
-  "rxFailureExtractBody": "The reader could not finish. Nothing was added. Retry, or add the medicines yourself.",
-  "rxFailureExtractTitle": "We couldn't read this prescription",
-  "rxFailureOfflineBody": "FamilyMed could not be reached. Check your connection and try again. The photo stays on this phone until you finish.",
-  "rxFailureOfflineTitle": "You seem to be offline",
-  "rxFailureRateLimitBody": "Too many reads were started recently. Wait a few minutes, then try again.",
-  "rxFailureRateLimitTitle": "Please wait a little",
-  "rxFailureUploadBody": "Nothing was saved. Retry sends the same photo again, without creating a second prescription.",
-  "rxFailureUploadTitle": "The photo didn't upload",
-  "rxFieldName": "Medicine name",
-  "rxFooterCounts": "{confirmed} confirmed, {pending} pending",
-  "@rxFooterCounts": {
-    "placeholders": {
-      "confirmed": {
-        "type": "int"
-      },
-      "pending": {
-        "type": "int"
-      }
-    }
-  },
-  "rxFrameHint": "Position the whole prescription inside the frame",
-  "rxHintCheckFailed": "Could not check the photo on this phone. You can still continue.",
-  "rxHintChecking": "Checking the photo on this phone…",
-  "rxHintFoundText": "We found text on this photo. Check it matches the paper before you continue.",
-  "rxHintLittleText": "We found little or no text on this photo. A closer, brighter photo may help.",
   "rxHistoryEmpty": "No prescriptions yet. Scan one to start.",
   "rxHistoryFor": "Prescriptions for {name}",
   "@rxHistoryFor": {
@@ -296,126 +130,26 @@
     }
   },
   "rxHistoryTitle": "Prescriptions",
-  "rxHumanVerification": "Human verification required",
-  "rxLeaveForLater": "Leave for later",
-  "rxLeftForLater": "Left for later",
-  "rxLeftForLaterCount": "{count} left for later",
-  "@rxLeftForLaterCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "rxMedicineCount": "{count, plural, =1{1 medicine} other{{count} medicines}}",
   "@rxMedicineCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
-  "rxMedicineOfTotal": "Medicine {index} of {total}",
-  "@rxMedicineOfTotal": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "rxNextMedicine": "Next medicine",
   "rxNoConfirmedFromPrescription": "No medicines confirmed from this prescription.",
-  "rxNoEndDate": "No end date",
-  "rxNoExtractions": "Nothing could be read from this prescription.",
-  "rxNoPrescriptions": "No prescriptions yet.",
-  "rxNotAMedicine": "Not a medicine / remove",
-  "rxNothingFoundBody": "No medicine names were recognised. Try a closer, brighter photo, or add the medicines yourself.",
-  "rxNothingFoundTitle": "We couldn't find any medicines",
-  "rxNothingRead": "Nothing could be read",
-  "rxOriginalHandwriting": "Original prescription",
-  "rxOriginalPrescription": "Original prescription",
   "rxOriginalUnavailable": "The original photo could not be loaded.",
-  "rxPatternMissing": "We couldn't find a dose pattern like 1+0+1 in the prescription. Set the times and amounts yourself.",
-  "rxPatternNotRead": "The dose pattern looked unusual, so nothing was filled in. Set the times and amounts yourself.",
-  "rxPatternPrefilled": "Amounts and periods are filled from the written dose. Check them before you save.",
   "rxPickFailed": "Could not open that photo. Try again.",
-  "rxPinchToZoom": "Pinch to zoom",
-  "rxPrescriptionsSection": "Prescriptions",
-  "rxPreviewUnavailable": "The photo preview is unavailable.",
-  "rxPrivacyNote": "The photo is used only to read this prescription. Nothing becomes a medicine until you confirm it.",
-  "rxProcessingExtracting": "Finding medicines in the prescription…",
-  "rxProcessingNoneAdded": "Nothing is added until you confirm each medicine.",
-  "rxProcessingReading": "Reading the photo on this phone…",
-  "rxProcessingTitle": "Reading prescription",
-  "rxProcessingUploading": "Sending the photo securely…",
   "rxReadWithCloud": "Read with cloud AI",
-  "rxReadableTitle": "Is the prescription readable?",
-  "rxRemovedFromPrescription": "Removed from this prescription.",
   "rxResumeReview": "Resume review",
-  "rxRetake": "Retake",
-  "rxReviewSubtitle": "Compare each suggestion with the prescription before confirming.",
-  "rxReviewTitle": "Review {name}'s medicines",
-  "@rxReviewTitle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "rxReviewTitleGeneric": "Review medicines",
-  "rxScanGuidance": "Lay the paper flat in good light. Keep the whole prescription in frame, and avoid shadows and blur.",
   "rxScanPrescription": "Scan prescription",
-  "rxScanTitle": "Scan {name}'s prescription",
-  "@rxScanTitle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "rxScanTitleGeneric": "Scan prescription",
-  "rxSearchMedicines": "Search medicine list",
-  "rxSeeAll": "See all",
-  "rxSelectedNotConfirmed": "Selected, not confirmed yet",
   "rxStatusFailed": "Could not be read",
   "rxStatusNeedsReview": "Needs your review",
   "rxStatusProcessing": "Being read",
   "rxStatusUploaded": "Uploaded",
   "rxStatusVerified": "Verified",
-  "rxSuggestedMatches": "Suggested matches",
-  "rxTakeBackToReview": "Review now",
-  "rxWaitingForRoutine": "Waiting for your routine",
-  "rxZoomOriginal": "Tap to zoom",
-  "rxInstructionAskUser": "The prescription says: {instruction}. Set the times and amounts yourself.",
-  "@rxInstructionAskUser": {
-    "placeholders": {
-      "instruction": {
-        "type": "String"
-      }
-    }
-  },
-  "rxNonDailyNotSupported": "This instruction is not a plain daily routine. Only daily routines are supported for now, so set the reminders from the prescription yourself.",
-  "rxTypeNameRequired": "We could not read a name. Type the medicine name yourself.",
-  "rxCheckEveryMedicine": "Check that every medicine on the paper is listed. Missing one? Add it manually.",
-  "rxErrorNotFound": "This item is no longer available. Go back and refresh.",
-  "rxErrorImageTooLarge": "This photo is too large. Take a closer photo, or pick a smaller one.",
-  "rxErrorImageDimensions": "This photo is too big to read. Take a photo from a little further away, or pick a smaller one.",
-  "rxErrorImageType": "Use a JPEG, PNG or WebP photo.",
-  "rxErrorImageUnreadable": "We could not open this photo. Take a new one.",
-  "rxErrorImageEmpty": "The photo came out empty. Take a new one.",
-  "rxErrorCreationConflict": "This photo was already sent with different details. Start a new scan.",
-  "rxErrorInProgress": "This prescription is still being read. Refresh in a moment.",
-  "rxErrorAlreadyResolved": "This medicine was already handled. Showing the latest state.",
-  "rxErrorCloud": "Cloud reading is not available right now.",
-  "rxErrorGeneric": "Something went wrong. Try again.",
-  "rxRefresh": "Refresh",
-  "rxStartNewScan": "Start a new scan",
-  "rxStillReading": "Still being read",
-  "rxOpeningPhoto": "Opening photo…",
-  "rxSkipRoutine": "Skip, no reminders for this medicine",
   "rxDailyWarningTitle": "Remind every day?",
   "rxDailyWarningBody": "The prescription says: {instruction}. This does not look like a daily medicine. If you save, FamilyMed will remind you every day. Taking it too often can be dangerous. Check with the doctor or pharmacist.",
   "@rxDailyWarningBody": {
@@ -427,16 +161,6 @@
   },
   "rxSaveAsDaily": "Save as daily",
   "rxDailyGoBack": "Go back",
-  "rxDuplicateTitle": "{name} is already on the list",
-  "@rxDuplicateTitle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "rxDuplicateBody": "This person already has a medicine with this name. Adding it again can cause double reminders. If this is the same medicine, go back and remove it from this review.",
-  "rxDuplicateAdd": "Add anyway",
   "repeatRemindersTitle": "Remind again",
   "repeatRemindersBody": "If nobody answers, remind again after 10 and 20 minutes.",
   "howOften": "How often",
@@ -451,7 +175,10 @@
   "moreDays": "More days",
   "@everyNDays": {
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "comingDoseDays": "Dose days: {dates}…",
@@ -463,41 +190,319 @@
     }
   },
   "dueNow": "Due now",
-  "allTaken": "Mark all as taken",
-  "markedTakenNotice": "Marked as taken",
   "undo": "Undo",
   "undoFailed": "Could not undo. Open the dose to correct it.",
-  "allDoneToday": "All done for today",
-  "allDoneTodayBody": "Every dose has an answer. Well done.",
-  "nextDose": "Next: {time} • {name}",
-  "showEarlierTaken": "{count, plural, =1{1 earlier dose taken} other{{count} earlier doses taken}}",
-  "showLess": "Show less",
-  "moreActions": "More actions",
-  "activeMedicineCount": "{count, plural, =0{No active medicines yet} =1{1 active medicine} other{{count} active medicines}}",
   "todayLabel": "Today",
   "yesterdayLabel": "Yesterday",
   "lastSevenDays": "Last 7 days",
-  "nothingToday": "No doses today",
-  "@nextDose": {
+  "partMorning": "morning",
+  "partAfternoon": "afternoon",
+  "partEvening": "evening",
+  "partNight": "night",
+  "ownerSelf": "Your",
+  "homeDue": "{owner} {part} medicine",
+  "@homeDue": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLate": "Did {name} take the {time} {medicine}?",
+  "@homeLate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "medicine": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLateSelf": "Did you take your {time} {medicine}?",
+  "@homeLateSelf": {
     "placeholders": {
       "time": {
         "type": "String"
       },
+      "medicine": {
+        "type": "String"
+      }
+    }
+  },
+  "yes": "Yes",
+  "no": "No",
+  "okLabel": "OK",
+  "lateNoteTitle": "Check before taking it late",
+  "lateNoteBody": "Don’t take extra to make up for it. A doctor or pharmacist can tell you what to do.",
+  "homeCalm": "Everyone is looked after",
+  "homeCalmMissed": "Nothing more to do right now",
+  "homeNext": "Next: {name}, {time}",
+  "@homeNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeEmptyTitle": "Photograph the first prescription",
+  "homeEmptyBody": "We read it for you. You check it, and the reminders start.",
+  "addMedicine": "Add medicine",
+  "addShort": "Add",
+  "comingUp": "Coming up",
+  "rowQuestion": "Not answered yet",
+  "rowNext": "Next at {time}",
+  "@rowNext": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rowDone": "Done for today",
+  "rowNothing": "Nothing today",
+  "dosesTakenToday": "{taken} of {total} taken today",
+  "@dosesTakenToday": {
+    "placeholders": {
+      "taken": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "snoozeShort": "In 15 min",
+  "takenButton": "Taken",
+  "allTakenButton": "All taken",
+  "savedNotice": "Saved",
+  "snoozedNotice": "We’ll remind you at {time}",
+  "@snoozedNotice": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tomorrowLabel": "Tomorrow",
+  "medicineCount": "{count, plural, =1{1 medicine} other{{count} medicines}}",
+  "@medicineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "offlineNotice": "No internet. Your answers are kept and sent later.",
+  "remindersBlocked": "This phone is blocking reminders",
+  "turnOn": "Turn on",
+  "yourAccount": "Your account",
+  "medicinesTitle": "Medicines",
+  "momentNow": "Now",
+  "momentLate": "Not answered",
+  "momentLater": "Later",
+  "missedShort": "Not taken",
+  "chooseTimes": "Choose times",
+  "pastMedicines": "Past medicines",
+  "noMedicinesFor": "No medicines yet",
+  "nextDoseOn": "Next {when}",
+  "@nextDoseOn": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "allRecords": "All records",
+  "prescriptionsTitle": "Prescriptions",
+  "editDetails": "Name and reminders",
+  "todayAt": "Today, {time}",
+  "@todayAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "remindAt": "Remind at",
+  "otherTime": "Other time",
+  "amountFoodDays": "Amount, food and days",
+  "amountTitle": "Amount each time",
+  "amountAt": "Amount at {time}",
+  "@amountAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "otherAmount": "Other",
+  "anyTime": "Any time",
+  "untilDate": "Until {date}",
+  "@untilDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "noEndDate": "No end date",
+  "clearEnd": "No end",
+  "fixName": "Fix the name",
+  "doctorStopped": "Doctor stopped it",
+  "pauseShort": "Pause",
+  "resumeShort": "Start again",
+  "removeShort": "Remove",
+  "doneLabel": "Done",
+  "saveLabel": "Save",
+  "pickOneTime": "Choose at least one time.",
+  "whoIsItFor": "Who is it for?",
+  "relMother": "Mother",
+  "relFather": "Father",
+  "relMe": "Me",
+  "relOther": "Someone else",
+  "nameMother": "Amma",
+  "nameFather": "Abba",
+  "theirName": "Their name",
+  "theirNameHint": "What do you call them?",
+  "whereTheyLive": "Reminder times follow the clock where they live",
+  "photoTitle": "Photograph the prescription",
+  "photoHint": "Lay it flat in good light, with every line showing.",
+  "takePhoto": "Take the photo",
+  "choosePhoto": "Choose a photo",
+  "typeName": "Type a name",
+  "readingPhoto": "Reading it for you…",
+  "photoUnreadTitle": "We couldn’t read this photo",
+  "photoUnreadBody": "Try a closer, brighter photo, or type the medicine names.",
+  "photoOfflineTitle": "No internet",
+  "photoOfflineBody": "Your photo is kept. Try again when you’re connected.",
+  "takeAgain": "Take it again",
+  "checkTitle": "Is this right?",
+  "checkFor": "For {name}",
+  "@checkFor": {
+    "placeholders": {
       "name": {
         "type": "String"
       }
     }
   },
-  "@showEarlierTaken": {
+  "seePhoto": "See photo",
+  "askName": "One name is hard to read. What does the medicine strip say?",
+  "askTimes": "When should {medicine} be taken?",
+  "@askTimes": {
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "medicine": {
+        "type": "String"
+      }
     }
   },
-  "@activeMedicineCount": {
+  "askDays": "{medicine} may not be for every day. Which days?",
+  "@askDays": {
     "placeholders": {
-      "count": {"type": "int", "format": "decimalPattern"}
+      "medicine": {
+        "type": "String"
+      }
     }
   },
-  "todayProgress": "Today: {taken}/{total} taken",
-  "@todayProgress": {"placeholders": {"taken": {"type": "int", "format": "decimalPattern"}, "total": {"type": "int", "format": "decimalPattern"}}}
+  "askDuplicate": "{medicine} is already on the list. Is this the same one?",
+  "@askDuplicate": {
+    "placeholders": {
+      "medicine": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateSame": "Same, leave it out",
+  "duplicateNew": "Different, add it",
+  "writtenAs": "Written: {text}",
+  "@writtenAs": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "somethingElse": "Something else",
+  "notAMedicine": "Not a medicine",
+  "chooseDaysButton": "Choose days",
+  "addMissing": "Add a missing medicine",
+  "startReminders": "Start reminders",
+  "answerFirst": "{count, plural, =1{Answer the question above first} other{Answer the {count} questions above first}}",
+  "@answerFirst": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "remindersStarted": "Reminders are on",
+  "setupInterrupted": "The connection dropped. Tap again to finish. Nothing is added twice.",
+  "nothingToStart": "Add a medicine to start",
+  "stripLabel": "As written on the strip",
+  "stripHint": "Type the first letters from the medicine strip.",
+  "useTyped": "Use “{text}”",
+  "@useTyped": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "welcomeTitle": "Take care of their medicine, from anywhere",
+  "useEmail": "Use email",
+  "languageSwitch": "বাংলায় দেখুন",
+  "remindersNotRinging": "Reminders not ringing?",
+  "aboutPrivacy": "Privacy and about",
+  "remindersForPerson": "Reminders on this phone",
+  "comparePaper": "Compare each line with the paper. Is anything missing?",
+  "leaveOut": "Leave it out",
+  "photoBusyTitle": "Please wait a few minutes",
+  "photoBusyBody": "Several photos were read just now. Yours is kept.",
+  "photoFailedTitle": "That didn’t work",
+  "photoFailedBody": "Try again, or take a new photo.",
+  "closeLabel": "Close",
+  "answerSaveFailed": "One answer could not be saved. Please check today’s medicines.",
+  "dayTaken": "{day}: {taken} of {total} taken",
+  "@dayTaken": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "taken": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "changedFromTo": "Changed from “{before}” to “{after}”",
+  "@changedFromTo": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "remindersLate": "Reminders may ring up to an hour late",
+  "wrongCredentials": "Email or password is incorrect.",
+  "emailTaken": "This email already has an account. Sign in instead.",
+  "tooManyAttempts": "Too many attempts. Try again in 15 minutes."
 }

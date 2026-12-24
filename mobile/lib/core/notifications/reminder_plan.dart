@@ -10,6 +10,9 @@ const int maxScheduledReminders = 400;
 /// First reminders come before repeats when the limit is tight.
 const int maxFirstReminders = 340;
 
+/// "In 15 min", the same in the app and on the notification.
+const Duration notificationSnooze = Duration(minutes: 15);
+
 const Duration repeatInterval = Duration(minutes: 10);
 const int repeatCount = 2;
 const Duration _repeatHorizon = Duration(days: 7);

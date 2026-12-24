@@ -39,3 +39,10 @@ class ApiHistoryRepository implements HistoryRepository {
 final historyRepositoryProvider = Provider<HistoryRepository>((ref) {
   return ApiHistoryRepository(ref.watch(apiClientProvider));
 });
+
+/// Read again on every visit, so a corrected dose shows at once.
+final memberHistoryProvider = FutureProvider.autoDispose
+    .family<MemberHistory, String>((ref, memberId) {
+      ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+      return ref.watch(historyRepositoryProvider).load(memberId);
+    });

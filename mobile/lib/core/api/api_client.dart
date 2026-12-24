@@ -213,7 +213,13 @@ class ApiClient {
       if (accessToken == null || accessToken.isEmpty) {
         throw _invalidToken();
       }
-      await tokenStore.write(tokens.copyWith(accessToken: accessToken));
+      // Signing out also ends the reminders, so a phone in use never has to.
+      await tokenStore.write(
+        tokens.copyWith(
+          accessToken: accessToken,
+          refreshToken: response.data?['refresh_token'] as String?,
+        ),
+      );
     } on Object catch (error) {
       if (error is DioException) {
         final status = error.response?.statusCode;

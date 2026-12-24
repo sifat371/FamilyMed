@@ -168,6 +168,9 @@ class _FakeDiagnostics implements ReminderDiagnostics {
   }
 
   @override
+  Future<void> turnOnNotifications() async {}
+
+  @override
   Future<void> openExactAlarmSettings() async {}
 
   @override

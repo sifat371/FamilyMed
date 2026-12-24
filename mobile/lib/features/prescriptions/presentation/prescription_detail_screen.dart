@@ -4,7 +4,7 @@ import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/prescriptions/presentation/prescription_list_screen.dart';
-import 'package:familymed/features/prescriptions/presentation/review_prescription_screen.dart';
+import 'package:familymed/features/prescriptions/presentation/prescription_photo.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

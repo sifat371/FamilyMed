@@ -2,6 +2,7 @@ import 'package:familymed/core/widgets/timezone_field.dart';
 import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/family/presentation/family_relationship_label.dart';
+import 'package:familymed/features/family/presentation/person_reminders_switch.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,10 +22,9 @@ class _EditFamilyMemberScreenState
     extends ConsumerState<EditFamilyMemberScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _dobController = TextEditingController();
 
   String _relationship = 'other';
-  String _preferredLanguage = 'bn';
+  bool _asksClock = false;
   String _timezone = 'Asia/Dhaka';
   bool _loading = true;
   bool _saving = false;
@@ -44,11 +44,8 @@ class _EditFamilyMemberScreenState
       if (!mounted) return;
       _nameController.text = member.name;
       _relationship = _normalizedRelationship(member.relationship);
-      _preferredLanguage = member.preferredLanguage;
       _timezone = member.timezone;
-      _dobController.text = member.dateOfBirth == null
-          ? ''
-          : _dateOnly(member.dateOfBirth!);
+      _asksClock = asksForClock(member.timezone);
     } on ApiError catch (error) {
       if (!mounted) return;
       _errorMessage = error.message;
@@ -60,7 +57,6 @@ class _EditFamilyMemberScreenState
   @override
   void dispose() {
     _nameController.dispose();
-    _dobController.dispose();
     super.dispose();
   }
 
@@ -78,20 +74,6 @@ class _EditFamilyMemberScreenState
     return known.contains(normalized) ? normalized : 'other';
   }
 
-  Future<void> _pickDob() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final current = DateTime.tryParse(_dobController.text);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current ?? DateTime(today.year - 40, today.month, today.day),
-      firstDate: DateTime(1900),
-      lastDate: today,
-    );
-    if (picked == null) return;
-    setState(() => _dobController.text = _dateOnly(picked));
-  }
-
   Future<void> _save() async {
     if (_saving || !_formKey.currentState!.validate()) return;
     setState(() {
@@ -106,10 +88,6 @@ class _EditFamilyMemberScreenState
             widget.memberId,
             name: _nameController.text.trim(),
             relationship: _relationship,
-            dateOfBirth: _dobController.text.isEmpty
-                ? null
-                : DateTime.parse(_dobController.text),
-            preferredLanguage: _preferredLanguage,
             timezone: _timezone,
           );
       ref.invalidate(familyMembersProvider);
@@ -128,13 +106,6 @@ class _EditFamilyMemberScreenState
     }
   }
 
-  String _dateOnly(DateTime value) {
-    final year = value.year.toString().padLeft(4, '0');
-    final month = value.month.toString().padLeft(2, '0');
-    final day = value.day.toString().padLeft(2, '0');
-    return '$year-$month-$day';
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -149,12 +120,12 @@ class _EditFamilyMemberScreenState
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.editFamilyMember)),
+      appBar: AppBar(title: Text(l10n.editDetails)),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -173,6 +144,7 @@ class _EditFamilyMemberScreenState
                       ),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         key: const Key('editFamilyRelationship'),
                         initialValue: _relationship,
                         decoration: InputDecoration(
@@ -196,56 +168,22 @@ class _EditFamilyMemberScreenState
                                 }
                               },
                       ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        key: const Key('editFamilyDob'),
-                        controller: _dobController,
-                        readOnly: true,
-                        onTap: _saving ? null : _pickDob,
-                        decoration: InputDecoration(
-                          labelText: l10n.dateOfBirth,
-                          suffixIcon: const Icon(Icons.calendar_today_outlined),
+                      if (_asksClock) ...[
+                        const SizedBox(height: 20),
+                        TimezoneField(
+                          value: _timezone,
+                          onChanged: _saving
+                              ? null
+                              : (zone) => setState(() => _timezone = zone),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      TimezoneField(
-                        value: _timezone,
-                        onChanged: _saving
-                            ? null
-                            : (zone) => setState(() => _timezone = zone),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.careTimezoneHelp,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        l10n.preferredLanguage,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          ChoiceChip(
-                            label: Text(l10n.banglaLanguage),
-                            selected: _preferredLanguage == 'bn',
-                            onSelected: _saving
-                                ? null
-                                : (_) =>
-                                      setState(() => _preferredLanguage = 'bn'),
-                          ),
-                          ChoiceChip(
-                            label: Text(l10n.englishLanguage),
-                            selected: _preferredLanguage == 'en',
-                            onSelected: _saving
-                                ? null
-                                : (_) =>
-                                      setState(() => _preferredLanguage = 'en'),
-                          ),
-                        ],
-                      ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.careTimezoneHelp,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      PersonRemindersSwitch(memberId: widget.memberId),
                       if (_errorMessage != null) ...[
                         const SizedBox(height: 16),
                         Text(

@@ -78,7 +78,7 @@ class FamilyMedSectionLabel extends StatelessWidget {
   }
 }
 
-/// A person's first letter on a colour that stays theirs on every screen.
+/// The first letters of a name on a colour that stays theirs on every screen.
 class FamilyMedAvatar extends StatelessWidget {
   const FamilyMedAvatar({
     super.key,
@@ -94,10 +94,10 @@ class FamilyMedAvatar extends StatelessWidget {
   final bool onSoftCard;
 
   static const _tints = [
-    (Color(0xFFDDEFEA), FamilyMedColors.primary),
-    (Color(0xFFFCE9E2), FamilyMedColors.warning),
-    (Color(0xFFF5EACF), Color(0xFF755312)),
-    (Color(0xFFE1EAF4), Color(0xFF2F557C)),
+    (Color(0xFFFFD9CC), Color(0xFF6D2813)),
+    (Color(0xFFCFE8E0), Color(0xFF0B4D45)),
+    (Color(0xFFFFE5AB), Color(0xFF5B3F00)),
+    (Color(0xFFDBE4F7), Color(0xFF26406F)),
   ];
 
   @override
@@ -120,10 +120,10 @@ class FamilyMedAvatar extends StatelessWidget {
         child: trimmed.isEmpty
             ? Icon(Icons.person_outline, color: foreground, size: size * .5)
             : Text(
-                trimmed.characters.first.toUpperCase(),
+                initials(trimmed),
                 textScaler: TextScaler.noScaling,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: size * .42,
+                  fontSize: size * .4,
                   height: 1.2,
                   color: onSoftCard ? FamilyMedColors.primary : foreground,
                 ),
@@ -131,6 +131,20 @@ class FamilyMedAvatar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Two letters, so that Amma and Abba do not look the same: "Am" and "Ab",
+/// "আম" and "আব". A Bangla vowel sign stays with its letter, and a joined
+/// letter is never cut in half.
+String initials(String name) {
+  const hasanta = 0x09CD;
+  final runes = name.trim().runes.take(3).toList();
+  if (runes.isEmpty) return '';
+  final second = runes.length > 1 ? runes[1] : null;
+  final single =
+      second == null || second == hasanta || String.fromCharCode(second).trim().isEmpty;
+  final text = String.fromCharCodes(single ? runes.take(1) : runes.take(2));
+  return text[0].toUpperCase() + text.substring(1);
 }
 
 /// What to show when something could not be loaded.
@@ -213,4 +227,36 @@ class DoseStatusIcon extends StatelessWidget {
       child: Icon(look.icon, color: look.color, size: size * .56),
     );
   }
+}
+
+/// A section title with the one thing you can add to it.
+class SectionHeader extends StatelessWidget {
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.action,
+    this.actionKey,
+    this.onAction,
+  });
+
+  final String title;
+  final String? action;
+  final Key? actionKey;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(title, style: Theme.of(context).textTheme.titleMedium),
+      if (action != null)
+        TextButton.icon(
+          key: actionKey,
+          onPressed: onAction,
+          icon: const Icon(Icons.add_rounded, size: 20),
+          label: Text(action!),
+        ),
+    ],
+  );
 }

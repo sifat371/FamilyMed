@@ -34,7 +34,10 @@ class _NoTokens implements TokenStore {
 
 class _UnusedAuthRepository implements AuthRepository {
   @override
-  Future<AuthSession> googleSignIn({required String idToken}) =>
+  Future<AuthSession> googleSignIn({
+    required String idToken,
+    String? language,
+  }) =>
       throw UnimplementedError();
   @override
   Future<void> linkGoogle({required String idToken}) =>
@@ -49,6 +52,7 @@ class _UnusedAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? language,
   }) =>
       throw UnimplementedError();
 }
