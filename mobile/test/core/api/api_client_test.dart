@@ -91,7 +91,7 @@ class RefreshAdapter implements HttpClientAdapter {
     expect(options.data, {'refresh_token': 'refresh-token'});
     return _jsonResponse(
       200,
-      {'access_token': 'new-access', 'token_type': 'bearer'},
+      {'access_token': 'new-access', 'refresh_token': 'renewed', 'token_type': 'bearer'},
     );
   }
 
@@ -179,6 +179,7 @@ void main() {
     expect(protectedAdapter.newAccessRequests, 2);
     expect(refreshAdapter.refreshRequests, 1);
     expect((await store.read())!.accessToken, 'new-access');
+    expect((await store.read())!.refreshToken, 'renewed');
     expect(results[0].statusCode, 200);
     expect(results[1].statusCode, 200);
   });

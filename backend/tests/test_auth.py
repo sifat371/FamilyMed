@@ -164,7 +164,11 @@ async def test_jwt_type_enforcement_refresh_and_me(client):
         json={"refresh_token": tokens["refresh_token"]},
     )
     assert refreshed.status_code == 200
-    assert set(refreshed.json()) == {"access_token", "token_type"}
+    assert set(refreshed.json()) == {"access_token", "refresh_token", "token_type"}
+    renewed = await client.post(
+        REFRESH_URL, json={"refresh_token": refreshed.json()["refresh_token"]}
+    )
+    assert renewed.status_code == 200
     assert refreshed.json()["token_type"] == "bearer"
 
     me = await client.get(

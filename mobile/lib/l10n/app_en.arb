@@ -501,5 +501,8 @@
       }
     }
   },
-  "remindersLate": "Reminders may ring up to an hour late"
+  "remindersLate": "Reminders may ring up to an hour late",
+  "wrongCredentials": "Email or password is incorrect.",
+  "emailTaken": "This email already has an account. Sign in instead.",
+  "tooManyAttempts": "Too many attempts. Try again in 15 minutes."
 }

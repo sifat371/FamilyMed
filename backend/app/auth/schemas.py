@@ -96,4 +96,6 @@ class AuthResponse(BaseModel):
 
 class RefreshResponse(BaseModel):
     access_token: str
+    # Renewed with every use, so only a phone unused for 30 days is signed out.
+    refresh_token: str
     token_type: str = "bearer"

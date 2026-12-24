@@ -1,5 +1,6 @@
 import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
+import 'package:familymed/features/auth/presentation/auth_error_text.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,7 +50,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     } on ApiError catch (error) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = error.code == 'NETWORK_ERROR' ? l10n.networkError : error.message;
+        _errorMessage = authErrorText(error, l10n);
       });
     } finally {
       if (mounted) {

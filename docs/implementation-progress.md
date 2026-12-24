@@ -102,3 +102,12 @@ A signed release build ran the Bangla sign-up, scan and start on the same emulat
 **Not built:** sharing a family or alerting relatives, a simple screen for the parent's own phone, refill reminders, a copy of my data. The first two need the hosted server.
 
 **Known limit:** a dose shortly before midnight counts as missed at midnight.
+
+## 2026-12-25: hosting prepared (nothing deployed)
+Plan: Render Free and Neon Free, both without a card. Rehearsed with the production image at Render's limits (512 MB, 0.1 CPU) against a throwaway PostgreSQL 17 over TLS:
+- First start on an empty database 40 s, wake-up 16 s (was 29 s; start-up is now one process, `app/serve.py`), 122 MB used.
+- `infra/check_server.py` passed. `infra/backup.sh` saved a copy and restored it into a second database with equal row counts, and refused a database that was not empty.
+
+Fixed on the way: a `%` in the database password stopped the start; sign-in had no limit on guesses (now 10 failures per email in 15 minutes); sessions ended after 30 days even in daily use, which also cleared the reminders (they now renew); sign-in errors were English for Bangla readers; API description pages are off in production.
+
+Not verified: Render and Neon themselves, until the owner has accounts. New sign-ups are not rate limited.

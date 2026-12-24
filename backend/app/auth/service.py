@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.login_attempts import login_attempts
 from app.auth.schemas import AuthResponse, LoginRequest, RefreshResponse, RegisterRequest
 from app.auth.security import (
     DUMMY_PASSWORD_HASH,
@@ -67,17 +68,21 @@ async def register_user(session: AsyncSession, payload: RegisterRequest) -> Auth
 
 
 async def login_user(session: AsyncSession, payload: LoginRequest) -> AuthResponse:
-    user = await session.scalar(select(User).where(User.email == str(payload.email)))
+    email = str(payload.email)
+    login_attempts.check(email)
+    user = await session.scalar(select(User).where(User.email == email))
     encoded_hash = (
         user.password_hash if user is not None and user.password_hash else DUMMY_PASSWORD_HASH
     )
     password_valid = verify_password(payload.password, encoded_hash)
     if user is None or not user.password_hash or not password_valid:
+        login_attempts.failed(email)
         raise ApiError(
             401,
             "INVALID_CREDENTIALS",
             "Email or password is incorrect.",
         )
+    login_attempts.succeeded(email)
 
     return AuthResponse(
         user=user,
@@ -88,4 +93,7 @@ async def login_user(session: AsyncSession, payload: LoginRequest) -> AuthRespon
 
 def refresh_access_token(refresh_token: str) -> RefreshResponse:
     user_id = decode_token(refresh_token, "refresh")
-    return RefreshResponse(access_token=create_access_token(user_id))
+    return RefreshResponse(
+        access_token=create_access_token(user_id),
+        refresh_token=create_refresh_token(user_id),
+    )

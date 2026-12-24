@@ -372,7 +372,7 @@ void main() {
     await tester.tap(signInButton());
     await tester.pumpAndSettle();
 
-    expect(find.text('Invalid email or password.'), findsOneWidget);
+    expect(find.text('Email or password is incorrect.'), findsOneWidget);
     expect(find.text('sifat@example.com'), findsOneWidget);
     expect(find.text('password123'), findsOneWidget);
     expect(authRepository.loginCalls, 1);

@@ -3,17 +3,22 @@
 Do these in order. Nothing here can be done by the app or the repository.
 
 ## 0. Merge
-1. Review and merge PR #17. Render deploys from `main`, so nothing below works before this.
+Merge PR #17, then PR #18. The server is built from `main`.
 
-## 1. Neon (database)
-1. Create a Neon Free project in a region close to Render Singapore.
-2. Copy the direct (unpooled) connection string. Keep it private. Do not paste it into chat or commit it.
+## 1. Neon (database, free, no card)
+1. Sign up at https://neon.com and create a project: **Postgres 17**, region **Singapore**.
+2. Under Connect, turn **connection pooling off** and copy the address.
+3. Save it on the build machine only, never in chat or in the repository:
+   `~/familymed-hosting/database.env` with one line, `FAMILYMED_DATABASE_URL=<address>`, then `chmod 600` that file.
 
-## 2. Render (API)
-1. Import `render.yaml` as a Free Blueprint, or create the Free Docker web service from `backend/Dockerfile`.
-2. Set `FAMILYMED_DATABASE_URL` in the Render dashboard (`?sslmode=require`).
-3. Set `FAMILYMED_SUPPORT_EMAIL` to the public support inbox.
-4. Open `https://<your-host>.onrender.com/api/v1/ready` and confirm `{"status":"ready"}`. Note the exact host.
+## 2. Render (server, free, no card)
+1. Sign up at https://dashboard.render.com with GitHub. Choose New > Blueprint and pick this repository.
+2. Paste the database address, and enter the public support email. Leave the Anthropic key empty.
+3. Check it, using the exact host Render shows: `python3 infra/check_server.py https://<host>`.
+   It signs up a made-up account, tries the main parts and deletes the account again.
+4. Save a first copy: `infra/backup.sh`. Run it daily once testers join.
+
+What the free plans mean (checked 2026-12-25): the server sleeps after 15 quiet minutes and the next request waits up to about a minute; reminders still ring because they are set on the phone. Neon keeps 6 hours of history, so `infra/backup.sh` is the real backup. Move to a paid server before families rely on it.
 
 ## 3. Google sign-in (optional for closed testing)
 1. In Google Cloud, create OAuth client IDs for Android and Web as described in `docs/GOOGLE_LOGIN_SETUP.md`.
