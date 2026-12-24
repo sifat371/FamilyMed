@@ -315,8 +315,8 @@ class _Week extends ConsumerWidget {
                 child: Semantics(
                   label: l10n.dayTaken(
                     DateFormat.EEEE(locale).format(day.date),
-                    '${day.taken}',
-                    '${day.total}',
+                    day.taken,
+                    day.total,
                   ),
                   excludeSemantics: true,
                   child: Column(

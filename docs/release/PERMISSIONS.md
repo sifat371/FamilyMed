@@ -17,13 +17,13 @@
 
 **Decision.** Keep `SCHEDULE_EXACT_ALARM`. The app asks for it, explains its state on the Me screen, and links to the system page.
 - On Android 14 and later it is denied by default for most new installs, so the user must grant it.
-- If the user refuses, the app uses inexact alarms (usually within a few minutes), keeps reminders working, and reports the state honestly.
+- If the user refuses, the app uses inexact alarms (Android may hold them back for up to an hour), keeps reminders working, and reports the state honestly.
 
 **Open risk.** The policy says "alarm app", not "reminder app". A reviewer could argue a medication reminder is closer to an alarm, but the policy's listed use cases do not include it. Treat Play approval of `SCHEDULE_EXACT_ALARM` as the outcome to check, not something guaranteed.
 
 ## Play Console declaration
 Declare `SCHEDULE_EXACT_ALARM` under the exact alarm permission declaration. Use this description:
-> FamilyMed sends medicine reminders at the time a caregiver sets (for example, 8:00 AM for a morning dose). Exact timing matters because a dose may be due at a specific time. The user can grant or revoke this permission at any time. If it is not granted, reminders still work with a small delay, and the app shows that state.
+> FamilyMed sends medicine reminders at the time a caregiver sets (for example, 8:00 AM for a morning dose). Exact timing matters because a dose may be due at a specific time. The user can grant or revoke this permission at any time. If it is not granted, reminders still work but may be late, and the app shows that state.
 
 Check the current declaration form wording in Play Console before submitting.
 

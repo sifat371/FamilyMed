@@ -6,7 +6,7 @@
   "ctNotificationsOff": "Notifications: blocked. Reminders cannot appear until you allow them.",
   "ctAllowNotifications": "Allow notifications",
   "ctExactOn": "On-time alarms: allowed",
-  "ctExactOff": "On-time alarms: not allowed. Reminders still arrive, but may be a few minutes late.",
+  "ctExactOff": "On-time alarms: not allowed. Reminders may ring up to an hour late.",
   "ctOpenExactSettings": "Open alarm settings",
   "ctBatteryHint": "If reminders are often late, set FamilyMed's battery use to Unrestricted in your phone's app settings.",
   "ctSendTestReminder": "Send a test reminder",
@@ -134,7 +134,8 @@
   "@rxMedicineCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -273,10 +274,12 @@
   "@dosesTakenToday": {
     "placeholders": {
       "taken": {
-        "type": "String"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "String"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -297,7 +300,8 @@
   "@medicineCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -477,10 +481,12 @@
         "type": "String"
       },
       "taken": {
-        "type": "String"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "String"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -494,5 +500,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "remindersLate": "Reminders may ring up to an hour late"
 }

@@ -6,7 +6,7 @@
   "ctNotificationsOff": "নোটিফিকেশন: বন্ধ। অনুমতি না দিলে রিমাইন্ডার দেখানো যাবে না।",
   "ctAllowNotifications": "নোটিফিকেশনের অনুমতি দিন",
   "ctExactOn": "ঠিক সময়ের অ্যালার্ম: অনুমতি আছে",
-  "ctExactOff": "ঠিক সময়ের অ্যালার্ম: অনুমতি নেই। রিমাইন্ডার আসবে, তবে কয়েক মিনিট দেরি হতে পারে।",
+  "ctExactOff": "সময়মতো অ্যালার্ম: অনুমতি নেই। রিমাইন্ডার এক ঘণ্টা পর্যন্ত দেরিতে বাজতে পারে।",
   "ctOpenExactSettings": "অ্যালার্মের সেটিংস খুলুন",
   "ctBatteryHint": "রিমাইন্ডার প্রায়ই দেরিতে এলে ফোনের অ্যাপ সেটিংসে FamilyMed-এর ব্যাটারি ব্যবহার ‘সীমাহীন’ করুন।",
   "ctSendTestReminder": "পরীক্ষামূলক রিমাইন্ডার পাঠান",
@@ -134,7 +134,8 @@
   "@rxMedicineCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -298,5 +299,6 @@
   "closeLabel": "বন্ধ করুন",
   "answerSaveFailed": "একটি উত্তর রাখা যায়নি। আজকের ওষুধগুলো একবার দেখুন।",
   "dayTaken": "{day}: {total}টির মধ্যে {taken}টি খাওয়া হয়েছে",
-  "changedFromTo": "“{before}” বদলে “{after}” করা হয়েছে"
+  "changedFromTo": "“{before}” বদলে “{after}” করা হয়েছে",
+  "remindersLate": "রিমাইন্ডার এক ঘণ্টা পর্যন্ত দেরিতে বাজতে পারে"
 }

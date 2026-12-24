@@ -108,8 +108,8 @@ class FlutterNotificationScheduler
     final notificationsAllowed =
         await _android?.requestNotificationsPermission() ?? true;
     if (!notificationsAllowed) return false;
-    // Exact alarms are optional: without them reminders still arrive, a few
-    // minutes late at worst. The UI reports the state honestly.
+    // Exact alarms are optional: without them Android may hold a reminder back
+    // for up to an hour. Home says so and offers this again.
     await _android?.requestExactAlarmsPermission();
     return true;
   }

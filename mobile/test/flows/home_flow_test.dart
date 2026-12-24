@@ -109,6 +109,23 @@ void main() {
     expect(app.family.alarms, hasLength(1));
   });
 
+  testWidgets('reminders that may ring late are said until allowed', (
+    tester,
+  ) async {
+    final amma = app.family.addMember('Amma');
+    app.family.addDose(app.family.addMedicine(amma, 'Napa'), 60);
+    app.family.onTimeAllowed = false;
+    await app.pump(tester);
+    expect(find.byKey(const Key('homeCalm')), findsOneWidget);
+    expect(find.byKey(const Key('remindersLate')), findsOneWidget);
+    await tester.tapKey('allowOnTime');
+    // Back from the phone's settings.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('remindersLate')), findsNothing);
+  });
+
   testWidgets('a due dose comes before blocked reminders', (tester) async {
     final amma = app.family.addMember('Amma');
     app.family.addDose(app.family.addMedicine(amma, 'Napa'), -5);

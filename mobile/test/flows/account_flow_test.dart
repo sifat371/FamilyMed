@@ -110,4 +110,15 @@ void main() {
     expect(app.path, '/add');
     expect(find.text('Take the photo'), findsNothing);
   });
+
+  testWidgets('counts are written in Bangla digits', (tester) async {
+    app.family.language = 'bn';
+    final amma = app.family.members.first;
+    for (final name in ['Napa', 'Seclo', 'Losartan']) {
+      app.family.addDose(app.family.addMedicine(amma, name), 60);
+    }
+    await app.pump(tester);
+    expect(find.textContaining('৩টি ওষুধ', findRichText: true), findsWidgets);
+    expect(find.textContaining('3টি', findRichText: true), findsNothing);
+  });
 }

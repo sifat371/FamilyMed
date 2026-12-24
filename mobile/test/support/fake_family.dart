@@ -71,6 +71,7 @@ class FakeFamily
   final failures = <String, int>{};
 
   bool notificationsAllowed = true;
+  bool onTimeAllowed = true;
 
   void _reach(String call) {
     final left = failures[call] ?? 0;
@@ -663,8 +664,11 @@ class FakeFamily
   @override
   Future<ReminderStatus> status() async => ReminderStatus(
     notificationsEnabled: notificationsAllowed,
-    exactAlarmsAllowed: true,
+    exactAlarmsAllowed: onTimeAllowed,
   );
+
+  @override
+  Future<void> openExactAlarmSettings() async => onTimeAllowed = true;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -297,7 +297,21 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ],
         ],
       ),
-      if (blocked && !quiet) const _RemindersBlocked(),
+      if (blocked && !quiet)
+        _ReminderProblem(
+          key: const Key('remindersBlocked'),
+          text: l10n.remindersBlocked,
+          buttonKey: const Key('turnOnReminders'),
+          onFix: () => turnOnReminders(ref),
+        )
+      else if (ref.watch(remindersLateProvider))
+        _ReminderProblem(
+          key: const Key('remindersLate'),
+          text: l10n.remindersLate,
+          buttonKey: const Key('allowOnTime'),
+          onFix: () =>
+              ref.read(reminderDiagnosticsProvider)?.openExactAlarmSettings(),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Column(
@@ -579,24 +593,31 @@ class _FirstMedicine extends StatelessWidget {
   }
 }
 
-/// Said under a more urgent question; without one it is the question itself.
-class _RemindersBlocked extends ConsumerWidget {
-  const _RemindersBlocked();
+/// One line for something only this phone's settings can put right.
+class _ReminderProblem extends StatelessWidget {
+  const _ReminderProblem({
+    super.key,
+    required this.text,
+    required this.buttonKey,
+    required this.onFix,
+  });
+
+  final String text;
+  final Key buttonKey;
+  final VoidCallback onFix;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
+  Widget build(BuildContext context) {
     return Container(
-      key: const Key('remindersBlocked'),
       color: FamilyMedColors.warningSoft,
       padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
       child: Row(
         children: [
-          Expanded(child: Text(l10n.remindersBlocked)),
+          Expanded(child: Text(text)),
           TextButton(
-            key: const Key('turnOnReminders'),
-            onPressed: () => turnOnReminders(ref),
-            child: Text(l10n.turnOn),
+            key: buttonKey,
+            onPressed: onFix,
+            child: Text(AppLocalizations.of(context).turnOn),
           ),
         ],
       ),

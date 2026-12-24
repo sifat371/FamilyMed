@@ -20,7 +20,7 @@ class DoseDots extends StatelessWidget {
     if (doses.isEmpty) return const SizedBox.shrink();
     final taken = person.taken.length;
     return Semantics(
-      label: l10n.dosesTakenToday('$taken', '${doses.length}'),
+      label: l10n.dosesTakenToday(taken, doses.length),
       child: ExcludeSemantics(
         child: doses.length > _most
             ? Text(

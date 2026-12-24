@@ -69,6 +69,14 @@ final remindersBlockedProvider = Provider.autoDispose<bool>((ref) {
   return status != null && !status.notificationsEnabled;
 });
 
+/// Reminders ring, but Android may hold them back to save battery.
+final remindersLateProvider = Provider.autoDispose<bool>((ref) {
+  final status = ref.watch(reminderStatusProvider).valueOrNull;
+  return status != null &&
+      status.notificationsEnabled &&
+      !status.exactAlarmsAllowed;
+});
+
 final reminderStatusProvider = FutureProvider.autoDispose<ReminderStatus?>((
   ref,
 ) async {
