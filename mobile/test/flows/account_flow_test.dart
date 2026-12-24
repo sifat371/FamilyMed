@@ -90,4 +90,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.path, '/today');
   });
+
+  testWidgets('Bangla chosen before signing up stays after it', (tester) async {
+    app = TestApp(signedIn: false);
+    await app.pump(tester);
+    expect(find.text('Get started'), findsOneWidget);
+    await tester.tapKey('welcomeLanguage');
+    expect(find.text('Get started'), findsNothing);
+    expect(find.text('Use English'), findsOneWidget);
+
+    await tester.tapKey('welcomeStart');
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Rafi');
+    await tester.enterText(fields.at(1), 'rafi@example.com');
+    await tester.enterText(fields.at(2), 'password123');
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    expect(app.family.language, 'bn');
+    expect(app.path, '/add');
+    expect(find.text('Take the photo'), findsNothing);
+  });
 }

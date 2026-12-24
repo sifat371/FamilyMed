@@ -43,7 +43,10 @@ class _TokenStore implements TokenStore {
 
 class _AuthRepository implements AuthRepository {
   @override
-  Future<AuthSession> googleSignIn({required String idToken}) =>
+  Future<AuthSession> googleSignIn({
+    required String idToken,
+    String? language,
+  }) =>
       throw UnimplementedError();
 
   @override
@@ -76,6 +79,7 @@ class _AuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? language,
   }) async =>
       const AuthSession(
         user: user,

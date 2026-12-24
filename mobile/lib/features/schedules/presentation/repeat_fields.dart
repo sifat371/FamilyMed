@@ -1,3 +1,4 @@
+import 'package:familymed/core/widgets/pick_chip.dart';
 import 'package:familymed/features/schedules/domain/medication_schedule.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -52,25 +53,14 @@ class RepeatFields extends StatelessWidget {
           const SizedBox(height: 14),
           Text(l10n.chooseDays, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
+          PickChips(
             children: [
               for (final day in _weekOrder(context))
-                FilterChip(
+                PickChip(
                   key: Key('weekday$day'),
-                  label: Text(_dayName(context, day)),
-                  // Filled instead of ticked, so the row does not move.
-                  showCheckmark: false,
-                  selectedColor: Theme.of(context).colorScheme.primary,
-                  labelStyle: TextStyle(
-                    color: repeat.weekdays.contains(day)
-                        ? Theme.of(context).colorScheme.onPrimary
-                        : Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  label: _dayName(context, day),
                   selected: repeat.weekdays.contains(day),
-                  onSelected: (_) => onChanged(repeat.toggleWeekday(day)),
+                  onTap: () => onChanged(repeat.toggleWeekday(day)),
                 ),
             ],
           ),

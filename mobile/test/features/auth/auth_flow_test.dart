@@ -80,7 +80,10 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> googleSignIn({required String idToken}) async => session;
+  Future<AuthSession> googleSignIn({
+    required String idToken,
+    String? language,
+  }) async => session;
 
   @override
   Future<void> linkGoogle({required String idToken}) async {}
@@ -96,6 +99,7 @@ class FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? language,
   }) async {
     registerCalls++;
     if (registerError != null) throw registerError!;

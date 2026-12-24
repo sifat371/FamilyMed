@@ -11,7 +11,10 @@ Future<String?> signInWithGoogle(WidgetRef ref, AppLocalizations l10n) async {
   final identity = ref.read(googleIdentityServiceProvider);
   final auth = ref.read(authControllerProvider.notifier);
   try {
-    await auth.googleSignIn(idToken: await identity.getIdToken());
+    await auth.googleSignIn(
+      idToken: await identity.getIdToken(),
+      language: l10n.localeName,
+    );
     return null;
   } on GoogleSignInException catch (error) {
     return error.code == GoogleSignInExceptionCode.canceled

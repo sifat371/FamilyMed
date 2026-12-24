@@ -63,6 +63,12 @@ final reminderDiagnosticsProvider = Provider<ReminderDiagnostics?>((ref) {
       : null;
 });
 
+/// True only when the phone is known to keep reminders quiet.
+final remindersBlockedProvider = Provider.autoDispose<bool>((ref) {
+  final status = ref.watch(reminderStatusProvider).valueOrNull;
+  return status != null && !status.notificationsEnabled;
+});
+
 final reminderStatusProvider = FutureProvider.autoDispose<ReminderStatus?>((
   ref,
 ) async {

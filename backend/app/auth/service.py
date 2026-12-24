@@ -32,6 +32,7 @@ async def register_user(session: AsyncSession, payload: RegisterRequest) -> Auth
                 name=payload.name,
                 email=email,
                 password_hash=hash_password(payload.password),
+                preferred_language=payload.preferred_language,
             )
             session.add(user)
             await session.flush()

@@ -220,3 +220,14 @@ async def test_account_preferences_require_auth_and_valid_fields(client):
     ]:
         assert (await client.patch(ME_URL, headers=headers, json=invalid)).status_code == 422
     assert (await client.get(ME_URL, headers=headers)).json()["name"] == "Sifat"
+
+
+async def test_a_new_account_keeps_the_language_used_to_sign_up(client):
+    payload = {"name": "Rahima", "email": "bn@example.com", "password": "password123"}
+    created = await client.post(REGISTER_URL, json={**payload, "preferred_language": "bn"})
+    assert created.status_code == 201, created.text
+    assert created.json()["user"]["preferred_language"] == "bn"
+
+    payload["email"] = "fr@example.com"
+    refused = await client.post(REGISTER_URL, json={**payload, "preferred_language": "fr"})
+    assert refused.status_code == 422

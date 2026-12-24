@@ -101,10 +101,24 @@ void main() {
     app.family.addDose(app.family.addMedicine(amma, 'Napa'), 60);
     app.family.notificationsAllowed = false;
     await app.pump(tester);
+    expect(find.byKey(const Key('homeBlocked')), findsOneWidget);
+    expect(find.byKey(const Key('homeCalm')), findsNothing);
+    await tester.tapKey('turnOnReminders');
+    expect(find.byKey(const Key('homeBlocked')), findsNothing);
+    expect(find.byKey(const Key('homeCalm')), findsOneWidget);
+    expect(app.family.alarms, hasLength(1));
+  });
+
+  testWidgets('a due dose comes before blocked reminders', (tester) async {
+    final amma = app.family.addMember('Amma');
+    app.family.addDose(app.family.addMedicine(amma, 'Napa'), -5);
+    app.family.notificationsAllowed = false;
+    await app.pump(tester);
+    expect(find.byKey(const Key('takeDue')), findsOneWidget);
     expect(find.byKey(const Key('remindersBlocked')), findsOneWidget);
     await tester.tapKey('turnOnReminders');
     expect(find.byKey(const Key('remindersBlocked')), findsNothing);
-    expect(app.family.alarms, hasLength(1));
+    expect(find.byKey(const Key('takeDue')), findsOneWidget);
   });
 
   testWidgets('without a connection answers still work', (tester) async {
@@ -140,5 +154,23 @@ void main() {
     await tester.tapKey('switchLanguage');
     expect(find.byKey(const Key('accountSheetError')), findsOneWidget);
     expect(app.family.language, 'en');
+  });
+
+  testWidgets('a screen reader meets each person as one button', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    for (final name in ['Amma', 'Abba']) {
+      final member = app.family.addMember(name);
+      app.family.addDose(app.family.addMedicine(member, 'Napa'), 60);
+    }
+    await app.pump(tester);
+    for (final name in ['Amma', 'Abba']) {
+      final row = tester.getSemantics(find.text(name).first);
+      expect(row.label, startsWith(name));
+      expect(row.label, isNot(contains(name == 'Amma' ? 'Abba' : 'Amma')));
+      expect(row, isSemantics(isButton: true, hasTapAction: true));
+    }
+    handle.dispose();
   });
 }

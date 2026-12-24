@@ -418,8 +418,16 @@ class _Question extends ConsumerWidget {
     final extraction = line.extraction;
     if (extraction == null) return const [];
     final seen = <String>{};
+    // With "70 mg" on the paper, do not put a 10 mg box within reach.
+    String plain(String? strength) =>
+        strength?.toLowerCase().replaceAll(RegExp(r'\s'), '') ?? '';
+    final written = plain(extraction.readStrength);
+    final sameStrength = extraction.candidates.where(
+      (item) => written.isNotEmpty && plain(item.strength) == written,
+    );
+    final likely = sameStrength.isEmpty ? extraction.candidates : sameStrength;
     return [
-      for (final item in extraction.candidates.take(3))
+      for (final item in likely.take(3))
         (
           label: nameWithStrength(item.name, item.strength),
           name: item.name,

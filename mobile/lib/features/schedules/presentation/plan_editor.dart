@@ -36,6 +36,13 @@ class PlanEditor extends StatelessWidget {
       ...usualTimes,
       for (final time in plan.times) time.localTime,
     }.toList()..sort();
+    final repeat = RepeatFields(
+      repeat: plan.repeat,
+      startDate: plan.startDate,
+      lastStartDate: plan.endDate,
+      onChanged: (repeat) => onChanged(plan.withRepeat(repeat)),
+      onStartDateChanged: (date) => onChanged(plan.withStart(date)),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -77,6 +84,7 @@ class PlanEditor extends StatelessWidget {
               ),
             ),
             children: [
+              if (open) ...[repeat, const SizedBox(height: 14)],
               for (final time in plan.times) _amounts(context, time),
               PickChips(
                 children: [
@@ -95,13 +103,7 @@ class PlanEditor extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              RepeatFields(
-                repeat: plan.repeat,
-                startDate: plan.startDate,
-                lastStartDate: plan.endDate,
-                onChanged: (repeat) => onChanged(plan.withRepeat(repeat)),
-                onStartDateChanged: (date) => onChanged(plan.withStart(date)),
-              ),
+              if (!open) repeat,
               const SizedBox(height: 12),
               if (plan.repeat.kind != RepeatKind.interval) ...[
                 _DateField(

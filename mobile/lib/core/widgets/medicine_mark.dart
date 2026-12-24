@@ -74,39 +74,43 @@ class MedicineLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final detail = this.detail;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Row(
-            children: [
-              MedicineMark(name),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      name,
-                      style: text.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              children: [
+                MedicineMark(name),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        name,
+                        style: text.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    if (detail != null && detail.isNotEmpty)
-                      Text(detail, style: text.bodySmall),
-                  ],
+                      if (detail != null && detail.isNotEmpty)
+                        Text(detail, style: text.bodySmall),
+                    ],
+                  ),
                 ),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-              if (onTap != null)
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: FamilyMedColors.textSecondary,
-                ),
-            ],
+                if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+                if (onTap != null)
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: FamilyMedColors.textSecondary,
+                  ),
+              ],
+            ),
           ),
         ),
       ),

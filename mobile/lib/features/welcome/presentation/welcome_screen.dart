@@ -1,3 +1,4 @@
+import 'package:familymed/app/chosen_language.dart';
 import 'package:familymed/core/widgets/sky.dart';
 import 'package:familymed/features/auth/data/google_identity_service.dart';
 import 'package:familymed/features/auth/presentation/google_sign_in_action.dart';
@@ -48,16 +49,27 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               child: Sky(
                 padding: EdgeInsets.fromLTRB(
                   20,
-                  20,
+                  8,
                   20,
                   12 + MediaQuery.paddingOf(context).bottom,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        key: const Key('welcomeLanguage'),
+                        style: quiet,
+                        onPressed: () =>
+                            ref.read(chosenLanguageProvider.notifier).state =
+                                l10n.localeName == 'bn' ? 'en' : 'bn',
+                        child: Text(l10n.languageSwitch),
+                      ),
+                    ),
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        padding: const EdgeInsets.symmetric(vertical: 20),
                         child: Center(
                           child: Image.asset(
                             'assets/brand/logo_mark.png',

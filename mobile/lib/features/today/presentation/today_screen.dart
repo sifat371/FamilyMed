@@ -203,7 +203,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final hasMedicine =
         next.isNotEmpty || picture.people.any((p) => p.doses.isNotEmpty);
     final note = _showLateNote && picture.moment != HomeMoment.due;
-    final calm = hasMedicine && !note && picture.moment == HomeMoment.calm;
+    final quiet = hasMedicine && !note && picture.moment == HomeMoment.calm;
+    // Nobody is looked after while the phone keeps reminders quiet.
+    final blocked = ref.watch(remindersBlockedProvider);
+    final calm = quiet && !blocked;
 
     return [
       _HomeSky(
@@ -222,6 +225,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 note,
                 hasMedicine,
                 picture.moment,
+                blocked,
                 picture.person?.group.memberId,
                 picture.lateDose?.id,
               )),
@@ -248,6 +252,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         dose: picture.lateDose!,
                         onAnswer: (taken) =>
                             _late(picture.lateDose!, wasTaken: taken),
+                      ),
+                      HomeMoment.calm when blocked => _Moment(
+                        key: const Key('homeBlocked'),
+                        title: l10n.remindersBlocked,
+                        child: FilledButton(
+                          key: const Key('turnOnReminders'),
+                          style: skyButtonStyle(),
+                          onPressed: () => turnOnReminders(ref),
+                          child: Text(l10n.turnOn),
+                        ),
                       ),
                       HomeMoment.calm => _Moment(
                         key: const Key('homeCalm'),
@@ -283,7 +297,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ],
         ],
       ),
-      const _RemindersBlocked(),
+      if (blocked && !quiet) const _RemindersBlocked(),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Column(
@@ -565,16 +579,12 @@ class _FirstMedicine extends StatelessWidget {
   }
 }
 
-/// Said only when the phone stops reminders; otherwise there is nothing to do.
+/// Said under a more urgent question; without one it is the question itself.
 class _RemindersBlocked extends ConsumerWidget {
   const _RemindersBlocked();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(reminderStatusProvider).valueOrNull;
-    if (status == null || status.notificationsEnabled) {
-      return const SizedBox.shrink();
-    }
     final l10n = AppLocalizations.of(context);
     return Container(
       key: const Key('remindersBlocked'),
@@ -619,38 +629,42 @@ class _PersonRow extends StatelessWidget {
         : person.doses.isNotEmpty
         ? l10n.rowDone
         : l10n.rowNothing;
-    return InkWell(
-      key: Key('person-${group.memberId}'),
-      onTap: () => context.push('/family/${group.memberId}'),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              FamilyMedAvatar(name: group.name, size: 40),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      group.name,
-                      style: text.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
+    return Semantics(
+      container: true,
+      button: true,
+      child: InkWell(
+        key: Key('person-${group.memberId}'),
+        onTap: () => context.push('/family/${group.memberId}'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                FamilyMedAvatar(name: group.name, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        group.name,
+                        style: text.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Text(status, style: text.bodySmall),
-                  ],
+                      Text(status, style: text.bodySmall),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              DoseDots(person),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: FamilyMedColors.textSecondary,
-              ),
-            ],
+                const SizedBox(width: 8),
+                DoseDots(person),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: FamilyMedColors.textSecondary,
+                ),
+              ],
+            ),
           ),
         ),
       ),

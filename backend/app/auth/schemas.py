@@ -12,12 +12,15 @@ from pydantic import (
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
+Language = Literal["en", "bn"]
 
 
 class RegisterRequest(BaseModel):
     name: Name
     email: EmailStr
     password: Password
+    # The language the person was already reading when they signed up.
+    preferred_language: Language = "en"
 
     @field_validator("email", mode="before")
     @classmethod
@@ -39,6 +42,11 @@ class GoogleSignInRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id_token: Annotated[str, StringConstraints(min_length=40, max_length=8192)]
+
+
+class GoogleLoginRequest(GoogleSignInRequest):
+    # Used only when this sign-in creates the account.
+    preferred_language: Language = "en"
 
 
 class RefreshRequest(BaseModel):
@@ -63,7 +71,7 @@ class UpdateAccountRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name
-    preferred_language: Literal["en", "bn"]
+    preferred_language: Language
 
 
 class DeleteAccountRequest(BaseModel):

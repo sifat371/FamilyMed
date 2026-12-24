@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:familymed/app/chosen_language.dart';
 import 'package:familymed/app/router.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/auth/auth_state.dart';
@@ -161,17 +162,16 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
       });
     });
 
+    final language =
+        ref.watch(authControllerProvider).user?.preferredLanguage ??
+        ref.watch(chosenLanguageProvider);
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       theme: FamilyMedTheme.light,
       locale:
           widget.locale ??
-          (ref.watch(authControllerProvider).user == null
-              ? null
-              : Locale(
-                  ref.watch(authControllerProvider).user!.preferredLanguage,
-                )),
+          (language == null ? null : Locale(language)),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,

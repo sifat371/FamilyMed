@@ -159,6 +159,13 @@ void main() {
             rank: 0,
             score: 0.8,
           ),
+          ExtractionCandidate(
+            id: 'c2',
+            name: 'Napa',
+            strength: '1000 mg',
+            rank: 1,
+            score: 0.8,
+          ),
         ],
       ),
     ]);
@@ -168,6 +175,11 @@ void main() {
 
     expect(find.byKey(const Key('question-name')), findsOneWidget);
     expect(_canStart(tester), isFalse);
+    expect(
+      find.byKey(const Key('name-Napa 1000 mg')),
+      findsNothing,
+      reason: 'the paper says 500 mg',
+    );
     await tester.tapKey('name-Napa 500 mg');
     expect(_canStart(tester), isTrue);
     await tester.tapKey('startReminders');

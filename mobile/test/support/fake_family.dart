@@ -712,10 +712,18 @@ class FakeAuth implements AuthRepository {
     required String name,
     required String email,
     required String password,
-  }) async => _session;
+    String? language,
+  }) async {
+    // As on the server: a new account keeps the language it was made in.
+    family.language = language ?? family.language;
+    return _session;
+  }
 
   @override
-  Future<AuthSession> googleSignIn({required String idToken}) async => _session;
+  Future<AuthSession> googleSignIn({
+    required String idToken,
+    String? language,
+  }) async => _session;
 
   @override
   Future<void> linkGoogle({required String idToken}) async {}
