@@ -19,7 +19,7 @@ If you choose to scan a prescription, the photo is stored on our server with the
 We process this information to authenticate accounts, organize medication-care records, display dose history, and schedule relevant reminders. We do not claim to diagnose illness, recommend doses, or independently prescribe medication. The app is not medical advice.
 
 ## Reminders and phone permissions
-Notifications let reminders appear. Exact alarms let them arrive at the chosen minute; if you do not allow exact alarms, reminders still arrive with a small delay. The Me screen shows both states. Notifications hide medicine and family names on the lock screen.
+Notifications let reminders appear. Exact alarms let them arrive at the chosen minute; if you do not allow exact alarms, reminders still arrive but may be up to an hour late. The home screen says so when either one is off. Notifications hide medicine and family names on the lock screen.
 
 ## Medicine suggestions
 Typing a medicine name can show suggestions from our medicine list. Suggestions are sent to our server as the text you typed. They are never saved as your medicine until you confirm them.
@@ -37,7 +37,7 @@ Android-to-production-API communication must use HTTPS. Password hashes and acce
 The Android app may ask permission to deliver medication notifications and schedule alarms. These permissions support medication reminders, and users may change permissions through Android settings.
 
 ## Account deletion
-You can delete your account from the Me screen in the app, or by using the web page at /account-deletion on our service.
+You can delete your account in the app under your picture, Privacy and about, or by using the web page at /account-deletion on our service.
 
 ## Retention and account deletion
 **MUST CONFIRM BEFORE PUBLICATION:** State how long account and family-care records, server backups, operational logs, and local mobile caches remain. Provide both an accessible in-app account-deletion path and a publicly available web resource for users who have uninstalled the app. Respond to authenticated deletion requests and ensure associated data is deleted or disclose legally necessary retention.

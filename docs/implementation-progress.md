@@ -78,3 +78,27 @@ Not verified: a real phone, camera capture, real or handwritten prescriptions, c
 **Checks:** backend 306 passed plus Ruff; mobile analyze clean, 351 passed. Release build on the Android 16 emulator: updated over the old version, all tabs in Bangla, "Mark all as taken" and Undo confirmed on the server.
 
 Still not verified: everything in the list above, and the 12-hour reminder top-up over real time.
+
+## 2026-12-25: one home screen and one-page setup (branch `feat/one-home-redesign`)
+The owner asked for the app to be reimagined and approved a prototype. This replaces the four tabs and the older setup, review, routine and dose screens described above.
+
+**Flow**
+- Setup: photo (or a typed name), one page to check every line, "Start reminders". Only unclear lines ask a question. Pressing Start confirms every medicine on the page; nothing is confirmed or marked taken by itself.
+- Home shows one thing at a time: what is due, a question about a late dose, or "Everyone is looked after". If the phone blocks reminders, or may ring them up to an hour late, home says so with a button.
+- Person page: seven days, today's times, medicines. The medicine sheet holds answers, times, amount, days, pause and "Doctor stopped it".
+- Account, language, reminder help and privacy sit behind the picture at the top. There are no backup or sync settings.
+
+**Server:** sign-up accepts `preferred_language` (new accounts were always English before). A medicine without a routine can be ended. No migration.
+
+**Checked**
+- Mobile analyze clean, 243 passed, 1 opt-in live test skipped. Backend Ruff clean, 309 passed.
+- 21 screens drawn in both languages, normal and 360 x 640 at 1.5x text (`flutter test tool/render_screens_test.dart`).
+- Android 16 emulator, debug build, real local server: sign-up, printed sample photo, the name and weekday questions, start, both refusals of notifications and the way back from settings, on-time alarms, Bangla, a reminder at the exact minute, answering it, repeats cancelled.
+
+A signed release build ran the Bangla sign-up, scan and start on the same emulator without errors.
+
+**Not verified:** a real phone, camera capture, handwritten prescriptions, Google sign-in, the hosted server.
+
+**Not built:** sharing a family or alerting relatives, a simple screen for the parent's own phone, refill reminders, a copy of my data. The first two need the hosted server.
+
+**Known limit:** a dose shortly before midnight counts as missed at midnight.

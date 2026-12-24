@@ -15,7 +15,7 @@
 - The policy also says not to use the permission for non-critical features that do not directly contribute to the app's main purpose.
 - The Android developer docs state that `USE_EXACT_ALARM` is granted on install, and that apps may not publish with it unless they qualify under the policy.
 
-**Decision.** Keep `SCHEDULE_EXACT_ALARM`. The app asks for it, explains its state on the Me screen, and links to the system page.
+**Decision.** Keep `SCHEDULE_EXACT_ALARM`. The app asks for it, says on the home screen when it is off, and links to the system page.
 - On Android 14 and later it is denied by default for most new installs, so the user must grant it.
 - If the user refuses, the app uses inexact alarms (Android may hold them back for up to an hour), keeps reminders working, and reports the state honestly.
 

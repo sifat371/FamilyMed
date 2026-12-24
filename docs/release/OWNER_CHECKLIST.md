@@ -37,7 +37,7 @@ Do these in order. Nothing here can be done by the app or the repository.
 8. Send the invitation text from `CLOSED_TESTING_GUIDE.md`.
 
 ## 6. Decisions only you can make
-- **Medicine data rights (decision required).** The medicine suggestions and the attribution in the app come from the HuggingFace dataset `ArnobBot/Medicine-Dataset-of-Bangladesh`. Its uploader labels it MIT. The upstream rights were **not independently verified**. Confirm the licence and whether the attribution wording (en and bn, in the Me screen's `ctMedicineDataNote`) is acceptable before public release. If the rights are unclear, remove the suggestions list.
+- **Medicine data rights (decision required).** The medicine suggestions and the attribution in the app come from the HuggingFace dataset `ArnobBot/Medicine-Dataset-of-Bangladesh`. Its uploader labels it MIT. The upstream rights were **not independently verified**. Confirm the licence and whether the attribution wording (en and bn, on the Privacy and about page, `ctMedicineDataNote`) is acceptable before public release. If the rights are unclear, remove the suggestions list.
 - The public privacy contact and retention period for the privacy policy.
 - Whether AI cloud reading is enabled and whether an Anthropic key is configured.
 

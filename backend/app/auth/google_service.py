@@ -28,7 +28,7 @@ async def google_sign_in(
                         409,
                         "ACCOUNT_LINK_REQUIRED",
                         "This email is already registered. Sign in with your password "
-                        "and link Google in Me.",
+                        "and link Google under Privacy and about.",
                     )
                 user = User(
                     name=identity.name,
