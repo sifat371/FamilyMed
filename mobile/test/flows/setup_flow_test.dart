@@ -109,7 +109,8 @@ void main() {
     ]);
     await app.pump(tester);
 
-    expect(app.path, '/add', reason: 'a new user starts with the photo');
+    expect(app.path, '/today', reason: 'a new user starts at home');
+    await tester.tapKey('addFirstMedicine');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.text('Is this right?'), findsOneWidget);
@@ -132,7 +133,7 @@ void main() {
 
   testWidgets('without a person the photo waits, and says why', (tester) async {
     final app = _app([extraction()]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('takePhoto');
     expect(app.picker.captureCalls, 0);
     expect(app.path, '/add');
@@ -169,7 +170,7 @@ void main() {
         ],
       ),
     ]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
 
@@ -193,7 +194,7 @@ void main() {
     final app = _app([
       extraction(confidence: 'unreadable', readName: null, rawText: 'T~b x#'),
     ]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.textContaining('T~b x#'), findsOneWidget);
@@ -207,7 +208,7 @@ void main() {
     final app = _app([
       extraction(readName: 'Alendronate', rawInstruction: '1 tab weekly'),
     ]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.byKey(const Key('question-days')), findsOneWidget);
@@ -255,7 +256,7 @@ void main() {
         ),
       ];
     final app = _app(const [], family: family);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-father');
     await tester.tapKey('typeName');
     await tester.enterText(find.byKey(const Key('medicineNameField')), 'Nap');
@@ -282,7 +283,7 @@ void main() {
   ) async {
     final app = _app([extraction()]);
     app.prescriptions.uploadErrors.add(_offline);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.byKey(const Key('readProblem')), findsOneWidget);
@@ -294,11 +295,61 @@ void main() {
     expect(app.family.members, hasLength(1));
   });
 
+  testWidgets('an eye drop among tablets says what it is', (tester) async {
+    final app = _app([
+      extraction(
+        confidence: 'unsure',
+        readName: 'Filmet So',
+        readStrength: null,
+        candidates: const [
+          ExtractionCandidate(
+            id: 'c1',
+            name: 'Filmet',
+            strength: '500 mg',
+            dosageForm: 'Tablet',
+            rank: 0,
+            score: 95,
+          ),
+          ExtractionCandidate(
+            id: 'c2',
+            name: 'Filmet',
+            strength: '0.50%',
+            dosageForm: 'Ophthalmic Solution',
+            rank: 1,
+            score: 95,
+          ),
+        ],
+      ),
+    ]);
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    expect(find.text('Filmet 500 mg · Tablet'), findsOneWidget);
+    expect(find.text('Filmet 0.50% · Ophthalmic Solution'), findsOneWidget);
+  });
+
+  testWidgets('a photo without readable names leads to typing them', (
+    tester,
+  ) async {
+    final app = _app(const []);
+    await app.pump(tester);
+    await tester.tapKey('addFirstMedicine');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    final type = find.byKey(const Key('typeName'));
+    expect(tester.widget(type), isA<FilledButton>());
+    expect(find.byKey(const Key('retake')), findsOneWidget);
+    expect(find.byKey(const Key('readAgain')), findsNothing);
+
+    await tester.tapKey('closeAdd');
+    expect(app.path, '/today');
+  });
+
   testWidgets('an unread photo offers a new one, and the cloud only if asked', (
     tester,
   ) async {
     final app = _app(const [], cloud: true);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(app.prescriptions.extractCalls.single.cloudConsent, isFalse);
@@ -317,7 +368,7 @@ void main() {
     app.picker.captureError = const PrescriptionPickException(
       PickFailure.cameraPermission,
     );
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.byKey(const Key('addError')), findsOneWidget);
@@ -331,7 +382,7 @@ void main() {
       extraction(),
     ], picker: FakeImagePicker(lostPath: photoPath));
     app.family.addMember('Amma');
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     expect(app.path, '/add');
     await tester.tapKey('useKeptPhoto');
     expect(app.prescriptions.uploadCreationIds, isEmpty);
@@ -347,7 +398,7 @@ void main() {
       extraction(),
       extraction(id: 'ext-2', position: 1, readName: 'Seclo'),
     ]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     app.prescriptions.confirmErrors.add(_offline);
@@ -373,7 +424,7 @@ void main() {
     final gate = Completer<void>();
     final app = _app([extraction()]);
     app.prescriptions.extractGate = gate.future;
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tap(find.byKey(const Key('takePhoto')));
     await tester.pump(const Duration(milliseconds: 500));
@@ -407,7 +458,7 @@ void main() {
     final gate = Completer<void>();
     final app = _app([extraction()]);
     app.prescriptions.confirmGate = gate.future;
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     await tester.tap(_start());

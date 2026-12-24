@@ -134,7 +134,7 @@ async def _replace_unconfirmed_extractions(
     )
     position = int(next_position) + 1
     for item in items:
-        match = await match_medicine(session, item.read_name, item.read_strength)
+        match = await match_medicine(session, item.read_name, item.read_strength, item.read_form)
         extraction = PrescriptionExtraction(
             id=uuid4(),
             prescription_id=prescription.id,

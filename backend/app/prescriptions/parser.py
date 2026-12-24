@@ -35,6 +35,14 @@ _FORM_TOKEN = re.compile(
     r"ড্রপ|মলম|জেল)(?:[.,:;]+|$)(?P<rest>.*)$",
     re.IGNORECASE,
 )
+# A handwritten "Tab." is often read as "Tal" or "Talo". Only at the start of a line, with
+# its mark, and before a word: "Tk." and "Tel." must never match.
+_MISREAD_TAB = re.compile(
+    r"^[\s.•·\-*]*t[ao](?:b|l|h|k|lb|lo|bo|ls|bs)\s*[.·•:]+\s*(?=[A-Za-z]{3})", re.IGNORECASE
+)
+# Forms printed after the name: "Ticamet-F HFA Inhaler", "Flunaz Nasal Spray".
+_TRAILING_FORM = re.compile(r"^(?:(?P<inhaler>inha[a-z]{1,2}er)|(?P<spray>spray))s?[.,:]*$", re.I)
+_FORM_QUALIFIERS = frozenset({"hfa", "cfc", "nasal", "oral", "metered", "dose"})
 _RX = re.compile(r"^(?:rx|℞)[.:]?$", re.IGNORECASE)
 _LIST_MARK = re.compile(r"^(?:\(?\d{1,2}[.)।:]?\)?|[•·\-*])$")
 _MERGED_NUMBER = re.compile(r"\s+(?=\(?\d{1,2}[.)]\s*[A-Za-z\u0980-\u09FF])")
@@ -479,6 +487,63 @@ def _without_list_mark(tokens: list[str]) -> list[str]:
 # ----------------------------------------------------------------- start parsing
 
 
+def _trailing_form_start(tokens: list[str]) -> _Start | None:
+    """A name followed by its form. A choice like "(125/250)" stays an instruction, because
+    which one the doctor ticked cannot be read."""
+    for index, token in enumerate(tokens[:6]):
+        match = _TRAILING_FORM.match(token)
+        if match is None:
+            continue
+        head = tokens[:index]
+        qualifiers: set[str] = set()
+        while head and _comparable(head[-1]).strip(".") in _FORM_QUALIFIERS:
+            qualifiers.add(_comparable(head.pop()).strip("."))
+        strength = _strength_at(tokens, index + 1) if index + 1 < len(tokens) else None
+        after = strength[0] if strength else index + 1
+        words = [_comparable(word).strip(".") for word in head]
+        if (
+            not 1 <= len(words) <= 3
+            or _letter_count(words[0]) < 4
+            or not all(_LETTER.search(word) for word in words)
+            or any(word in _INSTRUCTION_WORDS | _NOT_A_BRAND for word in words)
+        ):
+            return None
+        form = "Inhaler" if match.group("inhaler") else "Spray"
+        if form == "Spray" and "nasal" in qualifiers:
+            form = "Nasal Spray"
+        return _Start(
+            form=form,
+            name=" ".join(word.strip(",;:|") for word in head),
+            strength=strength[1] if strength else None,
+            instruction=tokens[after:],
+        )
+    return None
+
+
+_NOT_A_BRAND = frozenset(
+    {
+        "your",
+        "this",
+        "same",
+        "steam",
+        "using",
+        "inhale",
+        "through",
+        "spacer",
+        "continue",
+        "stop",
+        "shake",
+        "demonstrate",
+        "technique",
+        "avoid",
+        "check",
+        "salt",
+        "water",
+        "saline",
+    }
+)
+
+
 @dataclass
 class _Start:
     form: str | None
@@ -596,7 +661,7 @@ def _build(tokens: list[str], raw: str) -> ParsedMedicine | None:
     for candidate, numbered in attempts:
         if not has_form and _is_label_line(" ".join(candidate)):
             return None
-        start = _try_start(candidate, numbered)
+        start = _trailing_form_start(candidate) or _try_start(candidate, numbered)
         if start is not None:
             medicine = ParsedMedicine(raw_text=raw)
             medicine.read_name = start.name
@@ -712,7 +777,7 @@ def parse_prescription_text(text: str) -> list[ParsedMedicine]:
             for piece in _split_segments(raw_line)
             for part in _split_merged(piece.split(" "))
         ):
-            tokens = segment.split(" ")
+            tokens = _MISREAD_TAB.sub("Tab. ", segment).split(" ")
             started = _build(tokens, segment)
             if started is not None:
                 if len(items) >= MAX_MEDICINES:

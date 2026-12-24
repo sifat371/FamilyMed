@@ -41,8 +41,6 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    expect(app.path, '/home');
-    await tester.pump(const Duration(seconds: 6));
     await tester.pump(const Duration(seconds: 1));
     expect(app.path, '/today');
   });
@@ -147,6 +145,16 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('remindersLate')), findsNothing);
+  });
+
+  testWidgets('a new home explains itself and warns of nothing', (
+    tester,
+  ) async {
+    app.family.notificationsAllowed = false;
+    await app.pump(tester);
+    expect(find.byKey(const Key('addFirstMedicine')), findsOneWidget);
+    expect(find.byKey(const Key('howItWorks')), findsOneWidget);
+    expect(find.byKey(const Key('remindersBlocked')), findsNothing);
   });
 
   testWidgets('a due dose comes before blocked reminders', (tester) async {

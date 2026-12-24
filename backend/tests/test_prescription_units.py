@@ -347,3 +347,33 @@ async def test_connection_failures_map_to_extraction_error():
     extractor, _ = _extractor(responder)
     with pytest.raises(CloudExtractionError):
         await extractor.extract(b"\xff\xd8\xff fake jpeg")
+
+
+def test_a_misread_name_still_gets_suggestions_but_is_never_likely():
+    rows = [
+        _row("Losectil", "Omeprazole", "20 mg"),
+        _row("Losectil", "Omeprazole", "5 mg"),
+        _row("Colimex", "Dicycloverine", "20 mg"),
+    ]
+    result = rank_candidates("Lose clil 20", None, rows)
+    assert (result.candidates[0].name, result.candidates[0].strength) == ("Losectil", "20 mg")
+    assert result.confidence == "unsure"
+
+
+def test_the_read_form_orders_equal_names():
+    rows = [
+        _row("Azmasol", "Salbutamol", "2 mg/5 ml", "Syrup"),
+        _row("Azmasol", "Salbutamol", "100 mcg/puff", "Inhaler"),
+    ]
+    result = rank_candidates("Azmasol", None, rows, "Inhaler")
+    assert result.candidates[0].dosage_form == "Inhaler"
+
+
+def test_a_short_brand_inside_a_longer_word_is_not_suggested():
+    rows = [
+        _row("Azmo", "Example", "1 gm"),
+        _row("Mosol", "Example", "4 mg"),
+        _row("Azmasol", "Salbutamol", "100 mcg/puff", "Inhaler"),
+    ]
+    result = rank_candidates("Azmosol", None, rows, "Inhaler")
+    assert [candidate.name for candidate in result.candidates] == ["Azmasol"]

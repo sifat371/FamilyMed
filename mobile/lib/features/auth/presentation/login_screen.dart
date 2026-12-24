@@ -1,6 +1,7 @@
 import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/features/auth/presentation/auth_error_text.dart';
+import 'package:familymed/features/auth/presentation/google_button.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,6 +140,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         )
                       : Text(l10n.signIn),
                 ),
+                GoogleButton(enabled: !_submitting),
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: _submitting

@@ -426,10 +426,16 @@ class _Question extends ConsumerWidget {
       (item) => written.isNotEmpty && plain(item.strength) == written,
     );
     final likely = sameStrength.isEmpty ? extraction.candidates : sameStrength;
+    final shown = likely.take(3);
+    // An eye drop next to tablets of the same name must say what it is.
+    final mixed = shown.map((item) => item.dosageForm).toSet().length > 1;
+    String kind(String? form) => mixed && form != null ? ' · $form' : '';
     return [
-      for (final item in likely.take(3))
+      for (final item in shown)
         (
-          label: nameWithStrength(item.name, item.strength),
+          label:
+              nameWithStrength(item.name, item.strength) +
+              kind(item.dosageForm),
           name: item.name,
           strength: item.strength,
           form: item.dosageForm,

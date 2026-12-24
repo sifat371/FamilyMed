@@ -103,24 +103,25 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                       TextButton(
                         key: const Key('welcomeEmail'),
                         style: quiet,
-                        onPressed: _busy ? null : () => context.push('/login'),
+                        onPressed: _busy
+                            ? null
+                            : () => context.push('/register'),
                         child: Text(l10n.useEmail),
                       ),
-                    ] else ...[
+                    ] else
                       FilledButton(
                         key: const Key('welcomeStart'),
                         style: skyButtonStyle(),
                         onPressed: () => context.push('/register'),
                         child: Text(l10n.getStarted),
                       ),
-                      const SizedBox(height: 6),
-                      TextButton(
-                        key: const Key('welcomeLogin'),
-                        style: quiet,
-                        onPressed: () => context.push('/login'),
-                        child: Text(l10n.alreadyHaveAccount),
-                      ),
-                    ],
+                    const SizedBox(height: 6),
+                    TextButton(
+                      key: const Key('welcomeLogin'),
+                      style: quiet,
+                      onPressed: _busy ? null : () => context.push('/login'),
+                      child: Text(l10n.alreadyHaveAccount),
+                    ),
                   ],
                 ),
               ),

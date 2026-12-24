@@ -207,6 +207,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     // Nobody is looked after while the phone keeps reminders quiet.
     final blocked = ref.watch(remindersBlockedProvider);
     final calm = quiet && !blocked;
+    // Nothing to remind about yet: no warnings, only how it works.
+    final brandNew = !hasMedicine && picture.people.isEmpty;
 
     return [
       _HomeSky(
@@ -297,7 +299,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ],
         ],
       ),
-      if (blocked && !quiet)
+      if (brandNew)
+        const _HowItWorks()
+      else if (blocked && !quiet)
         _ReminderProblem(
           key: const Key('remindersBlocked'),
           text: l10n.remindersBlocked,
@@ -574,11 +578,15 @@ class _FirstMedicine extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l10n.homeEmptyBody,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: Colors.white),
+          Padding(
+            // Leaves room for the sun.
+            padding: const EdgeInsetsDirectional.only(end: 60),
+            child: Text(
+              l10n.homeEmptyBody,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(color: Colors.white),
+            ),
           ),
           const SizedBox(height: 14),
           FilledButton(
@@ -587,6 +595,44 @@ class _FirstMedicine extends StatelessWidget {
             onPressed: onAdd,
             child: Text(l10n.addMedicine),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The whole app in three lines, until the first medicine is there.
+class _HowItWorks extends StatelessWidget {
+  const _HowItWorks();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      key: const Key('howItWorks'),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: Column(
+        children: [
+          for (final (icon, line) in [
+            (Icons.photo_camera_outlined, l10n.howAdd),
+            (Icons.fact_check_outlined, l10n.howCheck),
+            (Icons.notifications_active_outlined, l10n.howRemind),
+          ])
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Icon(icon, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      line,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
