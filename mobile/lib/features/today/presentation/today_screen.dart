@@ -1,21 +1,36 @@
 import 'dart:async';
 
+import 'package:familymed/core/auth/auth_controller.dart';
+import 'package:familymed/core/notifications/notification_providers.dart';
+import 'package:familymed/core/notifications/reminder_coordinator.dart';
+import 'package:familymed/core/notifications/reminder_plan.dart'
+    show notificationSnooze;
 import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/time/local_time_format.dart';
 import 'package:familymed/core/widgets/familymed_ui.dart';
-import 'package:familymed/features/doses/data/dose_repository.dart';
+import 'package:familymed/core/widgets/medicine_mark.dart';
+import 'package:familymed/core/widgets/sheet.dart';
+import 'package:familymed/core/widgets/sky.dart';
+import 'package:familymed/features/account/presentation/account_sheet.dart';
+import 'package:familymed/features/doses/data/dose_answers.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
+import 'package:familymed/features/today/domain/home_picture.dart';
 import 'package:familymed/features/today/domain/today_member_group.dart';
-import 'package:familymed/features/today/presentation/dose_card.dart';
+import 'package:familymed/features/today/presentation/dose_dots.dart';
+import 'package:familymed/features/today/presentation/dose_text.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+/// The home screen. It asks for one thing at a time, then shows the family.
 class TodayScreen extends ConsumerStatefulWidget {
-  const TodayScreen({super.key});
+  const TodayScreen({super.key, this.focusDoseId});
+
+  /// The dose of a tapped reminder. Its person comes first.
+  final String? focusDoseId;
 
   @override
   ConsumerState<TodayScreen> createState() => _TodayScreenState();
@@ -23,9 +38,10 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   Timer? _refreshTimer;
+  final _scroll = ScrollController();
 
-  /// Shown as taken at once, while the answer is saved and sent.
-  final Set<String> _justTaken = {};
+  /// Shown once after "No": what to do about a dose nobody took.
+  bool _showLateNote = false;
 
   @override
   void initState() {
@@ -38,443 +54,642 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _take(List<DoseProjection> doses) async {
-    final ids = [for (final dose in doses) dose.id];
+  Future<void> _answer(
+    Future<bool> Function(DoseAnswers answers) save,
+    String notice, {
+    List<DoseProjection> undo = const [],
+  }) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final repository = ref.read(doseRepositoryProvider);
-    setState(() => _justTaken.addAll(ids));
+    final answers = ref.read(doseAnswersProvider.notifier);
     unawaited(HapticFeedback.mediumImpact());
+    // What comes next is at the top, and may be shorter than before.
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(l10n.markedTakenNotice),
-          duration: const Duration(seconds: 6),
+          content: Text(notice),
+          duration: const Duration(seconds: 5),
           persist: false,
-          action: SnackBarAction(
-            label: l10n.undo,
-            onPressed: () => unawaited(_undo(repository, ids, messenger)),
-          ),
+          action: undo.isEmpty
+              ? null
+              : SnackBarAction(
+                  label: l10n.undo,
+                  onPressed: () async {
+                    if (mounted) setState(() => _showLateNote = false);
+                    if (await answers.undo(undo)) return;
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(l10n.undoFailed)),
+                    );
+                  },
+                ),
         ),
       );
-    try {
-      await repository.markAllTaken(ids, occurredAt: DateTime.now().toUtc());
-    } on Object {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.networkError)));
-    }
-    await _settle(ids);
+    if (await save(answers)) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.networkError)));
   }
 
-  Future<void> _undo(
-    DoseRepository repository,
-    List<String> ids,
-    ScaffoldMessengerState messenger,
-  ) async {
-    final failed = AppLocalizations.of(context).undoFailed;
-    setState(() => _justTaken.removeAll(ids));
-    try {
-      await repository.reopen(ids, occurredAt: DateTime.now().toUtc());
-    } on Object {
-      messenger.showSnackBar(SnackBar(content: Text(failed)));
-    }
-    await _settle(ids);
+  void _taken(List<DoseProjection> doses) => unawaited(
+    _answer(
+      (answers) => answers.taken(doses),
+      AppLocalizations.of(context).savedNotice,
+      undo: doses,
+    ),
+  );
+
+  void _snooze(List<DoseProjection> doses) {
+    final time = formatShortInstant(
+      context,
+      DateTime.now().add(notificationSnooze),
+      doses.first.timezone,
+    );
+    unawaited(
+      _answer(
+        (answers) => answers.snooze(doses),
+        AppLocalizations.of(context).snoozedNotice(time),
+      ),
+    );
   }
 
-  /// Hands over from the immediate picture to the saved one.
-  Future<void> _settle(List<String> ids) async {
-    if (!mounted) return;
+  void _late(DoseProjection dose, {required bool wasTaken}) {
+    setState(() => _showLateNote = !wasTaken);
+    unawaited(
+      _answer(
+        (answers) => wasTaken
+            ? answers.taken([dose], atScheduledTime: true)
+            : answers.notTaken(dose),
+        AppLocalizations.of(context).savedNotice,
+        undo: [dose],
+      ),
+    );
+  }
+
+  Future<void> _refresh() async {
     ref.invalidate(todayProvider);
     try {
       await ref.read(todayProvider.future);
     } on Object {
-      // The screen already offers a retry.
+      // The screen shows a retry.
     }
-    if (mounted) setState(() => _justTaken.removeAll(ids));
   }
 
   @override
   Widget build(BuildContext context) {
     final today = ref.watch(todayProvider);
-    return Scaffold(
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(todayProvider);
-            await ref.read(todayProvider.future);
-          },
-          child: today.when(
-            loading: () => ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                SizedBox(height: 280),
-                Center(child: CircularProgressIndicator()),
-              ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.only(
+              bottom: 24 + MediaQuery.paddingOf(context).bottom,
             ),
-            error: (_, _) => ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                const SizedBox(height: 120),
+            children: today.when(
+              skipLoadingOnRefresh: true,
+              loading: () => [
+                const _HomeSky(calm: true, children: [SizedBox(height: 90)]),
+                const SizedBox(height: 80),
+                const Center(child: CircularProgressIndicator()),
+              ],
+              error: (_, _) => [
+                const _HomeSky(calm: true, children: [SizedBox(height: 90)]),
+                const SizedBox(height: 40),
                 FamilyMedLoadError(
                   onRetry: () => ref.invalidate(todayProvider),
                 ),
               ],
+              data: _home,
             ),
-            data: _day,
           ),
         ),
       ),
     );
   }
 
-  Widget _day(TodayLoadResult result) {
+  List<Widget> _home(TodayLoadResult result) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final now = DateTime.now();
-    final members = [
-      for (final group in result.groups) _MemberDay(group, now, _justTaken),
-    ];
-    final due = members.where((member) => member.due.isNotEmpty).toList();
-    final next = [for (final member in members) ...member.later]
-      ..sort((a, b) => a.effectiveReminderAt.compareTo(b.effectiveReminderAt));
+    final answers = ref.watch(doseAnswersProvider);
+    final picture = HomePicture.of([
+      for (final group in result.groups)
+        PersonDay(group, now: now, answers: answers),
+    ], focusDoseId: widget.focusDoseId);
+    final saved = ref.watch(savedRemindersProvider).valueOrNull ?? const [];
+    final next = upcomingDoses(
+      [
+        for (final person in picture.people) ...person.later,
+        ...saved,
+      ].where((dose) => !answers.containsKey(dose.id)),
+      now: now,
+    );
+    final names = {
+      for (final person in picture.people)
+        person.group.memberId: person.group.name,
+    };
+    String nameOf(DoseProjection dose) =>
+        names[dose.familyMemberId] ?? dose.familyMemberName ?? '';
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    greetingForTime(l10n, now),
-                    key: const Key('todayGreeting'),
-                    style: text.headlineMedium,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    MaterialLocalizations.of(context).formatFullDate(now),
-                    key: const Key('todayDateLine'),
-                    style: text.bodyMedium?.copyWith(
-                      color: FamilyMedColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+    final hasMedicine =
+        next.isNotEmpty || picture.people.any((p) => p.doses.isNotEmpty);
+    final note = _showLateNote && picture.moment != HomeMoment.due;
+    final calm = hasMedicine && !note && picture.moment == HomeMoment.calm;
+
+    return [
+      _HomeSky(
+        calm: calm,
+        children: [
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 250),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topLeft,
+              children: [...previous, ?current],
             ),
-            const SizedBox(width: 12),
-            FamilyMedPill(label: l10n.familyCare),
+            child: Semantics(
+              key: ValueKey((
+                note,
+                hasMedicine,
+                picture.moment,
+                picture.person?.group.memberId,
+                picture.lateDose?.id,
+              )),
+              liveRegion: true,
+              container: true,
+              explicitChildNodes: true,
+              child: !hasMedicine
+                  ? _FirstMedicine(onAdd: () => context.push('/add'))
+                  : note
+                  ? _LateNote(
+                      onDone: () {
+                        if (_scroll.hasClients) _scroll.jumpTo(0);
+                        setState(() => _showLateNote = false);
+                      },
+                    )
+                  : switch (picture.moment) {
+                      HomeMoment.due => _Due(
+                        person: picture.person!,
+                        onTaken: _taken,
+                        onSnooze: _snooze,
+                      ),
+                      HomeMoment.late => _Late(
+                        person: picture.person!,
+                        dose: picture.lateDose!,
+                        onAnswer: (taken) =>
+                            _late(picture.lateDose!, wasTaken: taken),
+                      ),
+                      HomeMoment.calm => _Moment(
+                        key: const Key('homeCalm'),
+                        title: picture.anyMissed
+                            ? l10n.homeCalmMissed
+                            : l10n.homeCalm,
+                        child: next.isEmpty
+                            ? null
+                            : Text(
+                                l10n.homeNext(
+                                  nameOf(next.first.first),
+                                  upcomingWhen(
+                                    context,
+                                    next.first.first,
+                                    now: now,
+                                  ),
+                                ),
+                                style: text.bodyLarge?.copyWith(
+                                  color: Colors.white,
+                                ),
+                              ),
+                      ),
+                    },
+            ),
+          ),
+          if (result.isOffline) ...[
+            const SizedBox(height: 12),
+            Text(
+              l10n.offlineNotice,
+              key: const Key('offlineNotice'),
+              style: text.bodySmall?.copyWith(color: Colors.white),
+            ),
+          ],
+        ],
+      ),
+      const _RemindersBlocked(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (picture.people.isNotEmpty) ...[
+              SectionHeader(
+                title: l10n.familyTab,
+                action: l10n.addMedicine,
+                actionKey: const Key('homeAddMedicine'),
+                onAction: () => context.push('/add'),
+              ),
+              for (final (index, person) in picture.people.indexed) ...[
+                if (index > 0) const Divider(height: 1),
+                _PersonRow(person: person),
+              ],
+            ],
+            if (next.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(l10n.comingUp, style: text.titleMedium),
+              const SizedBox(height: 8),
+              for (final group in next)
+                _UpcomingRow(
+                  when: upcomingWhen(context, group.first, now: now),
+                  name: nameOf(group.first),
+                  what: group.doses.length == 1
+                      ? doseMedicineName(group.first)
+                      : l10n.medicineCount(group.doses.length),
+                ),
+            ],
           ],
         ),
-        const SizedBox(height: 20),
-        if (result.isOffline) ...[
-          _Notice(
-            icon: Icons.cloud_off_outlined,
-            color: FamilyMedColors.surface,
-            title: l10n.offlineSavedDoses,
-          ),
-          const SizedBox(height: 14),
-        ],
-        if (result.groups.isEmpty)
-          const _EmptyDay()
-        else ...[
-          for (final member in due) ...[
-            _DueCard(member: member, onTaken: _take),
-            const SizedBox(height: 14),
-          ],
-          if (due.isEmpty && next.isNotEmpty) ...[
-            _Notice(
-              key: const Key('nextDose'),
-              icon: Icons.schedule_rounded,
-              title: l10n.nextDose(
-                formatInstantInTimezone12h(
-                  context,
-                  next.first.effectiveReminderAt,
-                  next.first.timezone,
-                ),
-                next.first.familyMemberName ??
-                    members
-                        .firstWhere((m) => m.later.contains(next.first))
-                        .group
-                        .name,
-              ),
-            ),
-            const SizedBox(height: 14),
-          ] else if (due.isEmpty && members.any((m) => m.total > 0)) ...[
-            _Notice(
-              key: const Key('allDone'),
-              icon: Icons.task_alt_rounded,
-              color: FamilyMedColors.successSoft,
-              foreground: FamilyMedColors.success,
-              title: l10n.allDoneToday,
-              body: l10n.allDoneTodayBody,
-            ),
-            const SizedBox(height: 14),
-          ],
-          Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 12),
-            child: Text(l10n.todaysCare, style: text.titleMedium),
-          ),
-          for (final member in members) ...[
-            _MemberCard(member: member),
-            const SizedBox(height: 14),
-          ],
-        ],
-      ],
-    );
+      ),
+    ];
   }
 }
 
-/// One person's doses, sorted by what they need from the reader.
-class _MemberDay {
-  _MemberDay(this.group, DateTime now, Set<String> justTaken) {
-    for (final dose in group.doses) {
-      final status = justTaken.contains(dose.id) ? 'taken' : dose.statusAt(now);
-      switch (status) {
-        case 'taken':
-          taken.add(dose);
-        case 'skipped' || 'missed':
-          unusual.add(dose);
-        case 'pending' when !(dose.snoozedUntil?.isAfter(now) ?? false):
-          due.add(dose);
-        default:
-          later.add(dose);
-      }
-    }
-  }
+class _HomeSky extends ConsumerWidget {
+  const _HomeSky({required this.calm, required this.children});
 
-  final TodayMemberGroup group;
-  final List<DoseProjection> taken = [];
-  final List<DoseProjection> unusual = [];
-  final List<DoseProjection> due = [];
-  final List<DoseProjection> later = [];
-
-  int get total => group.doses.length;
-}
-
-/// What needs an answer right now, above everything else.
-class _DueCard extends StatelessWidget {
-  const _DueCard({required this.member, required this.onTaken});
-
-  final _MemberDay member;
-  final ValueChanged<List<DoseProjection>> onTaken;
+  final bool calm;
+  final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    final single = member.due.length == 1;
-    // The same medicine still open from an earlier time: one tap must not
-    // record several doses of it, so each one is answered on its own.
-    final repeated =
-        {for (final dose in member.due) dose.memberMedicationId}.length <
-        member.due.length;
-    return FamilyMedSoftCard(
-      key: Key('dueCard-${member.group.memberId}'),
-      color: FamilyMedColors.surface,
-      borderColor: FamilyMedColors.primary,
-      padding: const EdgeInsets.all(16),
+    final name = ref.watch(
+      authControllerProvider.select((auth) => auth.user?.name ?? ''),
+    );
+    return Sky(
+      calm: calm,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              FamilyMedAvatar(name: member.group.name),
+              Expanded(
+                child: Text(
+                  MaterialLocalizations.of(
+                    context,
+                  ).formatFullDate(DateTime.now()),
+                  key: const Key('todayDateLine'),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: Colors.white),
+                ),
+              ),
+              IconButton(
+                key: const Key('openAccount'),
+                tooltip: l10n.yourAccount,
+                onPressed: () => showAccountSheet(context),
+                icon: FamilyMedAvatar(name: name, size: 36),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _Moment extends StatelessWidget {
+  const _Moment({super.key, required this.title, this.child});
+
+  final String title;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        // Leaves room for the sun.
+        padding: const EdgeInsetsDirectional.only(end: 60),
+        child: Text(
+          title,
+          key: const Key('homeTitle'),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineMedium?.copyWith(color: Colors.white),
+        ),
+      ),
+      if (child != null) ...[const SizedBox(height: 12), child!],
+    ],
+  );
+}
+
+class _Due extends StatelessWidget {
+  const _Due({
+    required this.person,
+    required this.onTaken,
+    required this.onSnooze,
+  });
+
+  final PersonDay person;
+  final ValueChanged<List<DoseProjection>> onTaken;
+  final ValueChanged<List<DoseProjection>> onSnooze;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _Moment(
+      title: dueTitle(context, person),
+      child: Material(
+        color: FamilyMedColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Theme(
+          // Dark text again: this card is white on a sky with white text.
+          data: FamilyMedTheme.light,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final dose in person.due)
+                  MedicineLine(
+                    key: Key('due-${dose.id}'),
+                    name: doseMedicineName(dose),
+                    detail: doseInstruction(context, dose),
+                    onTap: () => context.push(
+                      '/family/${dose.familyMemberId}'
+                      '?medicine=${dose.memberMedicationId}',
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                ButtonPair(
+                  FilledButton(
+                    key: const Key('takeDue'),
+                    onPressed: () => onTaken(person.due),
+                    child: Text(
+                      person.due.length == 1
+                          ? l10n.takenButton
+                          : l10n.allTakenButton,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  FilledButton(
+                    key: const Key('snoozeDue'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: FamilyMedColors.primarySoft,
+                      foregroundColor: FamilyMedColors.textPrimary,
+                    ),
+                    onPressed: () => onSnooze(person.due),
+                    child: Text(l10n.snoozeShort, textAlign: TextAlign.center),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Late extends StatelessWidget {
+  const _Late({
+    required this.person,
+    required this.dose,
+    required this.onAnswer,
+  });
+
+  final PersonDay person;
+  final DoseProjection dose;
+  final ValueChanged<bool> onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _Moment(
+      title: lateQuestion(context, person, dose),
+      child: ButtonPair(
+        FilledButton(
+          key: const Key('lateYes'),
+          style: skyButtonStyle(),
+          onPressed: () => onAnswer(true),
+          child: Text(l10n.yes),
+        ),
+        FilledButton(
+          key: const Key('lateNo'),
+          style: skyButtonStyle(),
+          onPressed: () => onAnswer(false),
+          child: Text(l10n.no),
+        ),
+      ),
+    );
+  }
+}
+
+class _LateNote extends StatelessWidget {
+  const _LateNote({required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _Moment(
+      key: const Key('lateNote'),
+      title: l10n.lateNoteTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 60),
+            child: Text(
+              l10n.lateNoteBody,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(color: Colors.white),
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const Key('lateNoteOk'),
+            style: skyButtonStyle(),
+            onPressed: onDone,
+            child: Text(l10n.okLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FirstMedicine extends StatelessWidget {
+  const _FirstMedicine({required this.onAdd});
+
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _Moment(
+      key: const Key('homeEmpty'),
+      title: l10n.homeEmptyTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.homeEmptyBody,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: Colors.white),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            key: const Key('addFirstMedicine'),
+            style: skyButtonStyle(),
+            onPressed: onAdd,
+            child: Text(l10n.addMedicine),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Said only when the phone stops reminders; otherwise there is nothing to do.
+class _RemindersBlocked extends ConsumerWidget {
+  const _RemindersBlocked();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(reminderStatusProvider).valueOrNull;
+    if (status == null || status.notificationsEnabled) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      key: const Key('remindersBlocked'),
+      color: FamilyMedColors.warningSoft,
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(l10n.remindersBlocked)),
+          TextButton(
+            key: const Key('turnOnReminders'),
+            onPressed: () => turnOnReminders(ref),
+            child: Text(l10n.turnOn),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PersonRow extends StatelessWidget {
+  const _PersonRow({required this.person});
+
+  final PersonDay person;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final group = person.group;
+    final status = person.due.isNotEmpty
+        ? l10n.dueNow
+        : person.late_.isNotEmpty
+        ? l10n.rowQuestion
+        : person.later.isNotEmpty
+        ? l10n.rowNext(
+            formatShortInstant(
+              context,
+              person.later.first.effectiveReminderAt,
+              group.timezone,
+            ),
+          )
+        : person.doses.isNotEmpty
+        ? l10n.rowDone
+        : l10n.rowNothing;
+    return InkWell(
+      key: Key('person-${group.memberId}'),
+      onTap: () => context.push('/family/${group.memberId}'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              FamilyMedAvatar(name: group.name, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.dueNow,
-                      style: text.labelMedium?.copyWith(
-                        color: FamilyMedColors.primary,
+                      group.name,
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Text(member.group.name, style: text.titleLarge),
+                    Text(status, style: text.bodySmall),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          for (final dose in member.due) ...[
-            DoseCard(
-              dose: dose,
-              onTaken: single ? null : () => onTaken([dose]),
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (!repeated) ...[
-            const SizedBox(height: 2),
-            FilledButton.icon(
-              key: Key('takeDue-${member.group.memberId}'),
-              onPressed: () => onTaken(member.due),
-              icon: const Icon(Icons.check_rounded),
-              label: Text(single ? l10n.markAsTaken : l10n.allTaken),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _MemberCard extends StatelessWidget {
-  const _MemberCard({required this.member});
-
-  final _MemberDay member;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final blocks = <Widget>[
-      if (member.taken.isNotEmpty) TakenDoses(doses: member.taken),
-      for (final dose in [...member.unusual, ...member.later])
-        DoseCard(dose: dose),
-    ];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                FamilyMedAvatar(name: member.group.name, size: 36),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    member.group.name,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FamilyMedPill(
-                  label: l10n.markedTakenSummary(
-                    member.taken.length,
-                    member.total,
-                  ),
-                  backgroundColor: FamilyMedColors.successSoft,
-                  foregroundColor: FamilyMedColors.success,
-                ),
-              ],
-            ),
-            if (member.total > 0) ...[
-              const SizedBox(height: 12),
-              ExcludeSemantics(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(
-                    value: member.taken.length / member.total,
-                    minHeight: 6,
-                    color: FamilyMedColors.success,
-                    backgroundColor: FamilyMedColors.successSoft,
-                  ),
-                ),
+              const SizedBox(width: 8),
+              DoseDots(person),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: FamilyMedColors.textSecondary,
               ),
             ],
-            for (final block in blocks) ...[const SizedBox(height: 10), block],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Notice extends StatelessWidget {
-  const _Notice({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.body,
-    this.color = FamilyMedColors.primarySoft,
-    this.foreground = FamilyMedColors.primary,
+class _UpcomingRow extends StatelessWidget {
+  const _UpcomingRow({
+    required this.when,
+    required this.name,
+    required this.what,
   });
 
-  final IconData icon;
-  final String title;
-  final String? body;
-  final Color color;
-  final Color foreground;
+  final String when;
+  final String name;
+  final String what;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return FamilyMedSoftCard(
-      color: color,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Icon(icon, color: foreground),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                if (body != null) Text(body!, style: text.bodySmall),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyDay extends StatelessWidget {
-  const _EmptyDay();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        children: [
-          Image.asset('assets/brand/logo_mark.png', height: 88),
-          const SizedBox(height: 20),
-          Text(
-            l10n.noDosesToday,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            key: const Key('openFamilyButton'),
-            onPressed: () => context.go('/family'),
-            icon: const Icon(Icons.family_restroom),
-            label: Text(l10n.familyTab),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            key: const Key('addFamilyMemberFromTodayButton'),
-            onPressed: () => context.push('/family/new'),
-            icon: const Icon(Icons.person_add_alt_1),
-            label: Text(l10n.addFamilyMember),
-          ),
-        ],
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text.rich(
+        TextSpan(
+          style: text.bodyMedium,
+          children: [
+            TextSpan(
+              text: '$when  ',
+              style: const TextStyle(color: FamilyMedColors.textSecondary),
+            ),
+            TextSpan(
+              text: '$name ',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            TextSpan(text: what),
+          ],
+        ),
       ),
     );
   }
-}
-
-/// Time-of-day greeting for the Today header.
-String greetingForTime(AppLocalizations l10n, DateTime now) {
-  // At 2 am the evening is not over yet for whoever is still up.
-  if (now.hour < 4) return l10n.ctGreetingEvening;
-  if (now.hour < 12) return l10n.ctGreetingMorning;
-  if (now.hour < 17) return l10n.ctGreetingAfternoon;
-  return l10n.ctGreetingEvening;
 }

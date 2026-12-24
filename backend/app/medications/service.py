@@ -220,11 +220,13 @@ async def end_medication(
         medication_id,
         for_write=True,
     )
-    if schedule is None:
+    if schedule is None and medication.status != "draft":
         raise ApiError(404, "SCHEDULE_NOT_FOUND", "Medication schedule was not found.")
     medication.status = "ended"
-    schedule.status = "ended"
-    await _remove_future_untouched_doses(session, schedule.id, now_utc)
+    # A medicine that never got a routine can be ended too.
+    if schedule is not None:
+        schedule.status = "ended"
+        await _remove_future_untouched_doses(session, schedule.id, now_utc)
     await session.commit()
     await session.refresh(medication)
     return medication

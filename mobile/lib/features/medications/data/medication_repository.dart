@@ -25,6 +25,7 @@ abstract interface class MedicationRepository {
     String? dosageForm,
     DateTime? startDate,
     DateTime? endDate,
+    bool clearEndDate = false,
   });
 }
 
@@ -87,6 +88,7 @@ class ApiMedicationRepository implements MedicationRepository {
     String? dosageForm,
     DateTime? startDate,
     DateTime? endDate,
+    bool clearEndDate = false,
   }) async {
     final payload = <String, dynamic>{};
     if (displayName != null) payload['display_name'] = displayName;
@@ -94,6 +96,7 @@ class ApiMedicationRepository implements MedicationRepository {
     if (dosageForm != null) payload['dosage_form'] = _nullableText(dosageForm);
     if (startDate != null) payload['start_date'] = _dateOnly(startDate);
     if (endDate != null) payload['end_date'] = _dateOnly(endDate);
+    if (clearEndDate) payload['end_date'] = null;
 
     final response = await _client.patch<Map<String, dynamic>>(
       '/member-medications/$id',

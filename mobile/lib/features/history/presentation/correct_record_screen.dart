@@ -1,4 +1,5 @@
 import 'package:familymed/core/time/local_time_format.dart';
+import 'package:familymed/core/widgets/pick_chip.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/l10n/app_localizations.dart';
@@ -33,7 +34,12 @@ class _CorrectRecordScreenState extends State<CorrectRecordScreen> {
   void initState() {
     super.initState();
     _status = widget.initialStatus;
-    _effectiveAt = DateTime.now();
+    // Most forgotten answers were taken on time.
+    final now = DateTime.now();
+    final scheduled = widget.historyDose?.scheduledAt.toLocal();
+    _effectiveAt = scheduled == null || scheduled.isAfter(now)
+        ? now
+        : scheduled;
   }
 
   @override
@@ -128,29 +134,23 @@ class _CorrectRecordScreenState extends State<CorrectRecordScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Wrap(
-              spacing: 8,
+            PickChips(
               children: [
-                ChoiceChip(
-                  label: Text(l10n.takenStatus),
+                PickChip(
+                  key: const Key('correctTaken'),
+                  label: l10n.takenStatus,
                   selected: _status == 'taken',
-                  onSelected: _saving
+                  onTap: _saving
                       ? null
-                      : (_) => setState(() => _status = 'taken'),
+                      : () => setState(() => _status = 'taken'),
                 ),
-                ChoiceChip(
-                  label: Text(l10n.skippedStatus),
-                  selected: _status == 'skipped',
-                  onSelected: _saving
+                PickChip(
+                  key: const Key('correctNotTaken'),
+                  label: l10n.missedShort,
+                  selected: _status != 'taken',
+                  onTap: _saving
                       ? null
-                      : (_) => setState(() => _status = 'skipped'),
-                ),
-                ChoiceChip(
-                  label: Text(l10n.missedStatus),
-                  selected: _status == 'missed',
-                  onSelected: _saving
-                      ? null
-                      : (_) => setState(() => _status = 'missed'),
+                      : () => setState(() => _status = 'skipped'),
                 ),
               ],
             ),

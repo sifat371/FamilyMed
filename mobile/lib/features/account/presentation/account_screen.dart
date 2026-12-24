@@ -1,8 +1,6 @@
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/api/api_config.dart';
 import 'package:familymed/core/database/app_database.dart';
-import 'package:familymed/core/notifications/reminder_check_card.dart';
-import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/account/presentation/about_card.dart';
 import 'package:familymed/core/notifications/reminder_coordinator.dart';
 import 'package:familymed/features/account/data/account_deletion_repository.dart';
@@ -11,7 +9,6 @@ import 'package:familymed/features/auth/data/google_identity_service.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -25,7 +22,6 @@ class AccountScreen extends ConsumerStatefulWidget {
 class _AccountScreenState extends ConsumerState<AccountScreen> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _name;
-  late String _language;
   bool _saving = false;
   bool _deleting = false;
   String? _error;
@@ -37,7 +33,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     super.initState();
     final user = ref.read(authControllerProvider).user;
     _name = TextEditingController(text: user?.name ?? '');
-    _language = user?.preferredLanguage ?? 'en';
   }
 
   @override
@@ -55,7 +50,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     try {
       final user = await ref
           .read(accountRepositoryProvider)
-          .update(name: _name.text, language: _language);
+          .update(
+            name: _name.text,
+            language:
+                ref.read(authControllerProvider).user?.preferredLanguage ??
+                'en',
+          );
       if (!mounted) return;
       ref.read(authControllerProvider.notifier).updateCurrentUser(user);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -217,41 +217,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(authControllerProvider).user;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.meTab)),
+      appBar: AppBar(title: Text(l10n.aboutPrivacy)),
       body: SafeArea(
         child: Form(
           key: _form,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
-              FamilyMedSoftCard(
-                child: Row(
-                  children: [
-                    FamilyMedAvatar(
-                      name: user?.name ?? '',
-                      size: 52,
-                      onSoftCard: true,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.name ?? '',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Text(
-                            user?.email ?? '',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
               TextFormField(
                 key: const Key('accountName'),
                 controller: _name,
@@ -264,19 +236,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 validator: (value) => value == null || value.trim().isEmpty
                     ? l10n.requiredFieldError
                     : null,
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                key: const Key('accountLanguage'),
-                initialValue: _language,
-                decoration: InputDecoration(labelText: l10n.preferredLanguage),
-                items: const [
-                  DropdownMenuItem(value: 'en', child: Text('English')),
-                  DropdownMenuItem(value: 'bn', child: Text('বাংলা')),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _language = value!),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
@@ -291,44 +250,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 child: Text(l10n.saveAccount),
               ),
               const SizedBox(height: 20),
-              const ReminderCheckCard(),
-              const SizedBox(height: 20),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.notifications_outlined),
-                  title: Text(l10n.familyCareSettings),
-                  subtitle: Text(l10n.familyCareSettingsBody),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/family'),
-                ),
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton.icon(
-                key: const Key('accountSignOut'),
-                onPressed: _saving
-                    ? null
-                    : () async {
-                        try {
-                          await ref
-                              .read(authControllerProvider.notifier)
-                              .logout();
-                          try {
-                            await ref
-                                .read(googleIdentityServiceProvider)
-                                .signOut();
-                          } on Object {
-                            // FamilyMed's session has already been cleared.
-                          }
-                        } on Object {
-                          if (mounted) {
-                            setState(() => _accountError = l10n.networkError);
-                          }
-                        }
-                      },
-                icon: const Icon(Icons.logout),
-                label: Text(l10n.signOut),
-              ),
-              const SizedBox(height: 12),
               OutlinedButton.icon(
                 key: const Key('privacyPolicyButton'),
                 onPressed: _deleting ? null : () => _openLegalPage('/privacy'),
@@ -344,6 +265,20 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     : () => _openLegalPage('/account-deletion'),
                 child: Text(l10n.accountDeletionHelp),
               ),
+              const SizedBox(height: 12),
+              if (ref.watch(googleSignInEnabledProvider) &&
+                  user?.googleLinked == false)
+                OutlinedButton.icon(
+                  key: const Key('linkGoogleButton'),
+                  onPressed: _saving || _deleting ? null : _linkGoogle,
+                  icon: const Icon(Icons.account_circle_outlined),
+                  label: Text(l10n.linkGoogle),
+                )
+              else if (user?.googleLinked == true)
+                ListTile(
+                  leading: const Icon(Icons.verified_user_outlined),
+                  title: Text(l10n.googleLinked),
+                ),
               const SizedBox(height: 12),
               if (_accountError != null) ...[
                 Semantics(
@@ -368,20 +303,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   foregroundColor: Theme.of(context).colorScheme.error,
                 ),
               ),
-              const SizedBox(height: 12),
-              if (ref.watch(googleSignInEnabledProvider) &&
-                  user?.googleLinked == false)
-                OutlinedButton.icon(
-                  key: const Key('linkGoogleButton'),
-                  onPressed: _saving || _deleting ? null : _linkGoogle,
-                  icon: const Icon(Icons.account_circle_outlined),
-                  label: Text(l10n.linkGoogle),
-                )
-              else if (user?.googleLinked == true)
-                ListTile(
-                  leading: const Icon(Icons.verified_user_outlined),
-                  title: Text(l10n.googleLinked),
-                ),
               const SizedBox(height: 12),
             ],
           ),

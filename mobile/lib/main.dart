@@ -38,11 +38,9 @@ void main() {
   runApp(const ProviderScope(child: FamilyMedApp()));
 }
 
-/// The licence of both fonts asks for its text to come with the app.
+/// The font's licence asks for its text to come with the app.
 Stream<LicenseEntry> _fontLicences() async* {
-  for (final font in ['Inter', 'HindSiliguri']) {
-    yield LicenseEntryWithLineBreaks([
-      font,
-    ], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
-  }
+  yield LicenseEntryWithLineBreaks([
+    'Anek Bangla',
+  ], await rootBundle.loadString('assets/fonts/OFL-AnekBangla.txt'));
 }

@@ -1,5 +1,3 @@
-import 'package:familymed/core/theme/familymed_theme.dart';
-import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
@@ -41,7 +39,7 @@ class PrescriptionListScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.rxHistoryTitle)),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('newPrescriptionFab'),
-        onPressed: () => context.push('/family/$memberId/prescriptions/new'),
+        onPressed: () => context.push('/add?person=$memberId'),
         icon: const Icon(Icons.document_scanner_outlined),
         label: Text(l10n.rxScanPrescription),
       ),
@@ -114,53 +112,6 @@ class PrescriptionTile extends StatelessWidget {
         trailing: const Icon(Icons.chevron_right),
         onTap: () => context.push('/prescriptions/${prescription.id}'),
       ),
-    );
-  }
-}
-
-/// Compact profile entry: latest prescriptions plus a link to the full history.
-class PrescriptionsSummary extends ConsumerWidget {
-  const PrescriptionsSummary({super.key, required this.memberId});
-
-  final String memberId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final items = ref.watch(memberPrescriptionsProvider(memberId));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: FamilyMedSectionLabel(l10n.rxPrescriptionsSection)),
-            TextButton(
-              key: const Key('seeAllPrescriptions'),
-              onPressed: () => context.push('/family/$memberId/prescriptions'),
-              child: Text(l10n.rxSeeAll),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        items.when(
-          // No spinner here: the profile must settle even while the list loads.
-          loading: () => const SizedBox.shrink(),
-          error: (_, _) => Text(l10n.networkError),
-          data: (list) => list.isEmpty
-              ? Text(
-                  l10n.rxNoPrescriptions,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: FamilyMedColors.textSecondary,
-                      ),
-                )
-              : Column(
-                  children: [
-                    for (final item in list.take(3))
-                      PrescriptionTile(prescription: item),
-                  ],
-                ),
-        ),
-      ],
     );
   }
 }

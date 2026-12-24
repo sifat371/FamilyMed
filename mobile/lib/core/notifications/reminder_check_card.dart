@@ -44,12 +44,7 @@ class ReminderCheckCard extends ConsumerWidget {
                 if (value == null) return const SizedBox.shrink();
                 return _StatusRows(
                   status: value,
-                  onAllowNotifications: () async {
-                    await ref
-                        .read(notificationSchedulerProvider)
-                        .requestPermission();
-                    ref.invalidate(reminderStatusProvider);
-                  },
+                  onAllowNotifications: () => turnOnReminders(ref),
                   onOpenExactSettings: () async {
                     await diagnostics.openExactAlarmSettings();
                     ref.invalidate(reminderStatusProvider);

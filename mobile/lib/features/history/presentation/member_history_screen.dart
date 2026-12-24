@@ -4,7 +4,7 @@ import 'package:familymed/core/time/local_time_format.dart';
 import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/history/data/history_repository.dart';
 import 'package:familymed/features/history/domain/member_history.dart';
-import 'package:familymed/features/today/presentation/dose_card.dart';
+import 'package:familymed/features/today/presentation/dose_text.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -52,7 +52,7 @@ class _MemberHistoryScreenState extends State<MemberHistoryScreen> {
     final history = _history;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.historyTitle),
+        title: Text(l10n.allRecords),
         actions: [
           IconButton(
             onPressed: _load,
@@ -87,19 +87,22 @@ class _MemberHistoryScreenState extends State<MemberHistoryScreen> {
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                l10n.markedAdherence,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
+                              if (_percentage(history) != null)
+                                Text(
+                                  l10n.markedAdherence,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          _percentage(history) ?? l10n.notAvailable,
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(color: FamilyMedColors.primary),
-                        ),
+                        // Before the first answer there is nothing to count.
+                        if (_percentage(history) case final share?)
+                          Text(
+                            share,
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(color: FamilyMedColors.primary),
+                          ),
                       ],
                     ),
                   ),
@@ -337,8 +340,10 @@ class HistoryDoseRow extends StatelessWidget {
     final before = event.metadata['previous_status'];
     final after = event.metadata['new_status'];
     if (before is! String || after is! String) return l10n.correctedEvent;
-    return '${l10n.correctedEvent}: ${doseStatusLabel(l10n, before)} → '
-        '${doseStatusLabel(l10n, after)}';
+    return l10n.changedFromTo(
+      doseStatusLabel(l10n, before),
+      doseStatusLabel(l10n, after),
+    );
   }
 
   bool _isFinal(String status) =>

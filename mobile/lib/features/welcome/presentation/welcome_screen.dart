@@ -1,76 +1,114 @@
-import 'package:familymed/core/theme/familymed_theme.dart';
+import 'package:familymed/core/widgets/sky.dart';
+import 'package:familymed/features/auth/data/google_identity_service.dart';
+import 'package:familymed/features/auth/presentation/google_sign_in_action.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
+
+  @override
+  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _google() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final problem = await signInWithGoogle(ref, AppLocalizations.of(context));
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = problem == '' ? null : problem;
+    });
+    if (problem == null) context.go('/home');
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final google = ref.watch(googleSignInEnabledProvider);
+    final quiet = TextButton.styleFrom(foregroundColor: Colors.white);
     return Scaffold(
-      body: SafeArea(
-        // Scrolls on small screens and with large text instead of overflowing;
-        // when there is room, the actions stay pinned to the bottom.
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - 50,
-              ),
-              child: IntrinsicHeight(
+      backgroundColor: const Color(0xFF08262E),
+      body: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: IntrinsicHeight(
+              child: Sky(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  12 + MediaQuery.paddingOf(context).bottom,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 24),
-                    Align(
-                      alignment: Alignment.center,
-                      child: Image.asset(
-                        'assets/brand/logo_mark.png',
-                        width: 168,
-                        height: 168,
-                        excludeFromSemantics: true,
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        child: Center(
+                          child: Image.asset(
+                            'assets/brand/logo_mark.png',
+                            width: 168,
+                            semanticLabel: l10n.appName,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 4),
                     Text(
-                      l10n.appName,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineLarge,
+                      l10n.welcomeTitle,
+                      style: text.headlineLarge?.copyWith(color: Colors.white),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.welcomeHeadline,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.ctWelcomeScanBody,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: FamilyMedColors.textSecondary,
-                          ),
-                    ),
-                    const Spacer(),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: () => context.push('/register'),
-                      child: Text(l10n.getStarted),
-                    ),
-                    const SizedBox(height: 6),
-                    TextButton(
-                      onPressed: () => context.push('/login'),
-                      child: Text(l10n.alreadyHaveAccount),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.ctWelcomeAiNote,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    const SizedBox(height: 20),
+                    if (_error != null) ...[
+                      Text(
+                        _error!,
+                        key: const Key('authError'),
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (google) ...[
+                      FilledButton(
+                        key: const Key('welcomeGoogle'),
+                        style: skyButtonStyle(),
+                        onPressed: _busy ? null : _google,
+                        child: Text(l10n.continueWithGoogle),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        key: const Key('welcomeEmail'),
+                        style: quiet,
+                        onPressed: _busy ? null : () => context.push('/login'),
+                        child: Text(l10n.useEmail),
+                      ),
+                    ] else ...[
+                      FilledButton(
+                        key: const Key('welcomeStart'),
+                        style: skyButtonStyle(),
+                        onPressed: () => context.push('/register'),
+                        child: Text(l10n.getStarted),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        key: const Key('welcomeLogin'),
+                        style: quiet,
+                        onPressed: () => context.push('/login'),
+                        child: Text(l10n.alreadyHaveAccount),
+                      ),
+                    ],
                   ],
                 ),
               ),

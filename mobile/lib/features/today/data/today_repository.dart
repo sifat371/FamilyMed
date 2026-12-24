@@ -322,3 +322,10 @@ final todayRepositoryProvider = Provider<TodayRepository>((ref) {
 final todayProvider = FutureProvider<TodayLoadResult>((ref) {
   return ref.watch(todayRepositoryProvider).loadToday();
 });
+
+/// The coming doses this phone already knows, for "what is next".
+final savedRemindersProvider = FutureProvider<List<DoseProjection>>((ref) async {
+  // Read again whenever today is read again.
+  await ref.watch(todayProvider.future).then<void>((_) {}, onError: (_) {});
+  return ref.watch(todayRepositoryProvider).cachedReminderDoses();
+});

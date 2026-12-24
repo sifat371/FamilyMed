@@ -114,7 +114,7 @@ void main() {
 
     expect(find.text('Marked adherence'), findsOneWidget);
     expect(find.text('50%'), findsOneWidget);
-    expect(find.text('Corrected: Missed → Taken'), findsOneWidget);
+    expect(find.text('Changed from “Not taken” to “Taken”'), findsOneWidget);
     expect(find.byTooltip('Correct record'), findsOneWidget);
   });
 
@@ -149,7 +149,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skipped'));
+    await tester.tap(find.byKey(const Key('correctNotTaken')));
     await tester.tap(find.text('Save correction'));
     await tester.pumpAndSettle();
     final cached = await db.select(db.cachedDoses).getSingle();

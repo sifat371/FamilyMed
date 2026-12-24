@@ -9,13 +9,12 @@ import 'package:familymed/features/history/data/history_repository.dart';
 import 'package:familymed/features/history/domain/member_history.dart';
 import 'package:familymed/features/history/presentation/correct_record_screen.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
-import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../core/notifications/notification_scheduler_test.dart'
     show FakeNotificationScheduler;
-import '../medications/manual_medication_flow_test.dart' as fixtures;
+import '../../support/fake_family.dart';
 
 class _HistoryServer implements HistoryRepository, SyncTransport {
   int loads = 0;
@@ -24,7 +23,7 @@ class _HistoryServer implements HistoryRepository, SyncTransport {
   DoseProjection dose = DoseProjection(
     id: 'historical-dose',
     scheduleId: 'schedule',
-    familyMemberId: 'member-id',
+    familyMemberId: 'member-1',
     memberMedicationId: 'medicine',
     medicationName: 'History medicine',
     scheduledAt: DateTime.utc(2026, 9, 23, 2),
@@ -72,21 +71,20 @@ class _HistoryServer implements HistoryRepository, SyncTransport {
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
-  _HistoryServer server, {
-  Locale locale = const Locale('en'),
-  double scale = 1,
-}) async {
+  _HistoryServer server,
+) async {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   addTearDown(db.close);
   final scheduler = FakeNotificationScheduler();
   final sync = SyncCoordinator(
     database: db,
     transport: server,
-    userId: fixtures.currentUser.id,
+    userId: 'user-1',
   );
   addTearDown(sync.dispose);
-  final container = fixtures.makeContainer(
-    fixtures.RecordingMedicationRepository(),
+  final family = FakeFamily()..addMember('Amma');
+  final container = TestApp(
+    family: family,
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
       notificationSchedulerProvider.overrideWithValue(scheduler),
@@ -97,18 +95,16 @@ Future<ProviderContainer> _pump(
           database: db,
           syncCoordinator: sync,
           refreshReminders: () async {},
-          userId: fixtures.currentUser.id,
+          userId: 'user-1',
         ),
       ),
     ],
-  );
+  ).container;
   addTearDown(container.dispose);
-  tester.platformDispatcher.textScaleFactorTestValue = scale;
-  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: FamilyMedApp(locale: locale),
+      child: const FamilyMedApp(locale: Locale('en')),
     ),
   );
   await tester.pumpAndSettle();
@@ -116,7 +112,7 @@ Future<ProviderContainer> _pump(
 }
 
 void main() {
-  for (final path in ['/history', '/family/member-id/history']) {
+  for (final path in ['/family/member-1/history']) {
     for (final save in [true, false]) {
       testWidgets(
         '$path correction ${save ? 'saves and refreshes' : 'cancels and returns'} through real routes',
@@ -130,9 +126,8 @@ void main() {
           await tester.tap(find.byTooltip('Correct record'));
           await tester.pumpAndSettle();
           expect(find.byType(CorrectRecordScreen), findsOneWidget);
-          expect(find.byType(NavigationBar), findsNothing);
           if (save) {
-            await tester.tap(find.text('Skipped'));
+            await tester.tap(find.byKey(const Key('correctNotTaken')));
             await tester.ensureVisible(find.text('Save correction'));
             await tester.tap(find.text('Save correction'));
           } else {
@@ -152,14 +147,8 @@ void main() {
           expect(server.loads, greaterThan(before));
           expect(server.corrections, save ? 1 : 0);
           expect(
-            find.textContaining(save ? 'Skipped' : 'Taken'),
+            find.textContaining(save ? 'Not taken' : 'Taken'),
             findsOneWidget,
-          );
-          expect(
-            tester
-                .widget<NavigationBar>(find.byType(NavigationBar))
-                .selectedIndex,
-            2,
           );
           expect(tester.takeException(), isNull);
         },
@@ -172,12 +161,12 @@ void main() {
     (tester) async {
       final server = _HistoryServer();
       final container = await _pump(tester, server);
-      container.read(routerProvider).go('/history');
+      container.read(routerProvider).go('/family/member-1/history');
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Correct record'));
       await tester.pumpAndSettle();
       server.failRefresh = true;
-      await tester.tap(find.text('Skipped'));
+      await tester.tap(find.byKey(const Key('correctNotTaken')));
       await tester.tap(find.text('Save correction'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -185,64 +174,8 @@ void main() {
       server.failRefresh = false;
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Skipped'), findsOneWidget);
+      expect(find.textContaining('Not taken'), findsOneWidget);
       expect(server.corrections, 1);
     },
   );
-
-  for (final locale in ['en', 'bn']) {
-    testWidgets('compact $locale navigation remains usable with large text', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final container = await _pump(
-        tester,
-        _HistoryServer(),
-        locale: Locale(locale),
-        scale: 1.5,
-      );
-      for (final entry in {
-        'familyTab': 1,
-        'historyTab': 2,
-        'meTab': 3,
-        'todayTab': 0,
-      }.entries) {
-        await tester.tap(find.byKey(Key(entry.key)));
-        await tester.pumpAndSettle();
-        expect(
-          tester
-              .widget<NavigationBar>(find.byType(NavigationBar))
-              .selectedIndex,
-          entry.value,
-        );
-        expect(tester.takeException(), isNull);
-      }
-      container.read(routerProvider).go('/history');
-      await tester.pumpAndSettle();
-      final context = tester.element(find.byType(NavigationBar));
-      final l10n = AppLocalizations.of(context);
-      await tester.scrollUntilVisible(
-        find.byTooltip(l10n.correctRecord),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip(l10n.correctRecord));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text(l10n.saveCorrection),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.saveCorrection).hitTestable(), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('historyTab')).hitTestable(), findsOneWidget);
-    });
-  }
 }

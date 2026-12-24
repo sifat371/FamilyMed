@@ -45,3 +45,9 @@ class TimezoneField extends StatelessWidget {
     );
   }
 }
+
+/// Most families here share one clock, so the question stays away unless this
+/// phone or the person lives by another one.
+bool asksForClock([String timezone = 'Asia/Dhaka']) =>
+    timezone != 'Asia/Dhaka' ||
+    DateTime.now().timeZoneOffset != const Duration(hours: 6);

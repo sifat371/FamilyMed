@@ -66,3 +66,37 @@ String formatInstantInTimezone12h(
     TimeOfDay(hour: local.hour, minute: local.minute),
   );
 }
+
+/// "8 AM", or "সকাল ৮টা": the way people say a full hour.
+String formatShortTime(BuildContext context, String localTime) {
+  final time = timeOfDayFromLocalTime(localTime);
+  final full = formatTime12h(context, time);
+  if (time.minute != 0) return full;
+  return Localizations.localeOf(context).languageCode == 'bn'
+      ? full.replaceFirst(':০০', 'টা')
+      : full.replaceFirst(':00', '');
+}
+
+String formatShortInstant(
+  BuildContext context,
+  DateTime value,
+  String timezoneName,
+) => formatShortTime(context, localTimeInTimezone(value, timezoneName));
+
+String localTimeInTimezone(DateTime value, String timezoneName) {
+  final local = _inTimezone(value, timezoneName);
+  return localTimeFromTimeOfDay(
+    TimeOfDay(hour: local.hour, minute: local.minute),
+  );
+}
+
+/// The calendar day of [value] where the person lives.
+DateTime localDayInTimezone(DateTime value, String timezoneName) {
+  final local = _inTimezone(value, timezoneName);
+  return DateTime(local.year, local.month, local.day);
+}
+
+tz.TZDateTime _inTimezone(DateTime value, String timezoneName) {
+  _ensureTimeZones();
+  return tz.TZDateTime.from(value.toUtc(), tz.getLocation(timezoneName));
+}

@@ -1,25 +1,27 @@
 import 'package:flutter/material.dart';
 
-/// Every text colour keeps a contrast of at least 4.5 on the cream background
-/// and on its own soft card.
+/// Every text colour keeps a contrast of at least 4.5 on white and on its own
+/// soft background.
 abstract final class FamilyMedColors {
-  static const appBackground = Color(0xFFFFF9F3);
+  static const appBackground = Colors.white;
   static const surface = Colors.white;
-  static const primary = Color(0xFF176B63);
-  static const primarySoft = Color(0xFFDDEFEA);
-  static const textPrimary = Color(0xFF17302D);
-  static const textSecondary = Color(0xFF546560);
-  static const border = Color(0xFFE6DED5);
-  static const success = Color(0xFF25694C);
-  static const successSoft = Color(0xFFE4F4EA);
-  static const warning = Color(0xFFA6452C);
-  static const warningSoft = Color(0xFFFCE9E2);
+  static const primary = Color(0xFF0F6A60);
+  static const primarySoft = Color(0xFFEEF4F2);
+  static const textPrimary = Color(0xFF0F2B2A);
+  static const textSecondary = Color(0xFF526765);
+  static const border = Color(0xFFE2EAE7);
+  static const success = Color(0xFF0F6A60);
+  static const successSoft = Color(0xFFE4F1EC);
+  static const warning = Color(0xFFA03D1D);
+  static const warningSoft = Color(0xFFFFF1EA);
+
+  /// For shapes only: too light for text.
+  static const coral = Color(0xFFFF8A66);
 }
 
 abstract final class FamilyMedTheme {
-  static const _radius = 16.0;
-  static const _font = 'Inter';
-  static const _fallback = ['HindSiliguri'];
+  static const _radius = 14.0;
+  static const _font = 'AnekBangla';
 
   static ThemeData get light {
     final scheme =
@@ -42,7 +44,6 @@ abstract final class FamilyMedTheme {
     final base = ThemeData(
       useMaterial3: true,
       fontFamily: _font,
-      fontFamilyFallback: _fallback,
       scaffoldBackgroundColor: FamilyMedColors.appBackground,
       colorScheme: scheme,
     );
@@ -51,39 +52,34 @@ abstract final class FamilyMedTheme {
       textTheme: base.textTheme.copyWith(
         headlineLarge: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
           fontSize: 32,
-          height: 1.3,
-          fontWeight: FontWeight.w700,
+          height: 1.15,
+          fontWeight: FontWeight.w600,
           color: FamilyMedColors.textPrimary,
         ),
         headlineMedium: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
           fontSize: 26,
-          height: 1.25,
-          fontWeight: FontWeight.w700,
+          height: 1.15,
+          fontWeight: FontWeight.w600,
           color: FamilyMedColors.textPrimary,
         ),
         headlineSmall: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
           fontSize: 22,
-          height: 1.25,
-          fontWeight: FontWeight.w700,
+          height: 1.2,
+          fontWeight: FontWeight.w600,
           color: FamilyMedColors.textPrimary,
         ),
         titleLarge: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
-          fontSize: 20,
-          height: 1.3,
-          fontWeight: FontWeight.w700,
+          fontSize: 21,
+          height: 1.25,
+          fontWeight: FontWeight.w600,
           color: FamilyMedColors.textPrimary,
         ),
         titleMedium: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
           fontSize: 18,
           height: 1.25,
           fontWeight: FontWeight.w600,
@@ -91,35 +87,30 @@ abstract final class FamilyMedTheme {
         ),
         bodyLarge: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
-          fontSize: 16,
-          height: 1.4,
+          fontSize: 17,
+          height: 1.35,
           color: FamilyMedColors.textPrimary,
         ),
         bodyMedium: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
-          fontSize: 15,
-          height: 1.4,
+          fontSize: 16,
+          height: 1.35,
           color: FamilyMedColors.textPrimary,
         ),
         bodySmall: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
-          fontSize: 13,
+          fontSize: 14.5,
           height: 1.35,
           color: FamilyMedColors.textSecondary,
         ),
         labelLarge: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
-          fontSize: 15,
+          fontSize: 16,
           fontWeight: FontWeight.w600,
         ),
         labelMedium: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
-          fontSize: 13,
+          fontSize: 14.5,
           fontWeight: FontWeight.w600,
           color: FamilyMedColors.textSecondary,
         ),
@@ -129,13 +120,12 @@ abstract final class FamilyMedTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         // Lines up with the 20 px page margin.
-        titleSpacing: 20,
+        titleSpacing: 16,
         backgroundColor: FamilyMedColors.appBackground,
         foregroundColor: FamilyMedColors.textPrimary,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
           fontSize: 22,
           height: 1.25,
           fontWeight: FontWeight.w700,
@@ -155,16 +145,15 @@ abstract final class FamilyMedTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size.fromHeight(50),
           backgroundColor: FamilyMedColors.primary,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: FamilyMedColors.primarySoft,
+          disabledBackgroundColor: const Color(0xFFDFE8E5),
           disabledForegroundColor: FamilyMedColors.textSecondary,
           textStyle: const TextStyle(
             fontFamily: _font,
-            fontFamilyFallback: _fallback,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(_radius),
@@ -173,15 +162,14 @@ abstract final class FamilyMedTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size.fromHeight(50),
           foregroundColor: FamilyMedColors.primary,
           backgroundColor: FamilyMedColors.surface,
-          side: const BorderSide(color: FamilyMedColors.border),
+          side: const BorderSide(color: FamilyMedColors.border, width: 1.5),
           textStyle: const TextStyle(
             fontFamily: _font,
-            fontFamilyFallback: _fallback,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(_radius),
@@ -193,8 +181,7 @@ abstract final class FamilyMedTheme {
           foregroundColor: FamilyMedColors.primary,
           textStyle: const TextStyle(
             fontFamily: _font,
-            fontFamilyFallback: _fallback,
-            fontSize: 15,
+            fontSize: 17,
             fontWeight: FontWeight.w600,
           ),
           shape: RoundedRectangleBorder(
@@ -211,7 +198,6 @@ abstract final class FamilyMedTheme {
         ),
         labelStyle: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
           color: FamilyMedColors.textSecondary,
           fontWeight: FontWeight.w600,
         ),
@@ -249,7 +235,6 @@ abstract final class FamilyMedTheme {
         side: BorderSide.none,
         labelStyle: const TextStyle(
           fontFamily: _font,
-          fontFamilyFallback: _fallback,
           color: FamilyMedColors.primary,
           fontSize: 13,
           fontWeight: FontWeight.w600,
@@ -257,38 +242,18 @@ abstract final class FamilyMedTheme {
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 4),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 74,
-        elevation: 0,
-        backgroundColor: FamilyMedColors.surface,
-        indicatorColor: FamilyMedColors.primarySoft,
-        surfaceTintColor: Colors.transparent,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontFamily: _font,
-            fontFamilyFallback: _fallback,
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected
-                ? FamilyMedColors.primary
-                : FamilyMedColors.textSecondary,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          return IconThemeData(
-            size: 22,
-            color: states.contains(WidgetState.selected)
-                ? FamilyMedColors.primary
-                : FamilyMedColors.textSecondary,
-          );
-        }),
-      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: FamilyMedColors.textPrimary,
-        actionTextColor: FamilyMedColors.primarySoft,
+        actionTextColor: const Color(0xFFFFBE8A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: FamilyMedColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
       ),
       dividerTheme: const DividerThemeData(
         color: FamilyMedColors.border,

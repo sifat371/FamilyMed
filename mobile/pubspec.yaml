@@ -42,28 +42,17 @@ flutter:
   generate: true
   assets:
     - assets/brand/
-    - assets/fonts/OFL-Inter.txt
-    - assets/fonts/OFL-HindSiliguri.txt
+    - assets/fonts/OFL-AnekBangla.txt
   fonts:
-    # Inter for Latin, Hind Siliguri for Bangla. Phones ship very different
-    # Bangla fonts, or thin ones. Both are under the SIL Open Font License.
-    - family: Inter
+    # One family for Bangla and Latin, so mixed lines sit together. Phones ship
+    # very different Bangla fonts, or thin ones. SIL Open Font License.
+    - family: AnekBangla
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/AnekBangla-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Inter-Medium.ttf
+        - asset: assets/fonts/AnekBangla-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Inter-SemiBold.ttf
+        - asset: assets/fonts/AnekBangla-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
-          weight: 700
-    - family: HindSiliguri
-      fonts:
-        - asset: assets/fonts/HindSiliguri-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/HindSiliguri-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/HindSiliguri-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/HindSiliguri-Bold.ttf
+        - asset: assets/fonts/AnekBangla-Bold.ttf
           weight: 700

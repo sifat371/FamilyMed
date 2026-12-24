@@ -57,7 +57,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
       if (doseId == todayTapTarget) {
         router.go('/today');
       } else {
-        router.push('/doses/$doseId');
+        router.go('/today?dose=$doseId');
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -99,6 +99,8 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // The user may be back from the phone's notification settings.
+      ref.invalidate(reminderStatusProvider);
       unawaited(_syncAndRefreshReminders());
     }
   }
@@ -193,7 +195,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
                     padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
                     child: Row(
                       children: [
-                        Expanded(child: Text(l10n.syncDoseChangeFailed)),
+                        Expanded(child: Text(l10n.answerSaveFailed)),
                         IconButton(
                           onPressed: () {
                             setState(() => _showSyncFailure = false);
