@@ -182,6 +182,9 @@ class _LandingScreen extends ConsumerStatefulWidget {
 }
 
 class _LandingScreenState extends ConsumerState<_LandingScreen> {
+  /// Home can wait for a slow server with something on screen; this cannot.
+  static const _wait = Duration(seconds: 6);
+
   @override
   void initState() {
     super.initState();
@@ -205,13 +208,18 @@ class _LandingScreenState extends ConsumerState<_LandingScreen> {
       // With reminders on this phone there is nothing to ask the server first.
       final known = await ref
           .read(todayRepositoryProvider)
-          .cachedReminderDoses();
+          .cachedReminderDoses()
+          .timeout(_wait);
       if (!mounted) return;
       if (known.isNotEmpty) {
         context.go('/today');
         return;
       }
-      isNew = (await ref.read(familyRepositoryProvider).listMembers()).isEmpty;
+      final members = await ref
+          .read(familyRepositoryProvider)
+          .listMembers()
+          .timeout(_wait);
+      isNew = members.isEmpty;
     } on Object {
       // Home shows the saved day, or offers to try again.
     }
