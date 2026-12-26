@@ -220,6 +220,27 @@ void main() {
     });
   }
 
+  test('a request fails instead of hanging when the session is unreadable',
+      () async {
+    final dio = Dio(BaseOptions(baseUrl: 'http://test/api/v1'))
+      ..httpClientAdapter = SuccessAdapter();
+    final events = SessionEvents();
+    addTearDown(events.dispose);
+    addTearDown(dio.close);
+    final client = ApiClient(
+      tokenStore: _UnreadableTokenStore(),
+      sessionEvents: events,
+      dio: dio,
+    );
+
+    await expectLater(
+      client.get<dynamic>('/today').timeout(const Duration(seconds: 2)),
+      throwsA(
+        isA<ApiError>().having((e) => e.code, 'code', 'NETWORK_ERROR'),
+      ),
+    );
+  });
+
   test('successful public request emits one API activity event', () async {
     final dio = Dio(BaseOptions(baseUrl: 'http://test/api/v1'));
     final refreshDio = Dio(BaseOptions(baseUrl: 'http://test/api/v1'));
@@ -248,4 +269,11 @@ void main() {
 
     expect(response.statusCode, 200);
   });
+}
+
+class _UnreadableTokenStore extends MemoryTokenStore {
+  _UnreadableTokenStore() : super(null);
+
+  @override
+  Future<AuthTokens?> read() async => throw StateError('lost key');
 }

@@ -107,8 +107,8 @@ void main() {
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
     expect(app.family.language, 'bn');
-    expect(app.path, '/add');
-    expect(find.text('Take the photo'), findsNothing);
+    expect(app.path, '/today');
+    expect(find.text('Add the first medicine'), findsNothing);
   });
 
   testWidgets('counts are written in Bangla digits', (tester) async {

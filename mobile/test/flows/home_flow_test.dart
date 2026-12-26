@@ -1,5 +1,10 @@
+import 'dart:async';
+
+import 'package:familymed/app/app.dart';
 import 'package:familymed/core/notifications/notification_providers.dart';
+import 'package:familymed/features/family/domain/family_member.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_family.dart';
@@ -22,6 +27,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.family.statusOf(dose), 'pending');
     expect(find.byKey(const Key('takeDue')), findsOneWidget);
+  });
+
+  testWidgets('a server that never answers does not hold up the start', (
+    tester,
+  ) async {
+    app = TestApp(family: _SilentFamily());
+    addTearDown(app.container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: app.container,
+        child: const FamilyMedApp(),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(app.path, '/today');
   });
 
   testWidgets('snooze waits 15 minutes and leaves the screen calm', (
@@ -126,6 +147,16 @@ void main() {
     expect(find.byKey(const Key('remindersLate')), findsNothing);
   });
 
+  testWidgets('a new home explains itself and warns of nothing', (
+    tester,
+  ) async {
+    app.family.notificationsAllowed = false;
+    await app.pump(tester);
+    expect(find.byKey(const Key('addFirstMedicine')), findsOneWidget);
+    expect(find.byKey(const Key('howItWorks')), findsOneWidget);
+    expect(find.byKey(const Key('remindersBlocked')), findsNothing);
+  });
+
   testWidgets('a due dose comes before blocked reminders', (tester) async {
     final amma = app.family.addMember('Amma');
     app.family.addDose(app.family.addMedicine(amma, 'Napa'), -5);
@@ -190,4 +221,10 @@ void main() {
     }
     handle.dispose();
   });
+}
+
+class _SilentFamily extends FakeFamily {
+  @override
+  Future<List<FamilyMember>> listMembers() =>
+      Completer<List<FamilyMember>>().future;
 }

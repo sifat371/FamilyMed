@@ -254,8 +254,11 @@
       }
     }
   },
-  "homeEmptyTitle": "Photograph the first prescription",
-  "homeEmptyBody": "We read it for you. You check it, and the reminders start.",
+  "homeEmptyTitle": "Add the first medicine",
+  "homeEmptyBody": "Reminders for your family, on this phone.",
+  "howAdd": "Photograph the prescription, or type the medicine names",
+  "howCheck": "Check that the names and times are right",
+  "howRemind": "We remind you on time, every day",
   "addMedicine": "Add medicine",
   "addShort": "Add",
   "comingUp": "Coming up",
@@ -384,8 +387,8 @@
   "choosePhoto": "Choose a photo",
   "typeName": "Type a name",
   "readingPhoto": "Reading it for you…",
-  "photoUnreadTitle": "We couldn’t read this photo",
-  "photoUnreadBody": "Try a closer, brighter photo, or type the medicine names.",
+  "photoUnreadTitle": "We couldn’t find the medicines",
+  "photoUnreadBody": "Handwriting is hard to read. Type the names from the paper, or take a closer photo.",
   "photoOfflineTitle": "No internet",
   "photoOfflineBody": "Your photo is kept. Try again when you’re connected.",
   "takeAgain": "Take it again",
@@ -461,7 +464,7 @@
     }
   },
   "welcomeTitle": "Take care of their medicine, from anywhere",
-  "useEmail": "Use email",
+  "useEmail": "Create account with email",
   "languageSwitch": "বাংলায় দেখুন",
   "remindersNotRinging": "Reminders not ringing?",
   "aboutPrivacy": "Privacy and about",

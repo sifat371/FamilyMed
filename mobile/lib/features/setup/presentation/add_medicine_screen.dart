@@ -18,7 +18,7 @@ import 'package:go_router/go_router.dart';
 /// A photo taken just before Android closed the app, handed over at start-up.
 final lostPhotoProvider = StateProvider<String?>((ref) => null);
 
-/// Photograph a prescription, or type a name. The first screen after sign-in.
+/// Photograph a prescription, or type a name.
 class AddMedicineScreen extends ConsumerStatefulWidget {
   const AddMedicineScreen({super.key, this.memberId});
 
@@ -277,7 +277,8 @@ class _ReadProblem extends ConsumerWidget {
         problem == ReadProblem.unread &&
         (ref.watch(scanCapabilitiesProvider).valueOrNull?.cloudExtraction ??
             false);
-    final retakeFirst = problem == ReadProblem.unread && !cloud;
+    // The same photo gives the same answer, so a retry is not offered.
+    final typeFirst = problem == ReadProblem.unread && !cloud;
     return Column(
       key: const Key('readProblem'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,29 +296,30 @@ class _ReadProblem extends ConsumerWidget {
           const SizedBox(height: 6),
         ] else
           FilledButton(
-            key: const Key('readAgain'),
-            onPressed: retakeFirst ? onRetake : onAgain,
-            child: Text(retakeFirst ? l10n.takeAgain : l10n.retry),
+            key: Key(typeFirst ? 'typeName' : 'readAgain'),
+            onPressed: typeFirst ? onType : onAgain,
+            child: Text(typeFirst ? l10n.typeName : l10n.retry),
           ),
         const SizedBox(height: 6),
-        ButtonPair(
-          retakeFirst
-              ? TextButton(
-                  key: const Key('readSame'),
-                  onPressed: onAgain,
-                  child: Text(l10n.retry),
-                )
-              : TextButton(
-                  key: const Key('retake'),
-                  onPressed: onRetake,
-                  child: Text(l10n.takeAgain),
-                ),
+        if (typeFirst)
           TextButton(
-            key: const Key('typeName'),
-            onPressed: onType,
-            child: Text(l10n.typeName),
+            key: const Key('retake'),
+            onPressed: onRetake,
+            child: Text(l10n.takeAgain),
+          )
+        else
+          ButtonPair(
+            TextButton(
+              key: const Key('retake'),
+              onPressed: onRetake,
+              child: Text(l10n.takeAgain),
+            ),
+            TextButton(
+              key: const Key('typeName'),
+              onPressed: onType,
+              child: Text(l10n.typeName),
+            ),
           ),
-        ),
       ],
     );
   }

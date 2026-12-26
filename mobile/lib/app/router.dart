@@ -6,7 +6,6 @@ import 'package:familymed/core/auth/auth_state.dart';
 import 'package:familymed/features/auth/presentation/login_screen.dart';
 import 'package:familymed/features/auth/presentation/register_screen.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
-import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/family/presentation/edit_family_member_screen.dart';
 import 'package:familymed/features/history/data/history_repository.dart';
 import 'package:familymed/features/history/presentation/correct_record_screen.dart';
@@ -20,7 +19,6 @@ import 'package:familymed/features/prescriptions/data/prescription_image_picker.
 import 'package:familymed/features/setup/presentation/add_medicine_screen.dart';
 import 'package:familymed/features/setup/presentation/check_screen.dart';
 import 'package:familymed/features/today/presentation/today_screen.dart';
-import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/welcome/presentation/welcome_screen.dart';
 import 'package:flutter/material.dart';
@@ -173,7 +171,7 @@ class _SplashScreen extends StatelessWidget {
   }
 }
 
-/// Decides between the first photo and the home screen after sign-in.
+/// Home, unless a photo was being taken when Android closed the app.
 class _LandingScreen extends ConsumerStatefulWidget {
   const _LandingScreen();
 
@@ -200,22 +198,7 @@ class _LandingScreenState extends ConsumerState<_LandingScreen> {
       context.go('/add');
       return;
     }
-    var isNew = false;
-    try {
-      // With reminders on this phone there is nothing to ask the server first.
-      final known = await ref
-          .read(todayRepositoryProvider)
-          .cachedReminderDoses();
-      if (!mounted) return;
-      if (known.isNotEmpty) {
-        context.go('/today');
-        return;
-      }
-      isNew = (await ref.read(familyRepositoryProvider).listMembers()).isEmpty;
-    } on Object {
-      // Home shows the saved day, or offers to try again.
-    }
-    if (mounted) context.go(isNew ? '/add' : '/today');
+    context.go('/today');
   }
 
   @override

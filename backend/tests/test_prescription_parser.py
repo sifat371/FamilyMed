@@ -154,3 +154,58 @@ def test_empty_and_whitespace_input_returns_nothing():
 
 def test_normalize_text_converts_bangla_digits_and_nbsp():
     assert normalize_text("৭ দিন\u00a0পরে") == "7 দিন পরে"
+
+
+def test_a_badly_read_handwritten_page():
+    """Rows from the on-device reader. Names stay as read; the user picks the right one."""
+    text = "\n".join(
+        [
+            "Dr. A. Example",
+            "MBBS, BCS (Health), MCPS (Medicine)",
+            "02 JAN FCPS (Medicine)",
+            "Assistant Professor (Medicine)",
+            "Medicine Specialist",
+            "Mobile No :01700-000000, 01700-000001 Medical College & Hospital",
+            "Fever",
+            ".Talo. Filmet ro",
+            "tot0",
+            "Tal · Lose clil 20",
+            "Ticamet-F HFA Inhaler (125/250)",
+            "Azmasol HFA inhaier",
+            "Xoo nagal pr",
+            "2",
+            "XQFUEAR",
+        ]
+    )
+    assert [
+        (m.read_name, m.read_strength, m.read_form, m.raw_instruction)
+        for m in parse_prescription_text(text)
+    ] == [
+        ("Filmet ro", None, "Tablet", None),
+        ("Lose clil 20", None, "Tablet", None),
+        ("Ticamet-F", None, "Inhaler", "(125/250)"),
+        ("Azmasol", None, "Inhaler", None),
+    ]
+
+
+def test_form_after_the_name_is_read_with_its_strength():
+    [spray] = parse_prescription_text("Flunaz Nasal Spray 50 mcg 2 puffs daily")
+    assert (spray.read_name, spray.read_strength, spray.read_form, spray.raw_instruction) == (
+        "Flunaz",
+        "50 mcg",
+        "Nasal Spray",
+        "2 puffs daily",
+    )
+
+
+def test_advice_about_inhalers_and_misread_marks_are_not_medicines():
+    for line in (
+        "Use inhaler with spacer",
+        "Rinse mouth after inhaler",
+        "Steam inhaler",
+        "Tk. Five hundred",
+        "Tel. Popular Hospital",
+        "Total: Five hundred",
+        "Take rest",
+    ):
+        assert parse_prescription_text(line) == [], line
