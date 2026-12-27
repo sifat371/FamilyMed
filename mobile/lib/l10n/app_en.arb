@@ -111,9 +111,9 @@
   "rxCameraUnavailable": "The camera could not open. Try again, or choose a photo from the gallery.",
   "rxConfirmedMedicines": "Confirmed medicines",
   "rxConsentAgree": "Send and read",
-  "rxConsentBody": "Your photo will be sent to FamilyMed's server and then to Anthropic's Claude to be read. It is used only to read this prescription.",
+  "rxConsentBody": "AI can read handwriting and Bangla. This photo goes to FamilyMed's server and then to Anthropic's Claude, only to read this prescription.",
   "rxConsentNothingAdded": "Nothing is added to your medicines without your confirmation.",
-  "rxConsentTitle": "Send this photo to cloud AI?",
+  "rxConsentTitle": "Let AI read this prescription?",
   "rxDeleteBody": "The photo and what was read from it will be deleted. Medicines you already confirmed stay in the medicine list.",
   "rxDeletePrescription": "Delete prescription",
   "rxDeleteTitle": "Delete this prescription?",
@@ -142,7 +142,8 @@
   "rxNoConfirmedFromPrescription": "No medicines confirmed from this prescription.",
   "rxOriginalUnavailable": "The original photo could not be loaded.",
   "rxPickFailed": "Could not open that photo. Try again.",
-  "rxReadWithCloud": "Read with cloud AI",
+  "rxReadOnPhone": "Read on this phone only",
+  "rxReadWithCloud": "Read with AI",
   "rxResumeReview": "Resume review",
   "rxScanPrescription": "Scan prescription",
   "rxStatusFailed": "Could not be read",
@@ -353,6 +354,14 @@
   },
   "otherAmount": "Other",
   "anyTime": "Any time",
+  "fromDate": "From {date}",
+  "@fromDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "untilDate": "Until {date}",
   "@untilDate": {
     "placeholders": {

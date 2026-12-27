@@ -345,6 +345,82 @@ void main() {
     expect(app.path, '/today');
   });
 
+  testWidgets('AI reads first when it is there, after a yes for this photo', (
+    tester,
+  ) async {
+    final app = _app([extraction()], cloud: true);
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    expect(app.prescriptions.uploadCreationIds, isEmpty);
+    expect(app.prescriptions.extractCalls, isEmpty);
+    await tester.tapKey('cloudConsentAgree');
+    expect(app.prescriptions.extractCalls.single, (
+      engine: 'cloud',
+      ocrText: null,
+      cloudConsent: true,
+    ));
+    expect(find.text('Is this right?'), findsOneWidget);
+  });
+
+  testWidgets('a dose that steps down becomes two routines in a row', (
+    tester,
+  ) async {
+    PrescriptionExtraction step(int position, String pattern) => extraction(
+      id: 'ext-${position + 1}',
+      position: position,
+      readName: 'Predcort',
+      readStrength: '20 mg',
+      rawInstruction: '$pattern 4 days',
+      mealRelation: 'after_food',
+      durationDays: 4,
+    );
+    final app = _app([step(0, '2+0+0'), step(1, '1+0+0')], cloud: true);
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    await tester.tapKey('cloudConsentAgree');
+    expect(find.byKey(const Key('question-duplicate')), findsNothing);
+    expect(find.textContaining('From '), findsOneWidget);
+    await tester.tapKey('startReminders');
+
+    final [first, second] = app.family.medicines;
+    expect(second.startDate.difference(first.endDate!).inHours, 24);
+    expect(second.endDate!.difference(second.startDate).inDays, 3);
+    expect(app.family.log.where((entry) => entry.startsWith('routine')), [
+      startsWith('routine Predcort 08:00x2'),
+      startsWith('routine Predcort 08:00x1'),
+    ]);
+  });
+
+  testWidgets('when AI cannot read it, the phone still tries', (tester) async {
+    for (final code in ['EXTRACTION_FAILED', 'EXTRACTION_RATE_LIMITED']) {
+      final app = _app([extraction()], cloud: true);
+      app.prescriptions.extractErrors.add(ApiError(code: code, message: ''));
+      await app.pump(tester, at: '/add');
+      await tester.tapKey('for-mother');
+      await tester.tapKey('takePhoto');
+      await tester.tapKey('cloudConsentAgree');
+      expect(
+        [for (final c in app.prescriptions.extractCalls) c.engine],
+        ['cloud', 'on_device'],
+      );
+      expect(find.text('Is this right?'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a server that was asleep does not hide the AI reading', (
+    tester,
+  ) async {
+    final app = _app([extraction()], cloud: true);
+    app.prescriptions.silentCapabilityCalls = 1;
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    expect(find.byKey(const Key('cloudConsentAgree')), findsOneWidget);
+  });
+
   testWidgets('an unread photo offers a new one, and the cloud only if asked', (
     tester,
   ) async {
@@ -352,6 +428,7 @@ void main() {
     await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
+    await tester.tapKey('cloudConsentCancel');
     expect(app.prescriptions.extractCalls.single.cloudConsent, isFalse);
     await tester.tapKey('readWithCloud');
     expect(

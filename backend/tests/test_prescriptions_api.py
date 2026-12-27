@@ -17,6 +17,7 @@ from app.prescriptions.cloud import (
     ExtractedPrescription,
     get_cloud_extractor,
 )
+from app.prescriptions.matching import MatchResult
 from app.prescriptions.models import Prescription
 from app.prescriptions.storage import DatabaseImageStore
 
@@ -513,6 +514,34 @@ async def test_cloud_success_records_consent_usage_and_suggestions_only(client, 
     assert list(medications.all()) == []  # extraction never creates an active medicine
 
 
+async def test_a_name_the_reader_was_not_sure_of_is_never_shown_as_likely(client, monkeypatch):
+    async def likely(*_args):
+        return MatchResult(confidence="likely", candidates=[])
+
+    monkeypatch.setattr(service, "match_medicine", likely)
+    use_extractor(
+        FakeExtractor(
+            ExtractedPrescription(
+                medicines=[
+                    ExtractedMedicine(read_name="Losectil", name_is_clear=True),
+                    ExtractedMedicine(read_name="Losectil", name_is_clear=False),
+                    ExtractedMedicine(read_name="Losectil"),
+                ]
+            )
+        )
+    )
+    auth = await register_user(client, "rx-clear@example.com")
+    member = await create_member(client, auth)
+    created = await upload(client, auth, member["id"])
+    response = await client.post(
+        f"/api/v1/prescriptions/{created.json()['id']}/extract",
+        headers=headers(auth),
+        json={"engine": "cloud", "cloud_consent": True},
+    )
+    confidences = [item["confidence"] for item in response.json()["extractions"]]
+    assert confidences == ["likely", "unsure", "unsure"]
+
+
 async def test_cloud_failure_releases_the_claim_and_reports_extraction_failed(client, db_session):
     use_extractor(FakeExtractor(error=CloudExtractionError("provider_error")))
     auth = await register_user(client, "rx-cloud-fail@example.com")
@@ -530,9 +559,34 @@ async def test_cloud_failure_releases_the_claim_and_reports_extraction_failed(cl
     assert prescription.processing_token is None
 
 
-async def test_cloud_daily_limit_is_enforced_per_user(client, monkeypatch):
+async def test_an_unclear_dose_is_marked_and_brings_no_duration(client):
+    clear = ExtractedMedicine(
+        read_name="Napa", raw_instruction="1+0+1 ৪ দিন", duration_days=4, dose_is_clear=True
+    )
+    unclear = clear.model_copy(update={"dose_is_clear": False})
+    use_extractor(FakeExtractor(ExtractedPrescription(medicines=[clear, unclear])))
+    auth = await register_user(client, "rx-dose@example.com")
+    member = await create_member(client, auth)
+    created = await upload(client, auth, member["id"])
+    response = await client.post(
+        f"/api/v1/prescriptions/{created.json()['id']}/extract",
+        headers=headers(auth),
+        json={"engine": "cloud", "cloud_consent": True},
+    )
+    lines = [
+        (item["raw_instruction"], item["duration_days"]) for item in response.json()["extractions"]
+    ]
+    assert lines == [("1+0+1 ৪ দিন", 4), ("1+0+1 ৪ দিন (?)", None)]
+
+
+@pytest.mark.parametrize("limits", [(1, 100), (20, 1)], ids=["per_user", "everyone"])
+async def test_cloud_daily_limits_are_enforced(client, monkeypatch, limits):
     monkeypatch.setattr(
-        service, "get_settings", lambda: SimpleNamespace(cloud_extraction_daily_limit=1)
+        service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            cloud_extraction_daily_limit=limits[0], cloud_extraction_total_daily_limit=limits[1]
+        ),
     )
     use_extractor(FakeExtractor(ExtractedPrescription(medicines=[])))
     auth = await register_user(client, "rx-cap@example.com")

@@ -96,17 +96,25 @@ def _cloud_results_as_parsed(payload: ExtractedPrescription) -> list[ParsedMedic
         raw_text = clamp_text(medicine.raw_text, 500) or " ".join(
             part for part in (medicine.read_name, medicine.read_strength) if part
         )
+        instruction = clamp_text(medicine.raw_instruction, 290)
+        if instruction is not None and not medicine.dose_is_clear:
+            # The app fills in times only from a plain pattern. With this mark it asks,
+            # and shows the user what was read.
+            instruction += " (?)"
         items.append(
             ParsedMedicine(
                 raw_text=raw_text or "",
                 read_name=clamp_text(medicine.read_name, 180),
+                name_is_clear=medicine.name_is_clear,
                 read_strength=clamp_text(medicine.read_strength, 80),
                 read_form=clamp_text(medicine.read_form, 80),
-                raw_instruction=clamp_text(medicine.raw_instruction, 300),
+                raw_instruction=instruction,
                 meal_relation=medicine.meal_relation,
                 duration_days=(
                     medicine.duration_days
-                    if medicine.duration_days is not None and 1 <= medicine.duration_days <= 3650
+                    if medicine.dose_is_clear
+                    and medicine.duration_days is not None
+                    and 1 <= medicine.duration_days <= 3650
                     else None
                 ),
             )
@@ -140,7 +148,12 @@ async def _replace_unconfirmed_extractions(
             prescription_id=prescription.id,
             position=position,
             raw_text=item.raw_text[:2000],
-            confidence=match.confidence,
+            # A name the reader was not sure of is always put to the user as a question.
+            confidence=(
+                "unsure"
+                if match.confidence == "likely" and not item.name_is_clear
+                else match.confidence
+            ),
             status="suggested",
             read_name=item.read_name,
             read_strength=item.read_strength,
@@ -361,7 +374,11 @@ async def _extract_cloud(
     # Phase 1: quota check, claim and image read, then commit. No model call inside.
     await lock_user(session, user_id)
     limit = get_settings().cloud_extraction_daily_limit
-    if await count_cloud_uses_today(session, user_id, now) >= limit:
+    total_limit = get_settings().cloud_extraction_total_daily_limit
+    if (
+        await count_cloud_uses_today(session, now, user_id=user_id) >= limit
+        or await count_cloud_uses_today(session, now) >= total_limit
+    ):
         await session.rollback()
         raise ApiError(
             429, "EXTRACTION_RATE_LIMITED", "The daily cloud reading limit has been reached."

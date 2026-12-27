@@ -46,13 +46,17 @@ PrescriptionExtraction extraction({
   );
 }
 
-Prescription prescriptionWith(List<PrescriptionExtraction> extractions) {
+Prescription prescriptionWith(
+  List<PrescriptionExtraction> extractions, {
+  String? engine,
+}) {
   return Prescription(
     id: 'rx-1',
     familyMemberId: 'member-1',
     status: 'needs_review',
     createdAt: DateTime(2026, 12, 23),
     medicineCount: 0,
+    engine: engine,
     extractions: extractions,
   );
 }
@@ -64,6 +68,9 @@ class FakePrescriptionRepository implements PrescriptionRepository {
   }) : extractions = extractions ?? <PrescriptionExtraction>[];
 
   final bool cloud;
+
+  /// How often the server gives no answer about what it can do.
+  int silentCapabilityCalls = 0;
   List<PrescriptionExtraction> extractions;
 
   /// Errors to throw on the next call, consumed in order.
@@ -86,8 +93,10 @@ class FakePrescriptionRepository implements PrescriptionRepository {
   Future<void>? extractGate;
 
   @override
-  Future<ScanCapabilities> capabilities() async =>
-      ScanCapabilities(cloudExtraction: cloud);
+  Future<ScanCapabilities> capabilities() async {
+    if (silentCapabilityCalls-- > 0) return ScanCapabilities.unavailable;
+    return ScanCapabilities(cloudExtraction: cloud);
+  }
 
   @override
   Future<List<Prescription>> listForMember(String memberId) async => const [];
@@ -131,7 +140,7 @@ class FakePrescriptionRepository implements PrescriptionRepository {
     final gate = extractGate;
     if (gate != null) await gate;
     if (extractErrors.isNotEmpty) throw extractErrors.removeAt(0);
-    return prescriptionWith(extractions);
+    return prescriptionWith(extractions, engine: engine);
   }
 
   @override

@@ -234,7 +234,11 @@ final prescriptionDetailProvider =
   return ref.watch(prescriptionRepositoryProvider).getPrescription(prescriptionId);
 });
 
-final scanCapabilitiesProvider = FutureProvider<ScanCapabilities>((ref) {
+/// Asked again on every visit: a sleeping server must not hide the better
+/// reading until the app is restarted.
+final scanCapabilitiesProvider = FutureProvider.autoDispose<ScanCapabilities>((
+  ref,
+) {
   ref.watch(authControllerProvider.select((auth) => auth.user?.id));
   return ref.watch(prescriptionRepositoryProvider).capabilities();
 });

@@ -156,6 +156,8 @@ void main() {
       await scrollThrough(tester);
       app.picker.captureError = null;
       await tester.tapKey('takePhoto');
+      await scrollThrough(tester);
+      await tester.tapKey('cloudConsentCancel');
       expect(find.byKey(const Key('readProblem')), findsOneWidget);
       await tester.tapKey('typeName');
       await tester.enterText(find.byKey(const Key('medicineNameField')), _long);

@@ -111,3 +111,14 @@ Plan: Render Free and Neon Free, both without a card. Rehearsed with the product
 Fixed on the way: a `%` in the database password stopped the start; sign-in had no limit on guesses (now 10 failures per email in 15 minutes); sessions ended after 30 days even in daily use, which also cleared the reminders (they now renew); sign-in errors were English for Bangla readers; API description pages are off in production.
 
 Not verified: Render and Neon themselves, until the owner has accounts. New sign-ups are not rate limited.
+
+## 2026-12-28: prescription reading works for handwriting (branch `fix/prescription-reading`)
+**Why it failed:** the phone's reader knows printed Latin letters only, and the AI reading was offered only when the phone found nothing, was hidden when the server was asleep, and has never had a key on the server.
+
+- The app asks for each photo and then reads with AI first. If AI fails or is at its limit, the phone's reader is tried by itself.
+- The AI marks names and doses it is not certain of. Both become questions in the app; an unclear dose carries " (?)" and brings no duration. Handwritten ৪/8, ৭/9 and ১/2 are the main risk.
+- A dose that steps down comes as neighbouring lines and becomes routines one after the other.
+- `FAMILYMED_CLOUD_EXTRACTION_TOTAL_DAILY_LIMIT` (100) caps everyone together.
+- Listing, data safety, health declaration and privacy page corrected; the listing no longer promises a shared family history.
+
+**Checked:** see the pull request. **Not verified:** a live AI call (no key on the server yet), a real phone.

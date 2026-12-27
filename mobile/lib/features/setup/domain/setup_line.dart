@@ -22,6 +22,7 @@ class SetupLine {
     PrescriptionExtraction extraction, {
     required String creationId,
     required DateTime today,
+    DateTime? startDate,
   }) => SetupLine(
     creationId: creationId,
     extraction: extraction,
@@ -37,7 +38,7 @@ class SetupLine {
       rawInstruction: extraction.rawInstruction,
       mealRelation: extraction.mealRelation,
       durationDays: extraction.durationDays,
-      today: today,
+      today: startDate ?? today,
     ),
   );
 
@@ -93,6 +94,43 @@ class SetupLine {
               item.status != 'completed' &&
               item.displayName.trim().toLowerCase() == wanted,
         ) ||
-        before.any((line) => line.plan.name.trim().toLowerCase() == wanted);
+        before.any(
+          (line) =>
+              line.plan.name.trim().toLowerCase() == wanted &&
+              !_oneAfterTheOther(line.plan, plan),
+        );
   }
+
+  /// Steps of one course ("2 for 4 days, then 1 for 4 days") are no repeat.
+  static bool _oneAfterTheOther(MedicinePlan first, MedicinePlan next) {
+    final end = first.endDate;
+    return end != null && next.startDate.isAfter(end);
+  }
+}
+
+/// When each line begins. The AI writes a changing dose as neighbouring lines
+/// of the same medicine; each step begins the day after the one before it ends.
+/// [endOf] gives the end of a step that was saved earlier.
+Map<String, DateTime> stepStarts(
+  List<PrescriptionExtraction> extractions, {
+  required DateTime today,
+  required DateTime? Function(PrescriptionExtraction step) endOf,
+}) {
+  String nameOf(PrescriptionExtraction item) =>
+      item.readName?.trim().toLowerCase() ?? '';
+  final starts = <String, DateTime>{};
+  for (final (index, item) in extractions.indexed) {
+    starts[item.id] = today;
+    if (index == 0) continue;
+    final before = extractions[index - 1];
+    final days = before.durationDays;
+    if (nameOf(item).isEmpty || nameOf(item) != nameOf(before)) continue;
+    if (days == null || days < 1) continue;
+    final from = starts[before.id]!;
+    final end =
+        endOf(before) ?? DateTime(from.year, from.month, from.day + days - 1);
+    final next = DateTime(end.year, end.month, end.day + 1);
+    if (next.isAfter(today)) starts[item.id] = next;
+  }
+  return starts;
 }

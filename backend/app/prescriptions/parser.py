@@ -297,6 +297,7 @@ class ParsedMedicine:
     raw_instruction: str | None = None
     meal_relation: str = "unspecified"
     duration_days: int | None = None
+    name_is_clear: bool = True
     _instruction_tokens: list[str] = field(default_factory=list, repr=False)
 
 

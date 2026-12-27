@@ -7,6 +7,7 @@ import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/medications/presentation/medicine_name_sheet.dart';
 import 'package:familymed/features/prescriptions/data/prescription_image_picker.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
+import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/prescriptions/presentation/cloud_consent_sheet.dart';
 import 'package:familymed/features/setup/data/setup_controller.dart';
 import 'package:familymed/features/setup/presentation/person_chooser.dart';
@@ -30,6 +31,7 @@ class AddMedicineScreen extends ConsumerStatefulWidget {
 
 class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
   bool _picking = false;
+  bool _asking = false;
   bool _whoMissing = false;
   String? _error;
 
@@ -92,8 +94,26 @@ class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
   }
 
   Future<void> _read(String path) async {
-    final found = await ref.read(setupProvider.notifier).readPhoto(path);
+    final found = await ref
+        .read(setupProvider.notifier)
+        .readPhoto(path, askCloud: _askCloud);
     if (found && mounted) unawaited(context.push('/add/check'));
+  }
+
+  /// The cloud AI reads handwriting and Bangla, which the phone cannot. It is
+  /// offered first, and this photo is sent only after a yes.
+  Future<bool> _askCloud() async {
+    var able = await ref.read(scanCapabilitiesProvider.future);
+    if (identical(able, ScanCapabilities.unavailable)) {
+      // No answer, which is not a no: the server may have been waking up.
+      if (!mounted) return false;
+      able = await ref.refresh(scanCapabilitiesProvider.future);
+    }
+    if (!able.cloudExtraction || !mounted) return false;
+    setState(() => _asking = true);
+    final agreed = await confirmCloudExtraction(context, phoneInstead: true);
+    if (mounted) setState(() => _asking = false);
+    return agreed;
   }
 
   Future<void> _again({bool withCloud = false}) async {
@@ -127,6 +147,8 @@ class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final setup = ref.watch(setupProvider);
+    // Asked early, so a sleeping server is awake when the photo is ready.
+    ref.watch(scanCapabilitiesProvider);
     final problem = setup.readProblem;
     final picker = ref.read(prescriptionImagePickerProvider);
     final photo = ref.read(setupProvider.notifier).photoPath ?? _keptPhoto;
@@ -161,7 +183,10 @@ class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
                         const SizedBox(height: 16),
                       ],
                       Expanded(
-                        child: _PhotoFrame(path: photo, reading: setup.reading),
+                        child: _PhotoFrame(
+                          path: photo,
+                          reading: setup.reading && !_asking,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       if (setup.reading)

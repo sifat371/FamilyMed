@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     extraction_model: str = "claude-opus-5-6"
     cloud_extraction_daily_limit: int = Field(default=20, ge=0, le=1000)
+    # Everyone together, so made-up accounts cannot run up the bill.
+    cloud_extraction_total_daily_limit: int = Field(default=100, ge=0, le=100_000)
 
     @property
     def cors_origin_list(self) -> list[str]:

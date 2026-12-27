@@ -85,19 +85,19 @@ async def lock_user(session: AsyncSession, user_id: UUID) -> None:
     await session.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
-async def count_cloud_uses_today(session: AsyncSession, user_id: UUID, now: datetime) -> int:
+async def count_cloud_uses_today(
+    session: AsyncSession, now: datetime, *, user_id: UUID | None = None
+) -> int:
+    """Uses since midnight UTC by one user, or by everyone when no user is given."""
     start_of_day = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    return int(
-        await session.scalar(
-            select(func.count())
-            .select_from(CloudExtractionUsage)
-            .where(
-                CloudExtractionUsage.user_id == user_id,
-                CloudExtractionUsage.created_at >= start_of_day,
-            )
-        )
-        or 0
+    query = (
+        select(func.count())
+        .select_from(CloudExtractionUsage)
+        .where(CloudExtractionUsage.created_at >= start_of_day)
     )
+    if user_id is not None:
+        query = query.where(CloudExtractionUsage.user_id == user_id)
+    return int(await session.scalar(query) or 0)
 
 
 async def medicine_counts(session: AsyncSession, prescription_ids: list[UUID]) -> dict[UUID, int]:
