@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # in prescription_images (free-tier beta without a persistent disk).
     prescription_storage: Literal["local", "database"] = "local"
     prescription_local_dir: str = "storage/prescriptions"
+    # FamilyMed's own reading model (infra/server). Used before any outside provider.
+    reader_url: str = ""
     # Cloud (vision) extraction is unavailable unless a key is configured.
     anthropic_api_key: SecretStr | None = None
     extraction_model: str = "claude-opus-5-6"

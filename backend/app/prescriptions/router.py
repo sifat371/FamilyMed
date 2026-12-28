@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.auth import get_current_user
-from app.config import get_settings
 from app.db import get_db_session
 from app.medications.schemas import MemberMedicationResponse
 from app.prescriptions import service
@@ -59,8 +58,7 @@ def _extraction_response(extraction) -> ExtractionResponse:
 
 @router.get("/capabilities", response_model=CapabilitiesResponse)
 async def capabilities(_current_user: CurrentUser) -> CapabilitiesResponse:
-    settings = get_settings()
-    return CapabilitiesResponse(cloud_extraction=bool(settings.anthropic_api_key))
+    return CapabilitiesResponse(cloud_extraction=get_cloud_extractor() is not None)
 
 
 @router.post(

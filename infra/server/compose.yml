@@ -1,0 +1,131 @@
+# FamilyMed's whole server: database, API, reading model and backups.
+# The same file runs on the owner's PC now and on a rented server later. See README.md.
+name: familymed-server
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  # The API only accepts an encrypted database connection, so `certs` makes a certificate once.
+  certs:
+    image: caddy:2-alpine
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        [ -s /certs/server.key ] && exit 0
+        apk add -q --no-cache openssl &&
+        openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=db -keyout /certs/server.key -out /certs/server.crt 2>/dev/null &&
+        chown 70:70 /certs/* && chmod 600 /certs/server.key
+    volumes: [certs:/certs]
+    networks: [web]
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    command: postgres -c ssl=on -c ssl_cert_file=/certs/server.crt -c ssl_key_file=/certs/server.key
+    environment:
+      POSTGRES_DB: familymed
+      POSTGRES_USER: familymed
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data, certs:/certs:ro]
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U familymed -d familymed"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    logging: *logs
+
+  api:
+    build: ../../backend
+    image: familymed-api:local
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      FAMILYMED_ENV: ${FAMILYMED_ENV:-production}
+      FAMILYMED_DATABASE_URL: postgresql://familymed:${DB_PASSWORD}@db:5432/familymed
+      FAMILYMED_JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      FAMILYMED_SUPPORT_EMAIL: ${SUPPORT_EMAIL:?Set SUPPORT_EMAIL}
+      FAMILYMED_GOOGLE_WEB_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
+      FAMILYMED_CORS_ORIGINS: ""
+      FAMILYMED_PRESCRIPTION_STORAGE: database
+      FAMILYMED_READER_URL: ${READER_URL-http://reader:8080}
+    # Only this computer can reach the port. Tailscale or Caddy puts HTTPS in front.
+    ports: ["127.0.0.1:${API_PORT:-18080}:10000"]
+    networks: [private, web]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:10000/api/v1/ready', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    mem_limit: 768m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logs
+
+  # Reads prescription photos. It has no way out to the internet and keeps no photos.
+  reader:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    user: ${SERVER_USER:-1000:1000} # the owner of the models folder
+    restart: unless-stopped
+    # Options and values are separate items: "--model=a_b" would turn "_" into "-".
+    command:
+      ["--model", "/models/${READER_MODEL:?Set READER_MODEL}",
+       "--mmproj", "/models/${READER_VISION:?Set READER_VISION}",
+       "--host", "0.0.0.0", "--port", "8080", "--ctx-size", "8192", "--parallel", "1",
+       "--threads", "${READER_THREADS:-4}", "--jinja", "--no-webui"]
+    volumes: ["${MODELS_DIR:?Set MODELS_DIR}:/models:ro"]
+    networks: [private]
+    cpus: ${READER_CPUS:-4}
+    mem_limit: ${READER_MEMORY:-5g}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logs
+
+  # Saves a checked copy of the database every day and keeps the last 14 days.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    user: ${SERVER_USER:-1000:1000}
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: familymed
+      PGDATABASE: familymed
+      PGPASSWORD: ${DB_PASSWORD}
+    entrypoint: ["/bin/sh", "/backup.sh", "daily"]
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:?Set BACKUP_DIR}:/backups
+    networks: [private]
+    mem_limit: 256m
+    logging: *logs
+
+  # Only on a rented server with its own domain: docker compose --profile public up -d
+  https:
+    image: caddy:2-alpine
+    profiles: [public]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to api:10000
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    networks: [web]
+    logging: *logs
+
+networks:
+  private: { internal: true }
+  web:
+
+volumes:
+  db:
+  certs:
+  caddy:

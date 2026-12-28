@@ -163,6 +163,10 @@ def build_cloud_extractor(
 
 def get_cloud_extractor() -> CloudExtractor | None:
     settings = get_settings()
+    if settings.reader_url:
+        from app.prescriptions.own_reader import OwnReader
+
+        return OwnReader(settings.reader_url)
     key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
     return build_cloud_extractor(key, settings.extraction_model)
 

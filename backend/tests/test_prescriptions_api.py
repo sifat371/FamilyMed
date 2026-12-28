@@ -5,11 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 from PIL import Image
+from pydantic import SecretStr
 from sqlalchemy import select
 
+from app.config import get_settings
 from app.main import app
 from app.medications.models import MedicineMaster, MemberMedication
-from app.prescriptions import router as prescription_router_module
 from app.prescriptions import service
 from app.prescriptions.cloud import (
     CloudExtractionError,
@@ -890,20 +891,18 @@ async def test_delete_removes_extractions_and_image_but_keeps_confirmed_medicine
 
 async def test_capabilities_reflect_configuration_without_revealing_the_key(client, monkeypatch):
     auth = await register_user(client, "rx-caps@example.com")
-    monkeypatch.setattr(
-        prescription_router_module,
-        "get_settings",
-        lambda: SimpleNamespace(anthropic_api_key=None),
-    )
-    off = await client.get("/api/v1/capabilities", headers=headers(auth))
-    assert off.json() == {"cloud_extraction": False}
-    monkeypatch.setattr(
-        prescription_router_module,
-        "get_settings",
-        lambda: SimpleNamespace(anthropic_api_key=SimpleNamespace(get_secret_value=lambda: "k")),
-    )
-    on = await client.get("/api/v1/capabilities", headers=headers(auth))
-    assert on.json() == {"cloud_extraction": True}
+    for name, value, expected in [
+        (None, "", False),
+        ("anthropic_api_key", SecretStr("k"), True),
+        ("reader_url", "http://reader:8080", True),
+    ]:
+        with monkeypatch.context() as patch:
+            patch.setattr(get_settings(), "anthropic_api_key", None)
+            patch.setattr(get_settings(), "reader_url", "")
+            if name:
+                patch.setattr(get_settings(), name, value)
+            answer = await client.get("/api/v1/capabilities", headers=headers(auth))
+        assert answer.json() == {"cloud_extraction": expected}
 
 
 async def test_medicine_search_ranks_prefix_matches_first_and_hides_inactive(client, db_session):
