@@ -11,9 +11,10 @@ Answers must match what the release build actually does. Re-check before each su
 | Photos | Only if the user scans a prescription | No | Yes | App functionality | Prescription images. The scan feature **is** in this release, so declare **Photos**. |
 | User IDs | Yes | No | No | Account management | Account ID, Google account subject ID if linked |
 | App activity / other | Dose actions and timestamps | No | No | App functionality | Recorded as dose history |
+| Crash logs | Yes | No | No | App functionality (repairing failures) | Kind of error, place in the program, app version. No account, no error text. Sent to our own server without signing in |
 
 ## Data not collected
-Location, contacts, financial info, advertising IDs, device-wide browsing, and crash analytics (none is configured). If crash reporting is added later, update this form.
+Location, contacts, financial info, advertising IDs and device-wide browsing. No outside crash or analytics service is used.
 
 ## Security practices
 - Data is encrypted in transit (HTTPS required for release builds).

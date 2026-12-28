@@ -1,5 +1,5 @@
 #!/bin/bash
-# FamilyMed server helper. Usage: ./fm up | down | status | logs [service] | backup | restore FILE
+# FamilyMed server helper. Usage: ./fm up | down | status | logs [service] | problems | backup | restore FILE
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 env_file="${FAMILYMED_SERVER_ENV:-$(readlink -f ../../..)/server/server.env}"
@@ -10,6 +10,7 @@ case "${1:-}" in
   down) dc down ;; # keeps the database
   status) dc ps --format 'table {{.Service}}\t{{.Status}}'; docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $(dc ps -q) ;;
   logs) shift; dc logs --tail 80 "$@" ;;
+  problems) dc exec -T db psql -U familymed -d familymed -c "select times, app_version, kind, to_char(last_seen, 'YYYY-MM-DD HH24:MI') as last_seen_utc, stack from problem_reports order by last_seen desc limit 20" ;;
   backup) dc exec -T backup sh /backup.sh once ;;
   restore)
     file="${2:?Which file?}"

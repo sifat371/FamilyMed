@@ -9,13 +9,14 @@ import logging
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.care.alerts import raise_alerts
 from app.doses.reconciliation import reconcile_schedule
 from app.prescriptions.cloud import CloudExtractor
 from app.prescriptions.service import read_next_in_line
+from app.problems.models import ProblemReport
 from app.schedules.generation import generate_schedule_window
 from app.schedules.models import MedicationSchedule
 
@@ -23,6 +24,8 @@ logger = logging.getLogger("familymed.worker")
 TICK_SECONDS = 60
 READ_CHECK_SECONDS = 2
 REFRESH_EVERY = timedelta(hours=1)
+# The privacy page promises this.
+KEEP_PROBLEMS = timedelta(days=90)
 
 
 async def refresh_schedules(factory: async_sessionmaker[AsyncSession], now_utc: datetime) -> None:
@@ -48,6 +51,13 @@ async def refresh_schedules(factory: async_sessionmaker[AsyncSession], now_utc: 
             logger.error("A routine could not be refreshed: %s", type(error).__name__)
 
 
+async def forget_old_problems(session: AsyncSession, now_utc: datetime) -> None:
+    await session.execute(
+        delete(ProblemReport).where(ProblemReport.last_seen < now_utc - KEEP_PROBLEMS)
+    )
+    await session.commit()
+
+
 async def read_photos_forever(
     factory: async_sessionmaker[AsyncSession], extractor: CloudExtractor
 ) -> None:
@@ -71,6 +81,8 @@ async def run_forever(factory: async_sessionmaker[AsyncSession]) -> None:
             if refreshed_at is None or now - refreshed_at >= REFRESH_EVERY:
                 await refresh_schedules(factory, now)
                 refreshed_at = now
+                async with factory() as session:
+                    await forget_old_problems(session, now)
             async with factory() as session:
                 raised = await raise_alerts(session, now)
             if raised:

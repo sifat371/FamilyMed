@@ -19,3 +19,4 @@ async def test_privacy_page_says_photos_stay_on_our_server(client):
     text = (await client.get("/privacy")).text
     assert "not sent to any AI company" in text
     assert "Anthropic" not in text
+    assert "no name, account, medicine or error text" in text

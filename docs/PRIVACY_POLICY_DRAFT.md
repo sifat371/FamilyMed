@@ -15,6 +15,9 @@ FamilyMed is a medication-care organization and reminder app. It is not a medica
 ## Prescription photos and AI reading (optional)
 If you choose to scan a prescription, the photo is stored on our server with the scan record. An AI model on FamilyMed's own server reads it only after you agree for that photo; otherwise the text is read on your phone. The photo is not sent to any AI company.
 
+## Problem reports
+When the app fails, it sends us the kind of error, the place in the program and the app version. No name, account, medicine or error text is in it. A report is deleted 90 days after the failure was last seen.
+
 ## Why we use information
 We process this information to authenticate accounts, organize medication-care records, display dose history, and schedule relevant reminders. We do not claim to diagnose illness, recommend doses, or independently prescribe medication. The app is not medical advice.
 

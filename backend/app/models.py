@@ -10,6 +10,7 @@ from app.prescriptions.models import (
     PrescriptionExtraction,
     PrescriptionImage,
 )
+from app.problems.models import ProblemReport
 from app.schedules.models import MedicationSchedule, ScheduleTime
 from app.users.models import User
 
@@ -29,6 +30,7 @@ __all__ = [
     "Prescription",
     "PrescriptionExtraction",
     "PrescriptionImage",
+    "ProblemReport",
     "ScheduleTime",
     "ScheduledDose",
     "User",

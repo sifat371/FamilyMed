@@ -23,6 +23,7 @@ from app.notifications.router import router as notification_router
 from app.prescriptions.cloud import get_queue_reader
 from app.prescriptions.router import router as prescription_router
 from app.prescriptions.upload_limits import UploadBodyLimitMiddleware
+from app.problems.router import router as problem_router
 from app.schedules.router import router as schedule_router
 
 settings = get_settings()
@@ -98,3 +99,4 @@ app.include_router(schedule_router, prefix="/api/v1")
 app.include_router(dose_router, prefix="/api/v1")
 app.include_router(notification_router, prefix="/api/v1")
 app.include_router(prescription_router, prefix="/api/v1")
+app.include_router(problem_router, prefix="/api/v1")
