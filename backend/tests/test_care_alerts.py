@@ -2,20 +2,16 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, update
 
-from app.auth.account_deletion import delete_account
 from app.care.alerts import raise_alerts
 from app.care.models import DOSE_NOT_MARKED, CareEvent
 from app.care.worker import refresh_schedules
 from app.db import async_session_factory
 from app.doses.models import DoseLog, ScheduledDose
 from app.families.models import FamilyMember
-from app.main import app
 from app.schedules.models import MedicationSchedule
-from app.users.models import User
-from tests.care_helpers import add_person, add_routine, dhaka, join, sign_up
+from tests.care_helpers import add_person, add_routine, dhaka, forget, join, sign_up
 
 
 async def _late(account):
@@ -128,21 +124,6 @@ async def test_the_owner_hears_it_when_the_chosen_person_has_left(client, db_ses
     assert len(await _late(rafi)) == 1
 
 
-@pytest.fixture
-async def real_client():
-    """Really saves, so that several connections see the same family. Cleans up after."""
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        yield client
-
-
-async def _forget(*accounts):
-    async with async_session_factory() as session:
-        for account in accounts:
-            user = await session.get(User, account.id)
-            user.google_subject = f"test-{user.id}"
-            await delete_account(session, user, google_subject=user.google_subject)
-
-
 async def test_many_workers_and_phones_at_once_make_one_of_everything(real_client):
     rafi, amma, mother, _, day = await _amma_and_rafi(real_client, "08:00")
     try:
@@ -184,7 +165,7 @@ async def test_many_workers_and_phones_at_once_make_one_of_everything(real_clien
                 == 1
             )
     finally:
-        await _forget(amma, rafi)
+        await forget(amma, rafi)
 
 
 async def test_two_phones_answering_at_once_leave_one_answer(real_client):
@@ -207,4 +188,4 @@ async def test_two_phones_answering_at_once_leave_one_answer(real_client):
         codes = await asyncio.gather(answer(amma, "taken", 1), answer(rafi, "skip", 2))
         assert sorted(codes) == [200, 409]
     finally:
-        await _forget(amma, rafi)
+        await forget(amma, rafi)

@@ -36,3 +36,10 @@ async def client(db_session):
             yield test_client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def real_client():
+    """Really saves, so that several connections see the same family. Cleans up after."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client

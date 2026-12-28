@@ -24,6 +24,8 @@ from app.prescriptions.parser import split_name, written_meal_relation
 
 # The app waits 120 seconds for an answer; stop a little before it does.
 READER_TIMEOUT_SECONDS = 105.0
+# Nobody waits on the line for a queued photo, so a busy computer may take longer.
+QUEUE_TIMEOUT_SECONDS = 300.0
 # A small model can repeat itself without end. Both limits stop that.
 MAX_TOKENS = 1500
 MAX_MEDICINES = 20
@@ -63,8 +65,15 @@ def _answer_schema() -> dict:
 
 
 class OwnReader:
-    def __init__(self, url: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        url: str,
+        *,
+        timeout: float = READER_TIMEOUT_SECONDS,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         self._url = url.rstrip("/") + "/v1/chat/completions"
+        self._timeout = timeout
         self._transport = transport
 
     async def extract(self, image_jpeg: bytes) -> ExtractedPrescription:
@@ -99,7 +108,7 @@ class OwnReader:
         }
         try:
             async with httpx.AsyncClient(
-                timeout=READER_TIMEOUT_SECONDS, transport=self._transport
+                timeout=self._timeout, transport=self._transport
             ) as client:
                 response = await client.post(self._url, json=body)
                 response.raise_for_status()

@@ -23,6 +23,15 @@ async def list_accessible_members(session: AsyncSession, user_id: UUID) -> list[
     return list(result.all())
 
 
+async def family_roles(session: AsyncSession, user_id: UUID) -> dict[UUID, str]:
+    rows = await session.execute(
+        select(FamilyMembership.family_id, FamilyMembership.role).where(
+            FamilyMembership.user_id == user_id, FamilyMembership.status == "active"
+        )
+    )
+    return {family_id: role for family_id, role in rows}
+
+
 async def require_accessible_member(
     session: AsyncSession,
     user_id: UUID,

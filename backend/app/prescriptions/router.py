@@ -18,6 +18,7 @@ from app.prescriptions.schemas import (
     PrescriptionDetailResponse,
     PrescriptionResponse,
     SelectCandidateRequest,
+    WaitingPrescription,
 )
 from app.users.models import User
 
@@ -45,6 +46,7 @@ def _detail_response(detail: dict) -> PrescriptionDetailResponse:
     base = _prescription_response(detail["prescription"], detail["count"])
     return PrescriptionDetailResponse(
         **base.model_dump(),
+        ahead=detail["ahead"],
         extractions=[
             ExtractionResponse.model_validate(item, from_attributes=True)
             for item in detail["extractions"]
@@ -90,6 +92,22 @@ async def list_prescriptions(
 ) -> list[PrescriptionResponse]:
     prescriptions, counts = await service.list_prescriptions(session, current_user.id, member_id)
     return [_prescription_response(item, counts.get(item.id, 0)) for item in prescriptions]
+
+
+# Before the route below, which would take "waiting" for an id.
+@router.get("/prescriptions/waiting", response_model=list[WaitingPrescription])
+async def waiting_prescriptions(
+    session: DbSession, current_user: CurrentUser
+) -> list[WaitingPrescription]:
+    return [
+        WaitingPrescription(
+            id=item.id,
+            family_member_id=item.family_member_id,
+            family_member_name=name,
+            status=item.status,
+        )
+        for item, name in await service.list_waiting(session, current_user.id)
+    ]
 
 
 @router.get("/prescriptions/{prescription_id}", response_model=PrescriptionDetailResponse)

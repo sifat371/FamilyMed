@@ -4,6 +4,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
+from app.auth.account_deletion import delete_account
+from app.db import async_session_factory
+from app.users.models import User
+
 DHAKA = ZoneInfo("Asia/Dhaka")
 
 
@@ -11,7 +15,8 @@ class Account:
     def __init__(self, client, body):
         self._client = client
         self.id = UUID(body["user"]["id"])
-        self._headers = {"Authorization": f"Bearer {body['access_token']}"}
+        self.token = body["access_token"]
+        self._headers = {"Authorization": f"Bearer {self.token}"}
 
     async def call(self, method, path, expect=200, **json):
         response = await self._client.request(
@@ -87,3 +92,12 @@ async def join(owner, guest, role, member_id=None):
 
 def dhaka(day, hour, minute=0):
     return datetime(day.year, day.month, day.day, hour, minute, tzinfo=DHAKA).astimezone(UTC)
+
+
+async def forget(*accounts):
+    """Removes what a test with `real_client` really saved."""
+    async with async_session_factory() as session:
+        for account in accounts:
+            user = await session.get(User, account.id)
+            user.google_subject = f"test-{user.id}"
+            await delete_account(session, user, google_subject=user.google_subject)

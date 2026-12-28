@@ -14,11 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.care.alerts import raise_alerts
 from app.doses.reconciliation import reconcile_schedule
+from app.prescriptions.cloud import CloudExtractor
+from app.prescriptions.service import read_next_in_line
 from app.schedules.generation import generate_schedule_window
 from app.schedules.models import MedicationSchedule
 
 logger = logging.getLogger("familymed.worker")
 TICK_SECONDS = 60
+READ_CHECK_SECONDS = 2
 REFRESH_EVERY = timedelta(hours=1)
 
 
@@ -43,6 +46,21 @@ async def refresh_schedules(factory: async_sessionmaker[AsyncSession], now_utc: 
         except Exception as error:
             # The kind of error only: its text could hold what a person takes.
             logger.error("A routine could not be refreshed: %s", type(error).__name__)
+
+
+async def read_photos_forever(
+    factory: async_sessionmaker[AsyncSession], extractor: CloudExtractor
+) -> None:
+    """One photo at a time: the reading model uses the whole processor."""
+    while True:
+        busy = False
+        try:
+            async with factory() as session:
+                busy = await read_next_in_line(session, extractor, datetime.now(UTC))
+        except Exception as error:
+            logger.error("A photo could not be read: %s", type(error).__name__)
+        if not busy:
+            await asyncio.sleep(READ_CHECK_SECONDS)
 
 
 async def run_forever(factory: async_sessionmaker[AsyncSession]) -> None:

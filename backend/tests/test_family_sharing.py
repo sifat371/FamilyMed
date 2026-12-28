@@ -1,12 +1,14 @@
 from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select, update
 
+from app.doses.models import ScheduledDose
 from app.families.models import Family, FamilyInvitation, FamilyMember
 from app.families.sharing import wrong_codes
 from app.medications.models import MemberMedication
-from tests.care_helpers import add_person, add_routine, invite, join, sign_up
+from tests.care_helpers import DHAKA, add_person, add_routine, invite, join, sign_up
 
 
 async def _names(account):
@@ -245,3 +247,56 @@ async def test_the_alert_goes_to_somebody_else_who_can_see_the_records(client):
     await amma.call("PUT", path, after_minutes=None)  # it is her say too
     member = await rafi.call("GET", f"/family-members/{mother['id']}")
     assert member["alert_after_minutes"] is None
+
+
+async def test_today_says_who_answered_and_what_this_phone_may_change(client, db_session):
+    rafi, amma, mitu = [await sign_up(client, name) for name in ("Rafi", "Amma", "Mitu")]
+    mother = await add_person(rafi)
+    await add_routine(rafi, mother["id"], "08:00")
+    await join(rafi, amma, "self", mother["id"])
+    await join(rafi, mitu, "viewer")
+    # The routine begins tomorrow; move its first dose to today.
+    dose = await db_session.scalar(
+        select(ScheduledDose)
+        .where(ScheduledDose.family_member_id == UUID(mother["id"]))
+        .order_by(ScheduledDose.scheduled_at)
+        .limit(1)
+    )
+    dose.scheduled_local_date = datetime.now(DHAKA).date()
+    dose.scheduled_at = datetime.now(UTC) - timedelta(minutes=1)
+    dose.status = "pending"
+    await db_session.commit()
+
+    async def today(account):
+        (group,) = await account.call("GET", "/today")
+        (seen,) = [item for item in group["doses"] if item["id"] == str(dose.id)]
+        return group["my_role"], seen["answered_by_name"], seen["answered_by_user_id"]
+
+    assert await today(rafi) == ("owner", None, None)
+    await amma.call(
+        "POST",
+        f"/doses/{dose.id}/taken",
+        client_action_id=str(uuid4()),
+        occurred_at=datetime.now(UTC).isoformat(),
+    )
+    assert await today(rafi) == ("owner", "Amma", str(amma.id))
+    assert await today(amma) == ("self", "Amma", str(amma.id))
+    assert await today(mitu) == ("viewer", "Amma", str(amma.id))
+
+
+async def test_the_stamp_changes_only_for_those_it_concerns(client):
+    rafi, amma, stranger = [await sign_up(client, name) for name in ("Rafi", "Amma", "Other")]
+    mother = await add_person(rafi)
+    await join(rafi, amma, "self", mother["id"])
+
+    async def stamps():
+        return [
+            (await account.call("GET", "/care-events/plan-stamp"))["stamp"]
+            for account in (rafi, amma, stranger)
+        ]
+
+    before = await stamps()
+    assert await stamps() == before
+    await add_routine(rafi, mother["id"], "08:00")
+    after = await stamps()
+    assert after[0] != before[0] and after[1] != before[1] and after[2] == before[2]

@@ -83,6 +83,14 @@ def get_cloud_extractor() -> CloudExtractor | None:
     return OwnReader(url) if url else None
 
 
+def get_queue_reader() -> CloudExtractor | None:
+    """For photos in line, where no phone is holding a connection open."""
+    from app.prescriptions.own_reader import QUEUE_TIMEOUT_SECONDS, OwnReader
+
+    url = get_settings().reader_url
+    return OwnReader(url, timeout=QUEUE_TIMEOUT_SECONDS) if url else None
+
+
 def clamp_text(value: str | None, limit: int) -> str | None:
     if value is None:
         return None

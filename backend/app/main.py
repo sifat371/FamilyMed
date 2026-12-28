@@ -20,6 +20,7 @@ from app.families.router import router as family_router
 from app.families.sharing_router import router as sharing_router
 from app.medications.router import router as medication_router
 from app.notifications.router import router as notification_router
+from app.prescriptions.cloud import get_queue_reader
 from app.prescriptions.router import router as prescription_router
 from app.prescriptions.upload_limits import UploadBodyLimitMiddleware
 from app.schedules.router import router as schedule_router
@@ -32,11 +33,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     if not settings.worker_enabled:
         yield
         return
-    task = asyncio.create_task(worker.run_forever(async_session_factory))
+    tasks = [asyncio.create_task(worker.run_forever(async_session_factory))]
+    if (reader := get_queue_reader()) is not None:
+        tasks.append(asyncio.create_task(worker.read_photos_forever(async_session_factory, reader)))
     try:
         yield
     finally:
-        await worker.stop(task)
+        for task in tasks:
+            await worker.stop(task)
 
 
 # The API description is for developers, not for the public server.

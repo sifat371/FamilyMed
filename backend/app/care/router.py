@@ -1,10 +1,11 @@
+import hashlib
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -15,6 +16,7 @@ from app.doses.models import ScheduledDose
 from app.families.access import member_access
 from app.families.models import Family, FamilyMember
 from app.medications.models import MemberMedication
+from app.schedules.models import MedicationSchedule
 from app.users.models import User
 
 router = APIRouter(prefix="/care-events", tags=["care"])
@@ -98,6 +100,38 @@ async def waiting_events(
         )
         for event, family_name, member_name, actor_name in rows
     ]
+
+
+class PlanStamp(BaseModel):
+    stamp: str
+
+
+@router.get("/plan-stamp", response_model=PlanStamp)
+async def plan_stamp(session: DbSession, current_user: CurrentUser) -> PlanStamp:
+    """Changes whenever a medicine, routine, answer or person does. A phone asks this often and
+    fetches a month of reminders only when it differs."""
+    parts: list[str] = []
+    for table, member_id in (
+        (FamilyMember, FamilyMember.id),
+        (MemberMedication, MemberMedication.family_member_id),
+        (ScheduledDose, ScheduledDose.family_member_id),
+    ):
+        query = select(func.count(), func.max(table.updated_at)).select_from(table)
+        if table is not FamilyMember:
+            query = query.join(FamilyMember, FamilyMember.id == member_id)
+        count, latest = (await session.execute(query.where(member_access(current_user.id)))).one()
+        parts.append(f"{count}:{latest}")
+    count, latest = (
+        await session.execute(
+            select(func.count(), func.max(MedicationSchedule.updated_at))
+            .select_from(MedicationSchedule)
+            .join(MemberMedication, MemberMedication.id == MedicationSchedule.member_medication_id)
+            .join(FamilyMember, FamilyMember.id == MemberMedication.family_member_id)
+            .where(member_access(current_user.id))
+        )
+    ).one()
+    parts.append(f"{count}:{latest}")
+    return PlanStamp(stamp=hashlib.sha256("|".join(parts).encode()).hexdigest()[:32])
 
 
 @router.post("/received", status_code=status.HTTP_204_NO_CONTENT)

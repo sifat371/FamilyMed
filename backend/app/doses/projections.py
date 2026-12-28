@@ -20,7 +20,11 @@ from app.doses.schemas import (
 )
 from app.families.access import member_access
 from app.families.models import FamilyMember
-from app.families.repository import list_accessible_members, require_accessible_member
+from app.families.repository import (
+    family_roles,
+    list_accessible_members,
+    require_accessible_member,
+)
 from app.medications.models import MemberMedication
 from app.notifications.models import NotificationPreference
 from app.schedules.generation import generate_schedule_window
@@ -36,6 +40,7 @@ async def build_today(
     now_utc = now_utc.astimezone(UTC)
     await _refresh_accessible_schedules(session, user_id, now_utc)
     members = await list_accessible_members(session, user_id)
+    roles = await family_roles(session, user_id)
     groups: list[TodayMemberResponse] = []
     for member in members:
         local_date = now_utc.astimezone(ZoneInfo(member.timezone)).date()
@@ -70,8 +75,11 @@ async def build_today(
                 )
             ).all()
         )
+        answered_by = await _answered_by(
+            session, [dose.id for dose, *_ in rows if dose.status in ("taken", "skipped")]
+        )
         doses = [
-            _today_dose(dose, medication, member.name)
+            _today_dose(dose, medication, member.name, answered_by.get(dose.id))
             for dose, medication, _schedule in rows
         ]
         doses.sort(key=lambda item: (item.effective_reminder_at, item.id))
@@ -82,12 +90,28 @@ async def build_today(
                 relationship=member.relationship,
                 local_date=local_date,
                 timezone=member.timezone,
+                my_role=roles[member.family_id],
                 taken_count=sum(item.status == "taken" for item in doses),
                 total_count=len(doses),
                 doses=doses,
             )
         )
     return groups
+
+
+async def _answered_by(
+    session: AsyncSession, dose_ids: list[UUID]
+) -> dict[UUID, tuple[UUID, str]]:
+    """The person behind the last answer to each dose."""
+    if not dose_ids:
+        return {}
+    rows = await session.execute(
+        select(DoseLog.scheduled_dose_id, User.id, User.name)
+        .join(User, User.id == DoseLog.performed_by_user_id)
+        .where(DoseLog.scheduled_dose_id.in_(dose_ids))
+        .order_by(DoseLog.recorded_at, DoseLog.id)
+    )
+    return {dose_id: (answerer_id, name) for dose_id, answerer_id, name in rows}
 
 
 async def build_reminder_feed(
@@ -283,6 +307,7 @@ def _today_dose(
     dose: ScheduledDose,
     medication: MemberMedication,
     family_member_name: str,
+    answered_by: tuple[UUID, str] | None = None,
 ) -> TodayDoseResponse:
     effective = dose.scheduled_at
     if (
@@ -312,4 +337,6 @@ def _today_dose(
         skipped_at=dose.skipped_at,
         missed_at=dose.missed_at,
         effective_reminder_at=effective,
+        answered_by_user_id=answered_by[0] if answered_by else None,
+        answered_by_name=answered_by[1] if answered_by else None,
     )

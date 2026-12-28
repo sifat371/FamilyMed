@@ -60,6 +60,9 @@ class TodayDoseResponse(DoseProjection):
     medication_name: str
     strength: str | None
     effective_reminder_at: datetime
+    # Who gave the answer. Empty when the app closed the dose, or when that account is gone.
+    answered_by_user_id: UUID | None = None
+    answered_by_name: str | None = None
 
 
 class TodayMemberResponse(BaseModel):
@@ -68,6 +71,8 @@ class TodayMemberResponse(BaseModel):
     relationship: str
     local_date: date
     timezone: str
+    # owner | caregiver | viewer | self, so that a phone offers only what it may change.
+    my_role: str
     taken_count: int
     total_count: int
     doses: list[TodayDoseResponse]
