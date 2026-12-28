@@ -60,12 +60,12 @@ Joining always needs both sides: the owner makes the code and the other person a
 |---|---|---|---|
 | 1 | Reading never shows a wrong value as certain | `ai/reading`: 48 made-up pages with known answers, then real ones | Made-up pages done. **Real pages open** |
 | 2 | Family on the server | Tests for every role, code, leaving and account deletion | **Done** 2026-12-28 |
-| 3 | One alert for a dose that is not marked | Tests with a moved clock and two workers at once; then two phones | Server done 2026-12-28. **Two phones open** |
+| 3 | One alert for a dose that is not marked | Tests with a moved clock and two workers at once; then two phones | Server done, and an emulator showed each alert once with the app closed, 2026-12-28. **Two real phones open** |
 | 4 | A backup can be restored | Restored into an empty database and compared table by table | **Done** 2026-12-28 |
 | 5 | Design chosen | Two working prototypes in both languages | **Done** 2026-12-28: A. The owner handed the choice to the developer. Rules: `DESIGN_RULES.md` |
 | 6 | New app: Home, person, medicine, add, family, simple mode | Widget tests in both languages and at large text; every screen seen on the Motorola | Built 2026-12-28; tests and pictures done. **Every screen on the Motorola: open** |
-| 7 | Family on the phones | Motorola and a second device: a change arrives, an alert arrives once | **In progress**: see `implementation-progress.md` |
-| 8 | Reminders hold | Motorola: closed, offline, restarted, 24 hours, with a log of due and shown times | Open |
+| 7 | Family on the phones | Motorola and a second device: a change arrives, an alert arrives once | Emulator with the PC server: done. The Motorola opened the simple screen and rang once. **Both together, both real: open** |
+| 8 | Reminders hold | Motorola: closed, offline, restarted, 24 hours, with a log of due and shown times | Emulator: closed, offline and restarted together, rang on the minute. Motorola: closed, on the minute. **24 hours, and the rest on the Motorola: open** |
 | 9 | Medicine details | Source, date and licence shown on the page; unmatched medicines say so | Needs a source |
 | 10 | Better reading of real handwriting, and a queue: one page takes about a minute | Same measurement on pages no model has seen; five photos at once all finish | Needs data |
 | 11 | Release | Signed bundle, crash reports, forms match, hosting that does not sleep | Needs the owner |

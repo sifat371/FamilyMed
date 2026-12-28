@@ -15,3 +15,10 @@ The pages use handwriting fonts, which are far easier than a real doctor's hand.
 | Medicines missed | 0 | 0 |
 
 The model called all 199 doses "clear", although 27 were wrong, so its own word is not used. These pages have now been looked at: make new ones before judging the next version.
+
+## Does it help to read twice? (2026-12-28, 120 new pages, 485 medicines)
+No. `agree.py` compares two saved runs. Two different small models agreed on 193 doses, and 2 of those were wrong. The same model on a smaller copy agreed on 406, and 10 were wrong. So agreement never removes a question. The rule was fixed before the pages were made.
+
+`make_set.py OUT_DIR NAME 30` makes a new set. These 120 pages have now been scored once: use new ones for the next version.
+
+**Always start llama.cpp with `--cache-ram 0` for this work.** By default it keeps up to 8 GB of earlier pages in memory.

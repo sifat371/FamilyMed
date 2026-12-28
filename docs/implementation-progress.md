@@ -140,4 +140,25 @@ Plan and milestones: `docs/PLAN.md`. This replaces the AI-company reading descri
 
 **Not verified:** any of the family screens (they do not exist yet), two real phones, push, reading a photo on the phone through this server, reminders offline, after a restart and over a day on the real phone, real prescriptions beyond the owner's one.
 
-**Next:** the owner chooses a design (prototype with both directions, outside this repository in `design/two-directions/`), then milestone 6.
+**Next:** see the section below.
+
+## 2026-12-28 (afternoon): the strip design, family screens and the simple screen
+The owner handed the design choice to the developer. Chosen: A, the tablet strip, with the name and time of each mark. Rules: `docs/DESIGN_RULES.md`.
+
+- **App** (`cc9049a`): tabs Today, Medicines, Family, Add. A day is a tablet strip. The person who takes the medicine gets one very large answer, "Read aloud" and "Not now". Families: invite, read the terms, agree, leave, remove, hand over, choose who is told and after how long. People who may only look are offered no changes. Photos wait in a queue on the server and Home says when one is ready.
+- **One phone rings:** when a person joins with their own phone, the others' reminders for them go off. They come back to the owner when that phone leaves.
+- **Privacy page and data-safety answers** now describe family sharing.
+
+**Found by running it for real, and fixed**
+- The photo reader kept an 8 GB cache inside a 5 GB limit, so it would have been stopped after some photos. The cache is off (`19be1fc`).
+- Home said "Nothing more to do right now" while the family had already been told of an unmarked medicine.
+
+**Checked**
+- Backend 372 passed. Mobile analyze clean, 293 passed, 1 opt-in test skipped, in both languages and at 360 x 640 with 1.5x text. 116 screen pictures drawn; most of the new ones looked at.
+- Emulator (Android 16, release build) as the carer with the PC server: invitation code, the other person joining, "joined" shown, three unmarked times gave three alerts, each shown once with the app closed. A dose marked elsewhere appeared with name and time.
+- Emulator: app closed, flight mode, then a full restart. All 219 reminders were still planned, and the one for 13:10 rang at 13:10.
+- Motorola (test app beside the real one) as the person's own phone: the simple screen, and a reminder on the minute with the app closed.
+
+**Not verified:** two real phones together; offline and restart on a real phone; a whole day; the new screens in Bangla on a real phone; read-aloud by ear; how long an alert takes on a real phone that has been idle for hours (Android decides, 15 minutes at best). The emulator had to be told to trust its connection before it did background work, because the test network could not look up public addresses.
+
+**Test data:** the Motorola's "FamilyMed test" app is signed in as a made-up person and rings for made-up medicines until it is removed or signed out.
