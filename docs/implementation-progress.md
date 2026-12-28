@@ -175,3 +175,12 @@ Release builds send the kind of a failure, the places in the program and the app
 - Checked: backend 383 passed, mobile 302 passed. An emulator with a build that failed on purpose: the failure offline was kept, arrived one second after the next start, and the text "Amma Napa 500 mg" was not in it.
 - **Not covered:** failures in Android's own code (Play Console shows those after release) and in background work while the app is closed.
 - The privacy page, its draft and the data-safety answers say so.
+
+## 2026-12-28: doses left, and "buy soon"
+Somebody counts a medicine once, in its sheet. The app then shows about how many are left and the day they run out. From five days before, Home, the medicine lists and the sheet say "Buy soon". "Bought more" adds to it.
+- **Never stored as a running number.** What is left is worked out each time from the last count and the doses since (`medications/stock.py`), so a late answer, an undo or a correction cannot leave it wrong. Migration `0009` holds only the count.
+- **An unmarked dose counts as used.** It may have been taken, and hearing it a day early is harmless. The sheet says so. "Not taken" does not count.
+- When more was marked taken than there was, or the unit changed, it asks for a new count instead of showing a number.
+- People who may only look can see it, not change it.
+- Checked: backend 391 passed, migration up, down and up again; mobile 308 passed; pictures in both languages, normal and small with large text.
+- **Not covered:** no notification for "buy soon", only the screens. The simple screen does not show it. Counting needs a connection.

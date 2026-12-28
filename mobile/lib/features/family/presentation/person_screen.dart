@@ -12,6 +12,7 @@ import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/medications/presentation/medicine_detail.dart';
 import 'package:familymed/features/medications/presentation/medicine_sheet.dart';
+import 'package:familymed/features/medications/presentation/stock_part.dart';
 import 'package:familymed/features/today/data/screen_choice.dart';
 import 'package:familymed/features/today/presentation/day_pockets.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
@@ -189,6 +190,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         MedicineLine(
           key: Key('medicine-${item.id}'),
           name: nameWithStrength(item.displayName, item.strength),
+          warning: buySoonLine(context, item.stock),
           detail: medicineDetail(
             context,
             item,

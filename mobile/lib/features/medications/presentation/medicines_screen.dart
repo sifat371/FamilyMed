@@ -5,6 +5,7 @@ import 'package:familymed/features/family/domain/family_member.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/presentation/medicine_detail.dart';
 import 'package:familymed/features/medications/presentation/medicine_sheet.dart';
+import 'package:familymed/features/medications/presentation/stock_part.dart';
 import 'package:familymed/features/today/data/screen_choice.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/home_picture.dart';
@@ -152,6 +153,7 @@ class _PersonMedicines extends ConsumerWidget {
                   MedicineLine(
                     key: Key('medicine-${item.id}'),
                     name: nameWithStrength(item.displayName, item.strength),
+                    warning: buySoonLine(context, item.stock),
                     detail: medicineDetail(
                       context,
                       item,

@@ -11,6 +11,7 @@ import 'package:familymed/features/medications/data/medication_lifecycle_reposit
 import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/medications/presentation/medicine_name_sheet.dart';
+import 'package:familymed/features/medications/presentation/stock_part.dart';
 import 'package:familymed/features/schedules/data/plan_saver.dart';
 import 'package:familymed/features/schedules/data/schedule_repository.dart';
 import 'package:familymed/features/schedules/domain/medicine_plan.dart';
@@ -256,6 +257,7 @@ class _MedicineSheetState extends ConsumerState<_MedicineSheet> {
                 style: text.bodyLarge,
               ),
             ),
+          if (_saved?.stock case final stock?) StockText(stock),
           const SizedBox(height: 12),
           FilledButton(
             key: const Key('medicineDone'),
@@ -265,6 +267,13 @@ class _MedicineSheetState extends ConsumerState<_MedicineSheet> {
         ] else ...[
           if (doses.isNotEmpty) const SizedBox(height: 8),
           PlanEditor(plan: plan, onChanged: _working ? (_) {} : _change),
+          if ((status == 'active' || status == 'paused') &&
+              plan.sharedUnit != null)
+            StockPart(
+              medicine: _saved!,
+              unit: plan.sharedUnit!,
+              onSaved: (saved) => setState(() => _saved = saved),
+            ),
           ButtonPair(
             FilledButton(
               key: const Key('renameMedicine'),

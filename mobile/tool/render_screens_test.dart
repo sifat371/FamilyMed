@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:familymed/features/auth/data/google_identity_service.dart';
 import 'package:familymed/features/family/data/sharing_repository.dart';
 import 'package:familymed/features/family/domain/family_circle.dart';
+import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/schedules/domain/medication_schedule.dart';
 import 'package:flutter/material.dart';
@@ -48,7 +49,17 @@ TestApp _app(String language, _Day day, {bool signedIn = true}) {
       bn ? 'আব্বা' : 'Abba',
       relationship: 'father',
     );
-    final napa = family.addMedicine(amma, 'Napa', strength: '500 mg');
+    final napa = family.addMedicine(
+      amma,
+      'Napa',
+      strength: '500 mg',
+      stock: MedicineStock(
+        unit: 'tablet',
+        left: 4,
+        runsOutOn: DateTime.now().add(const Duration(days: 4)),
+        buySoon: true,
+      ),
+    );
     final seclo = family.addMedicine(amma, 'Seclo', strength: '20 mg');
     final losartan = family.addMedicine(
       amma,

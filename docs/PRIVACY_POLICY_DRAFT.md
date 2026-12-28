@@ -9,7 +9,7 @@ FamilyMed is a medication-care organization and reminder app. It is not a medica
 ## Information you provide
 - Account name, email, and a securely hashed password when one is created; Google account subject ID when the user chooses Google sign-in or linking; account preferences such as language and timezone.
 - Family-member names, relationships, optional date of birth, and care timezone.
-- Medicines, strengths/forms, schedules, dose status and the date/time of recording actions.
+- Medicines, strengths/forms, schedules, how many are left if you count them, dose status and the date/time of recording actions.
 - Notification choices and app data necessary to display reminders and sync records.
 
 ## Prescription photos and AI reading (optional)

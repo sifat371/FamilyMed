@@ -62,12 +62,16 @@ class MedicineLine extends StatelessWidget {
     super.key,
     required this.name,
     this.detail,
+    this.warning,
     this.trailing,
     this.onTap,
   });
 
   final String name;
   final String? detail;
+
+  /// Something about it that needs somebody soon.
+  final String? warning;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -75,6 +79,7 @@ class MedicineLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final detail = this.detail;
+    final warning = this.warning;
     return Semantics(
       container: true,
       button: onTap != null,
@@ -101,6 +106,14 @@ class MedicineLine extends StatelessWidget {
                       ),
                       if (detail != null && detail.isNotEmpty)
                         Text(detail, style: text.bodySmall),
+                      if (warning != null)
+                        Text(
+                          warning,
+                          style: text.bodySmall?.copyWith(
+                            color: FamilyMedColors.warning,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                     ],
                   ),
                 ),

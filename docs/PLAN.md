@@ -67,6 +67,7 @@ Joining always needs both sides: the owner makes the code and the other person a
 | 7 | Family on the phones | Motorola and a second device: a change arrives, an alert arrives once | Emulator with the PC server: done. The Motorola opened the simple screen and rang once. **Both together, both real: open** |
 | 8 | Reminders hold | Motorola: closed, offline, restarted, 24 hours, with a log of due and shown times | Emulator: closed, offline and restarted together, rang on the minute. Motorola: closed, on the minute. **24 hours, and the rest on the Motorola: open** |
 | 9 | Medicine details | Source, date and licence shown on the page; unmatched medicines say so | Needs a source |
+| 9b | Doses left, and "buy soon" | Server tests for late, early, corrected and unmarked doses; app tests; pictures in both languages; then a real phone | Built 2026-12-28. **Real phone: open** |
 | 10 | Better reading of real handwriting, and a queue: one page takes about a minute | Same measurement on pages no model has seen; five photos at once all finish | Needs data |
 | 11 | Release | Signed bundle, crash reports, forms match, hosting that does not sleep | Crash reports done 2026-12-28. The rest needs the owner |
 

@@ -802,5 +802,33 @@
       }
     }
   },
-  "doctorNote": "Written down by the family in FamilyMed, so something may be missing or wrong. Please compare it with the medicine packets. “Not marked” does not mean that a dose was not taken."
+  "doctorNote": "Written down by the family in FamilyMed, so something may be missing or wrong. Please compare it with the medicine packets. “Not marked” does not mean that a dose was not taken.",
+  "stockTitle": "At home",
+  "stockLeft": "About {amount} left",
+  "@stockLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "stockNone": "By your count, none left",
+  "stockRecount": "The count no longer fits. Please count again.",
+  "stockAsk": "Say how many you have, and the app shows when to buy more.",
+  "stockRunsOut": "Runs out on {day}",
+  "@stockRunsOut": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "stockHow": "Worked out from your count. A dose nobody marked is counted as used.",
+  "countStock": "Count what is left",
+  "countAgain": "Count again",
+  "boughtMore": "Bought more",
+  "stockHowMany": "How many do you have now?",
+  "stockHowManyBought": "How many did you buy?",
+  "stopCounting": "Stop counting",
+  "buySoon": "Buy soon"
 }

@@ -124,8 +124,10 @@ class FakeFamily
     ScheduleRepeat repeat = const ScheduleRepeat(),
     String? instruction,
     DateTime? endDate,
+    MedicineStock? stock,
   }) {
     final medicine = MemberMedication(
+      stock: stock,
       id: 'med-${medicines.length + 1}',
       familyMemberId: member.id,
       medicineMasterId: null,
@@ -341,6 +343,7 @@ class FakeFamily
     DateTime? start,
     DateTime? end,
     bool clearEnd = false,
+    MedicineStock? Function()? stock,
   }) {
     final index = medicines.indexWhere((medicine) => medicine.id == id);
     final old = medicines[index];
@@ -354,6 +357,7 @@ class FakeFamily
       status: status ?? old.status,
       startDate: start ?? old.startDate,
       endDate: clearEnd ? null : end ?? old.endDate,
+      stock: stock == null ? old.stock : stock(),
     );
   }
 
@@ -378,6 +382,43 @@ class FakeFamily
       end: endDate,
       clearEnd: clearEndDate,
     );
+  }
+
+  @override
+  Future<MemberMedication> countStock(
+    String id,
+    double quantity,
+    String unit,
+  ) async {
+    _reach('countStock');
+    log.add('counted $quantity $unit');
+    return _changeMedicine(
+      id,
+      stock: () => MedicineStock(unit: unit, left: quantity),
+    );
+  }
+
+  @override
+  Future<MemberMedication> stopCountingStock(String id) async {
+    _reach('countStock');
+    log.add('stopped counting');
+    return _changeMedicine(id, stock: () => null);
+  }
+
+  @override
+  Future<List<RunningLow>> runningLow() async {
+    _reach('runningLow');
+    return [
+      for (final item in medicines)
+        if (item.stock?.buySoon ?? false)
+          RunningLow(
+            medicationId: item.id,
+            memberId: item.familyMemberId,
+            name: item.displayName,
+            strength: item.strength,
+            stock: item.stock!,
+          ),
+    ];
   }
 
   Future<MemberMedication> _lifecycle(String id, String status) async {

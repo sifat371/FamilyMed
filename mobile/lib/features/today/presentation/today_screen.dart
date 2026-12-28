@@ -14,6 +14,8 @@ import 'package:familymed/core/widgets/green_head.dart';
 import 'package:familymed/core/widgets/foil_strip.dart';
 import 'package:familymed/features/account/presentation/account_sheet.dart';
 import 'package:familymed/features/doses/data/dose_answers.dart';
+import 'package:familymed/features/medications/data/medication_repository.dart';
+import 'package:familymed/features/medications/presentation/stock_part.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/today/domain/home_picture.dart';
@@ -55,6 +57,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       ref
         ..invalidate(todayProvider)
+        ..invalidate(runningLowProvider)
         ..invalidate(waitingPrescriptionsProvider);
     });
     // A photo takes about a minute to read, so look more often meanwhile.
@@ -165,6 +168,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Future<void> _refresh() async {
     ref
       ..invalidate(todayProvider)
+      ..invalidate(runningLowProvider)
       ..invalidate(waitingPrescriptionsProvider);
     try {
       await ref.read(todayProvider.future);
@@ -271,6 +275,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     String nameOf(DoseProjection dose) =>
         names[dose.familyMemberId] ?? dose.familyMemberName ?? '';
 
+    final low = ref.watch(runningLowProvider).valueOrNull ?? const [];
     final hasMedicine =
         next.isNotEmpty || picture.people.any((p) => p.doses.isNotEmpty);
     final note = _showLateNote && picture.moment != HomeMoment.due;
@@ -436,6 +441,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 _PersonRow(person: person, myId: myId),
               ],
             ],
+            if (low.isNotEmpty) BuySoonCard(low, nameOf: (id) => names[id]),
             if (next.isNotEmpty) ...[
               const SizedBox(height: 18),
               Text(l10n.comingUp, style: text.titleMedium),

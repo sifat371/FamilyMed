@@ -7,7 +7,7 @@ Answers must match what the release build actually does. Re-check before each su
 |---|---|---|---|---|---|
 | Name | Yes | No | No (required to create an account) | Account management, family-member labels | Account and family members |
 | Email address | Yes | No | No | Account sign-in, support | |
-| Health info | Yes | No | No for medicines you enter; optional for scans | App functionality | Medicines, strengths, schedules, dose status, dose times |
+| Health info | Yes | No | No for medicines you enter; optional for scans | App functionality | Medicines, strengths, schedules, how many are left, dose status, dose times |
 | Photos | Only if the user scans a prescription | No | Yes | App functionality | Prescription images. The scan feature **is** in this release, so declare **Photos**. |
 | User IDs | Yes | No | No | Account management | Account ID, Google account subject ID if linked |
 | App activity / other | Dose actions and timestamps | No | No | App functionality | Recorded as dose history |
