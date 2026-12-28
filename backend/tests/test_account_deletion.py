@@ -124,6 +124,6 @@ async def test_shared_family_is_not_destroyed_by_account_deletion(client, db_ses
         json={"password": "password123"},
     )
     assert response.status_code == 409
-    assert response.json()["error"]["code"] == "ACCOUNT_DELETION_SUPPORT_REQUIRED"
+    assert response.json()["error"]["code"] == "FAMILY_STILL_SHARED"
     assert await db_session.get(User, owner_id) is not None
     assert await db_session.get(Family, family.id) is not None

@@ -1,7 +1,7 @@
-"""Authenticated, password-confirmed account erasure for V1 single-owner families.
+"""Authenticated, password-confirmed account erasure.
 
-Do not cascade across shared families. A support-assisted path is needed for
-future collaborative accounts and external deletion requests.
+What this person owns is erased. In families of other people only their access and their
+name go; the records stay with the family.
 """
 
 from sqlalchemy import delete, or_, select, update
@@ -11,6 +11,7 @@ from app.auth.security import verify_password
 from app.common.errors import ApiError
 from app.doses.models import DoseLog, ScheduledDose
 from app.families.models import Family, FamilyMember, FamilyMembership
+from app.families.sharing import end_membership
 from app.medications.models import MemberMedication
 from app.notifications.models import NotificationPreference
 from app.prescriptions.models import CloudExtractionUsage, Prescription
@@ -28,8 +29,8 @@ async def delete_account(
 ) -> None:
     """Erase account-owned care records in a single transaction.
 
-    Shared families are deliberately rejected rather than destroying another
-    person's medication history; support must handle those cases individually.
+    A family that others still use is never erased with them inside: its owner first hands
+    it over or removes the others, both of which the app offers.
     """
 
     password_confirmed = (
@@ -58,31 +59,33 @@ async def delete_account(
             FamilyMembership.user_id != user.id,
         ).limit(1)
     )
-    external_medication = await session.scalar(
-        select(MemberMedication.id).where(
-            MemberMedication.created_by_user_id == user.id,
-            MemberMedication.family_member_id.not_in(member_ids),
-        ).limit(1)
-    )
-    external_schedule = await session.scalar(
-        select(MedicationSchedule.id).where(
-            MedicationSchedule.created_by_user_id == user.id,
-            MedicationSchedule.member_medication_id.not_in(medication_ids),
-        ).limit(1)
-    )
-    external_prescription = await session.scalar(
-        select(Prescription.id).where(
-            Prescription.created_by_user_id == user.id,
-            Prescription.family_member_id.not_in(member_ids),
-        ).limit(1)
-    )
-    if shared_family or external_medication or external_schedule or external_prescription:
+    if shared_family:
         raise ApiError(
             409,
-            "ACCOUNT_DELETION_SUPPORT_REQUIRED",
-            "This account has shared records. Contact support for a safe deletion.",
+            "FAMILY_STILL_SHARED",
+            "Hand your family over to somebody else, or remove the others, first.",
         )
 
+    # Families of other people: end access there, and leave their records without a name.
+    for family_id in list(
+        await session.scalars(
+            select(FamilyMembership.family_id).where(
+                FamilyMembership.user_id == user.id,
+                FamilyMembership.family_id.not_in(family_ids),
+            )
+        )
+    ):
+        await end_membership(session, user.id, family_id, ended_by=user.id)
+    for written, elsewhere in (
+        (MemberMedication, MemberMedication.family_member_id.not_in(member_ids)),
+        (MedicationSchedule, MedicationSchedule.member_medication_id.not_in(medication_ids)),
+        (Prescription, Prescription.family_member_id.not_in(member_ids)),
+    ):
+        await session.execute(
+            update(written)
+            .where(written.created_by_user_id == user.id, elsewhere)
+            .values(created_by_user_id=None)
+        )
     # Remove references to the user from records belonging to other owners.
     await session.execute(
         update(FamilyMember).where(FamilyMember.linked_user_id == user.id).values(

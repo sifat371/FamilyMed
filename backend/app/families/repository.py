@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.errors import ApiError
+from app.families.access import CHANGES_EVERYONE, member_access
 from app.families.models import FamilyMember, FamilyMembership
 
 FAMILY_MEMBER_NOT_FOUND = (
@@ -16,12 +17,7 @@ FAMILY_MEMBER_NOT_FOUND = (
 async def list_accessible_members(session: AsyncSession, user_id: UUID) -> list[FamilyMember]:
     result = await session.scalars(
         select(FamilyMember)
-        .join(FamilyMembership, FamilyMembership.family_id == FamilyMember.family_id)
-        .where(
-            FamilyMembership.user_id == user_id,
-            FamilyMembership.status == "active",
-            FamilyMember.archived_at.is_(None),
-        )
+        .where(member_access(user_id))
         .order_by(FamilyMember.created_at, FamilyMember.id)
     )
     return list(result.all())
@@ -34,19 +30,10 @@ async def require_accessible_member(
     *,
     for_write: bool = False,
 ) -> FamilyMember:
-    conditions = [
-        FamilyMember.id == member_id,
-        FamilyMembership.user_id == user_id,
-        FamilyMembership.status == "active",
-        FamilyMember.archived_at.is_(None),
-    ]
-    if for_write:
-        conditions.append(FamilyMembership.role.in_(["owner", "caregiver"]))
-
     member = await session.scalar(
-        select(FamilyMember)
-        .join(FamilyMembership, FamilyMembership.family_id == FamilyMember.family_id)
-        .where(*conditions)
+        select(FamilyMember).where(
+            FamilyMember.id == member_id, member_access(user_id, for_write=for_write)
+        )
     )
     if member is None:
         raise ApiError(*FAMILY_MEMBER_NOT_FOUND)
@@ -59,7 +46,7 @@ async def require_writable_family_id(session: AsyncSession, user_id: UUID) -> UU
         .where(
             FamilyMembership.user_id == user_id,
             FamilyMembership.status == "active",
-            FamilyMembership.role.in_(["owner", "caregiver"]),
+            FamilyMembership.role.in_(CHANGES_EVERYONE),
         )
         .order_by(FamilyMembership.created_at, FamilyMembership.id)
         .limit(1)

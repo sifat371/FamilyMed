@@ -77,6 +77,8 @@ class DoseEventResponse(BaseModel):
     action: str
     occurred_at: datetime
     recorded_at: datetime
+    # Who answered. Empty when the app did it, or when that account is gone.
+    performed_by_name: str | None = None
     metadata: dict[str, object]
 
 

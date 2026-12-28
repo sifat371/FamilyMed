@@ -50,7 +50,14 @@ async def generate_schedule_window(
     schedule_id: UUID,
     now_utc: datetime,
 ) -> list[ScheduledDose]:
-    schedule = await session.get(MedicationSchedule, schedule_id)
+    # One writer at a time per schedule: phones and the worker must not create the same
+    # dose twice, or close a dose that somebody is answering at this moment.
+    schedule = await session.get(
+        MedicationSchedule,
+        schedule_id,
+        with_for_update={"key_share": True},
+        populate_existing=True,
+    )
     if schedule is None or schedule.status != "active":
         return []
 

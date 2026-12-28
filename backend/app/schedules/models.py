@@ -71,10 +71,10 @@ class MedicationSchedule(TimestampMixin, Base):
         DateTime(timezone=True), nullable=False
     )
     status: Mapped[str] = mapped_column(String(20), nullable=False)
-    created_by_user_id: Mapped[UUID] = mapped_column(
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
         Uuid,
         ForeignKey("users.id"),
-        nullable=False,
+        nullable=True,
     )
 
 

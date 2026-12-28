@@ -4,7 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.errors import ApiError
-from app.families.models import FamilyMember, FamilyMembership
+from app.families.access import member_access
+from app.families.models import FamilyMember
 from app.families.repository import require_accessible_member
 from app.medications.models import MemberMedication
 
@@ -43,20 +44,13 @@ async def require_accessible_medication(
     *,
     for_write: bool = False,
 ) -> MemberMedication:
-    conditions = [
-        MemberMedication.id == medication_id,
-        FamilyMembership.user_id == user_id,
-        FamilyMembership.status == "active",
-        FamilyMember.archived_at.is_(None),
-    ]
-    if for_write:
-        conditions.append(FamilyMembership.role.in_(["owner", "caregiver"]))
-
     medication = await session.scalar(
         select(MemberMedication)
         .join(FamilyMember, FamilyMember.id == MemberMedication.family_member_id)
-        .join(FamilyMembership, FamilyMembership.family_id == FamilyMember.family_id)
-        .where(*conditions)
+        .where(
+            MemberMedication.id == medication_id,
+            member_access(user_id, for_write=for_write),
+        )
     )
     if medication is None:
         raise ApiError(

@@ -28,7 +28,9 @@ class Prescription(TimestampMixin, Base):
     family_member_id: Mapped[UUID] = mapped_column(
         Uuid, ForeignKey("family_members.id"), nullable=False
     )
-    created_by_user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=True
+    )
     # uploaded | processing | needs_review | verified | failed
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="uploaded")
     prescription_date: Mapped[date | None] = mapped_column(Date, nullable=True)

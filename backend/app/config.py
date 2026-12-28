@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     cors_origins: str = "http://localhost:3000"
+    # Raises alerts and prepares coming doses while nobody has the app open.
+    worker_enabled: bool = True
     support_email: EmailStr | None = None
     # Public OAuth client identifier (not a client secret); unset disables Google sign-in.
     google_web_client_id: str = ""

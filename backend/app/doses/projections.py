@@ -18,12 +18,14 @@ from app.doses.schemas import (
     TodayDoseResponse,
     TodayMemberResponse,
 )
-from app.families.models import FamilyMember, FamilyMembership
+from app.families.access import member_access
+from app.families.models import FamilyMember
 from app.families.repository import list_accessible_members, require_accessible_member
 from app.medications.models import MemberMedication
 from app.notifications.models import NotificationPreference
 from app.schedules.generation import generate_schedule_window
 from app.schedules.models import MedicationSchedule
+from app.users.models import User
 
 
 async def build_today(
@@ -186,14 +188,15 @@ async def build_member_history(
         ).all()
     )
 
-    logs_by_dose: dict[UUID, list[DoseLog]] = defaultdict(list)
+    logs_by_dose: dict[UUID, list[tuple[DoseLog, str | None]]] = defaultdict(list)
     if rows:
-        for log in await session.scalars(
-            select(DoseLog)
+        for log, name in await session.execute(
+            select(DoseLog, User.name)
+            .outerjoin(User, User.id == DoseLog.performed_by_user_id)
             .where(DoseLog.scheduled_dose_id.in_([dose.id for dose, _ in rows]))
             .order_by(DoseLog.recorded_at, DoseLog.id)
         ):
-            logs_by_dose[log.scheduled_dose_id].append(log)
+            logs_by_dose[log.scheduled_dose_id].append((log, name))
 
     by_day: dict[date, list[HistoryDoseResponse]] = defaultdict(list)
     taken = skipped = missed = 0
@@ -213,9 +216,10 @@ async def build_member_history(
                         action=log.action,
                         occurred_at=log.occurred_at,
                         recorded_at=log.recorded_at,
+                        performed_by_name=name,
                         metadata=log.event_metadata,
                     )
-                    for log in logs_by_dose[dose.id]
+                    for log, name in logs_by_dose[dose.id]
                 ],
             )
         )
@@ -258,17 +262,13 @@ async def _refresh_accessible_schedules(
                     FamilyMember,
                     FamilyMember.id == MemberMedication.family_member_id,
                 )
-                .join(
-                    FamilyMembership,
-                    FamilyMembership.family_id == FamilyMember.family_id,
-                )
                 .where(
-                    FamilyMembership.user_id == user_id,
-                    FamilyMembership.status == "active",
-                    FamilyMember.archived_at.is_(None),
+                    member_access(user_id),
                     MedicationSchedule.status.in_(["active", "paused"]),
                 )
-                .distinct()
+                # Always in the same order: two phones refreshing at once must not
+                # each hold a schedule the other is waiting for.
+                .order_by(MedicationSchedule.id)
             )
         ).all()
     )

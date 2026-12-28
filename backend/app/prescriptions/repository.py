@@ -1,12 +1,13 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.common.errors import ApiError
-from app.families.models import FamilyMember, FamilyMembership
+from app.families.access import member_access
+from app.families.models import FamilyMember
 from app.prescriptions.models import (
     CloudExtractionUsage,
     ExtractionCandidate,
@@ -19,23 +20,6 @@ from app.users.models import User
 STALE_PROCESSING_AFTER = timedelta(minutes=10)
 
 
-def _membership_clauses(user_id: UUID, *, for_write: bool) -> list:
-    clauses = [
-        FamilyMembership.user_id == user_id,
-        FamilyMembership.status == "active",
-        FamilyMember.archived_at.is_(None),
-    ]
-    if for_write:
-        clauses.append(FamilyMembership.role.in_(["owner", "caregiver"]))
-    return clauses
-
-
-def _scoped(statement: Select, user_id: UUID, *, for_write: bool) -> Select:
-    return statement.join(FamilyMember, FamilyMember.id == Prescription.family_member_id).join(
-        FamilyMembership, FamilyMembership.family_id == FamilyMember.family_id
-    )
-
-
 async def require_accessible_prescription(
     session: AsyncSession,
     user_id: UUID,
@@ -44,9 +28,10 @@ async def require_accessible_prescription(
     for_write: bool = False,
     lock: bool = False,
 ) -> Prescription:
-    statement = _scoped(select(Prescription), user_id, for_write=for_write).where(
-        Prescription.id == prescription_id,
-        *_membership_clauses(user_id, for_write=for_write),
+    statement = (
+        select(Prescription)
+        .join(FamilyMember, FamilyMember.id == Prescription.family_member_id)
+        .where(Prescription.id == prescription_id, member_access(user_id, for_write=for_write))
     )
     if lock:
         statement = statement.with_for_update(of=Prescription)
@@ -67,10 +52,9 @@ async def require_accessible_extraction(
         select(PrescriptionExtraction)
         .join(Prescription, Prescription.id == PrescriptionExtraction.prescription_id)
         .join(FamilyMember, FamilyMember.id == Prescription.family_member_id)
-        .join(FamilyMembership, FamilyMembership.family_id == FamilyMember.family_id)
         .where(
             PrescriptionExtraction.id == extraction_id,
-            *_membership_clauses(user_id, for_write=for_write),
+            member_access(user_id, for_write=for_write),
         )
         .with_for_update(of=PrescriptionExtraction)
     )
