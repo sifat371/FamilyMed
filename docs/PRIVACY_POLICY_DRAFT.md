@@ -12,8 +12,8 @@ FamilyMed is a medication-care organization and reminder app. It is not a medica
 - Medicines, strengths/forms, schedules, dose status and the date/time of recording actions.
 - Notification choices and app data necessary to display reminders and sync records.
 
-## Prescription photos and cloud reading (optional)
-If you choose to scan a prescription, the photo is stored on our server with the scan record. Text is read on your phone first. Cloud reading by an AI model (Anthropic Claude) is used only for a specific scan after you consent to that scan. Nothing is sent to the AI provider without that consent. The owner must confirm whether this option is enabled for your release.
+## Prescription photos and AI reading (optional)
+If you choose to scan a prescription, the photo is stored on our server with the scan record. An AI model on FamilyMed's own server reads it only after you agree for that photo; otherwise the text is read on your phone. The photo is not sent to any AI company.
 
 ## Why we use information
 We process this information to authenticate accounts, organize medication-care records, display dose history, and schedule relevant reminders. We do not claim to diagnose illness, recommend doses, or independently prescribe medication. The app is not medical advice.

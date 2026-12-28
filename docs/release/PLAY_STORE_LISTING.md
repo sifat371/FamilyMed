@@ -32,7 +32,7 @@ Your control
 Important
 FamilyMed is a reminder and record tool. It is not medical advice, does not diagnose, and does not recommend doses. Always follow your doctor or pharmacist, and check the medicine label before taking anything.
 
-Privacy: health information is stored on the FamilyMed server. A prescription photo is sent to an AI provider (Anthropic) only if you agree for that photo. See the privacy policy linked in the listing.
+Privacy: health information is stored on the FamilyMed server. If you agree for a photo, FamilyMed's own AI reads it on our server. It is not sent to any AI company. See the privacy policy linked in the listing.
 
 ## Full description (bn)
 
@@ -56,7 +56,7 @@ Privacy: health information is stored on the FamilyMed server. A prescription ph
 গুরুত্বপূর্ণ
 FamilyMed একটি রিমাইন্ডার ও রেকর্ড রাখার অ্যাপ। এটি চিকিৎসা পরামর্শ নয়, রোগ নির্ণয় করে না এবং ওষুধের মাত্রা সুপারিশ করে না। সবসময় ডাক্তার বা ফার্মাসিস্টের নির্দেশ মানুন এবং ওষুধ খাওয়ার আগে লেবেল দেখুন।
 
-গোপনীয়তা: স্বাস্থ্য সংক্রান্ত তথ্য FamilyMed সার্ভারে সংরক্ষিত হয়। প্রেসক্রিপশনের ছবি এআই সেবায় (Anthropic) যায় শুধু ওই ছবির জন্য আপনি রাজি হলে। বিস্তারিত গোপনীয়তা নীতিতে আছে।
+গোপনীয়তা: স্বাস্থ্য সংক্রান্ত তথ্য FamilyMed সার্ভারে সংরক্ষিত হয়। আপনি রাজি হলে FamilyMed-এর নিজস্ব এআই আমাদের সার্ভারেই ছবিটি পড়ে। ছবি কোনো এআই কোম্পানির কাছে যায় না। বিস্তারিত গোপনীয়তা নীতিতে আছে।
 
 ## Category, contact and assets
 - Category: Medical (or Health & Fitness, confirm in Console). Choose the category the Console recommends after reading the health declaration.

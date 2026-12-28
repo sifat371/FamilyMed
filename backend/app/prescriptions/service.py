@@ -28,14 +28,19 @@ from app.prescriptions.cloud import (
     clamp_text,
 )
 from app.prescriptions.images import normalize_prescription_image, read_upload_bounded
-from app.prescriptions.matching import match_medicine
+from app.prescriptions.matching import MatchResult, match_medicine
 from app.prescriptions.models import (
     CloudExtractionUsage,
     ExtractionCandidate,
     Prescription,
     PrescriptionExtraction,
 )
-from app.prescriptions.parser import ParsedMedicine, parse_prescription_text
+from app.prescriptions.parser import (
+    ParsedMedicine,
+    has_medicine_evidence,
+    is_label_line,
+    parse_prescription_text,
+)
 from app.prescriptions.repository import (
     STALE_PROCESSING_AFTER,
     count_cloud_uses_today,
@@ -109,7 +114,9 @@ def _cloud_results_as_parsed(payload: ExtractedPrescription) -> list[ParsedMedic
                 read_strength=clamp_text(medicine.read_strength, 80),
                 read_form=clamp_text(medicine.read_form, 80),
                 raw_instruction=instruction,
-                meal_relation=medicine.meal_relation,
+                # A model can copy "before food" from the line above. The words stay visible in
+                # the instruction, but only a clear line fills in the answer.
+                meal_relation=medicine.meal_relation if medicine.dose_is_clear else "unspecified",
                 duration_days=(
                     medicine.duration_days
                     if medicine.dose_is_clear
@@ -120,6 +127,31 @@ def _cloud_results_as_parsed(payload: ExtractedPrescription) -> list[ParsedMedic
             )
         )
     return items
+
+
+# Below this a list entry only resembles the words on the line ("Take rest").
+NAME_FOUND_SCORE = 85.0
+
+
+def is_medicine_line(item: ParsedMedicine, match: MatchResult) -> bool:
+    """False for advice, tests and diagnoses that a model listed as medicines.
+
+    Any form, strength, dose or frequency keeps a line, and so does a name from the medicine
+    list: leaving out a real medicine is worse than showing one line too many.
+    """
+    line = " ".join(
+        part for part in (item.read_form, item.raw_text, item.read_strength, item.raw_instruction)
+        if part
+    )
+    if has_medicine_evidence(line):
+        return True
+    if is_label_line(item.raw_text):
+        return False
+    if not item.read_name:
+        return True  # Unreadable: the person must know that something is written there.
+    if match.confidence == "likely":
+        return True
+    return bool(match.candidates) and match.candidates[0].score >= NAME_FOUND_SCORE
 
 
 async def _replace_unconfirmed_extractions(
@@ -143,6 +175,8 @@ async def _replace_unconfirmed_extractions(
     position = int(next_position) + 1
     for item in items:
         match = await match_medicine(session, item.read_name, item.read_strength, item.read_form)
+        if engine == "cloud" and not is_medicine_line(item, match):
+            continue
         extraction = PrescriptionExtraction(
             id=uuid4(),
             prescription_id=prescription.id,

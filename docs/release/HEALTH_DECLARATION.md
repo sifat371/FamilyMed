@@ -7,7 +7,7 @@ Google requires a health apps declaration for apps in health categories. Answer 
 - **Is it a medical device or does it diagnose, treat, cure, or prevent disease?** No. FamilyMed does not diagnose, treat or prevent disease, and does not recommend doses. It is a record and reminder tool, and the app says so on its Privacy and about page and in the listing.
 - **Does it provide medical advice?** No.
 - **Does it use health data?** Yes: medicine names, strengths, schedules and dose status entered by the user.
-- **Is health data shared with third parties?** Yes, only a prescription photo, only to Anthropic for reading it, and only after the user agrees for that photo (see DATA_SAFETY.md). If the server has no AI key, answer no.
+- **Is health data shared with third parties?** No. Prescription photos are read by a model on FamilyMed's own server and are not sent to any AI company (see DATA_SAFETY.md).
 - **Is the app for children?** Not designed for children. Adult caregivers record family members' medicines. Confirm this with the owner before answering the target-audience questions.
 
 ## Notes for the reviewer

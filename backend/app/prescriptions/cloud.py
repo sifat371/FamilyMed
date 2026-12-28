@@ -1,28 +1,18 @@
-"""Cloud (vision) extraction through the official Anthropic SDK.
+"""What a reading model on a server is asked and must answer.
 
-Only used when the user consented for this scan and FAMILYMED_ANTHROPIC_API_KEY is set.
-The request sends the re-encoded JPEG only. The model output is untrusted data:
-it is validated against a schema and every field is length-limited before use.
+Prescription photos are never sent to an AI company (owner's decision, 2026-12-28). The only
+reader is FamilyMed's own model, see own_reader.py. A model's answer is untrusted data: it is
+validated against a schema and every field is length-limited before use.
 """
 
 from __future__ import annotations
 
-import base64
-import json
 from datetime import date
-from functools import lru_cache
 from typing import Literal, Protocol
 
-import anthropic
-import httpx2
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from app.config import get_settings
-
-MODEL_TIMEOUT_SECONDS = 90.0
-MAX_TOKENS = 16000
-MAX_MEDICINES = 40
-BETA = "server-side-fallback-2026-07-01"
 
 MealRelation = Literal["before_food", "after_food", "with_food", "unspecified"]
 
@@ -86,89 +76,11 @@ class CloudExtractor(Protocol):
     async def extract(self, image_jpeg: bytes) -> ExtractedPrescription: ...
 
 
-class AnthropicCloudExtractor:
-    def __init__(self, client: anthropic.AsyncAnthropic, model: str) -> None:
-        self._client = client
-        self._model = model
-
-    async def extract(self, image_jpeg: bytes) -> ExtractedPrescription:
-        encoded = base64.standard_b64encode(image_jpeg).decode("ascii")
-        try:
-            response = await self._client.beta.messages.parse(
-                model=self._model,
-                max_tokens=MAX_TOKENS,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "image",
-                                "source": {
-                                    "type": "base64",
-                                    "media_type": "image/jpeg",
-                                    "data": encoded,
-                                },
-                            },
-                            {"type": "text", "text": PROMPT},
-                        ],
-                    }
-                ],
-                output_format=ExtractedPrescription,
-                output_config={"effort": "medium"},
-                betas=[BETA],
-                fallbacks="default",
-            )
-        except (ValidationError, json.JSONDecodeError, TypeError):
-            raise CloudExtractionError("invalid_output") from None
-        except anthropic.APIError:
-            # Covers RateLimitError, APIStatusError, APIConnectionError and timeouts.
-            raise CloudExtractionError("provider_error") from None
-
-        parsed = response.parsed_output
-        if response.stop_reason != "end_turn" or parsed is None:
-            raise CloudExtractionError("unusable_output")
-        return parsed
-
-
-@lru_cache
-def _client_for(api_key: str) -> anthropic.AsyncAnthropic:
-    # An explicit key keeps the SDK from reading any other credential source.
-    return anthropic.AsyncAnthropic(
-        api_key=api_key,
-        timeout=MODEL_TIMEOUT_SECONDS,
-        max_retries=1,
-    )
-
-
-def build_cloud_extractor(
-    api_key: str | None,
-    model: str,
-    *,
-    transport: httpx2.AsyncBaseTransport | None = None,
-) -> CloudExtractor | None:
-    """Return an extractor, or None when cloud extraction is not configured."""
-    if not api_key:
-        return None
-    if transport is None:
-        client = _client_for(api_key)
-    else:
-        client = anthropic.AsyncAnthropic(
-            api_key=api_key,
-            timeout=MODEL_TIMEOUT_SECONDS,
-            max_retries=0,
-            http_client=httpx2.AsyncClient(transport=transport),
-        )
-    return AnthropicCloudExtractor(client, model)
-
-
 def get_cloud_extractor() -> CloudExtractor | None:
-    settings = get_settings()
-    if settings.reader_url:
-        from app.prescriptions.own_reader import OwnReader
+    from app.prescriptions.own_reader import OwnReader
 
-        return OwnReader(settings.reader_url)
-    key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
-    return build_cloud_extractor(key, settings.extraction_model)
+    url = get_settings().reader_url
+    return OwnReader(url) if url else None
 
 
 def clamp_text(value: str | None, limit: int) -> str | None:

@@ -13,3 +13,9 @@ async def test_account_deletion_help_is_public_without_sign_in(client):
     assert "Delete account" in response.text
     assert "without reinstalling" in response.text
     assert "Never send your password" in response.text
+
+
+async def test_privacy_page_says_photos_stay_on_our_server(client):
+    text = (await client.get("/privacy")).text
+    assert "not sent to any AI company" in text
+    assert "Anthropic" not in text

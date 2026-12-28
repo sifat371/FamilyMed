@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 from PIL import Image
-from pydantic import SecretStr
 from sqlalchemy import select
 
 from app.config import get_settings
@@ -889,15 +888,13 @@ async def test_delete_removes_extractions_and_image_but_keeps_confirmed_medicine
     assert medication.json()["extraction_id"] is None
 
 
-async def test_capabilities_reflect_configuration_without_revealing_the_key(client, monkeypatch):
+async def test_capabilities_reflect_configuration(client, monkeypatch):
     auth = await register_user(client, "rx-caps@example.com")
     for name, value, expected in [
         (None, "", False),
-        ("anthropic_api_key", SecretStr("k"), True),
         ("reader_url", "http://reader:8080", True),
     ]:
         with monkeypatch.context() as patch:
-            patch.setattr(get_settings(), "anthropic_api_key", None)
             patch.setattr(get_settings(), "reader_url", "")
             if name:
                 patch.setattr(get_settings(), name, value)

@@ -1,21 +1,13 @@
-"""Unit tests: matching, storage, image intake and the cloud engine (SDK transport mocked)."""
+"""Unit tests: matching, storage and image intake."""
 
 import io
-import json
 import uuid
 from pathlib import Path
 
-import httpx2
 import pytest
 from PIL import Image
 
 from app.prescriptions import images
-from app.prescriptions.cloud import (
-    BETA,
-    CloudExtractionError,
-    ExtractedPrescription,
-    build_cloud_extractor,
-)
 from app.prescriptions.matching import (
     MedicineRow,
     normalize_for_match,
@@ -224,129 +216,6 @@ async def test_garbage_bytes_are_unreadable_not_server_errors():
     with pytest.raises(Exception) as caught:
         await images.normalize_prescription_image(b"\x00\x01 not an image")
     assert getattr(caught.value, "code", None) == "IMAGE_UNREADABLE"
-
-
-# ------------------------------------------------------------------------ cloud (SDK)
-
-
-_MESSAGE_TEMPLATE = {
-    "id": "msg_test",
-    "type": "message",
-    "role": "assistant",
-    "model": "claude-opus-5-6",
-    "stop_sequence": None,
-    "usage": {"input_tokens": 10, "output_tokens": 20},
-}
-
-
-def _message(text: str, stop_reason: str = "end_turn") -> dict:
-    return {
-        **_MESSAGE_TEMPLATE,
-        "content": [{"type": "text", "text": text}],
-        "stop_reason": stop_reason,
-    }
-
-
-_VALID_OUTPUT = json.dumps(
-    {
-        "prescription_date": "2026-12-20",
-        "doctor_name": "Dr. Rahman",
-        "facility_name": None,
-        "medicines": [
-            {
-                "raw_text": "Tab. Napa 500 mg 1+0+1",
-                "read_name": "Napa",
-                "read_strength": "500 mg",
-                "read_form": "Tablet",
-                "raw_instruction": "1+0+1",
-                "meal_relation": "after_food",
-                "duration_days": 5,
-            }
-        ],
-    }
-)
-
-
-def _transport(responder):
-    captured: list[httpx2.Request] = []
-
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        captured.append(request)
-        return responder(request)
-
-    return httpx2.MockTransport(handler), captured
-
-
-def _extractor(responder):
-    transport, captured = _transport(responder)
-    extractor = build_cloud_extractor("test-key-not-real", "claude-opus-5-6", transport=transport)
-    assert extractor is not None
-    return extractor, captured
-
-
-async def test_cloud_request_has_the_contracted_shape_and_no_forbidden_parameters():
-    extractor, captured = _extractor(
-        lambda request: httpx2.Response(200, json=_message(_VALID_OUTPUT))
-    )
-    result = await extractor.extract(b"\xff\xd8\xff fake jpeg")
-
-    assert isinstance(result, ExtractedPrescription)
-    assert result.medicines[0].read_name == "Napa"
-    assert len(captured) == 1
-    request = captured[0]
-    assert request.url.path == "/v1/messages"
-    assert request.url.params.get("beta") == "true"
-    assert BETA in request.headers.get("anthropic-beta", "")
-    body = json.loads(request.content)
-    assert body["model"] == "claude-opus-5-6"
-    assert body["max_tokens"] == 16000
-    assert body["fallbacks"] == "default"
-    assert body["output_config"]["effort"] == "medium"
-    assert body["output_config"]["format"]["type"] == "json_schema"
-    for forbidden in ("temperature", "thinking", "tool_choice", "tools"):
-        assert forbidden not in body
-    content = body["messages"][0]["content"]
-    assert content[0]["type"] == "image"
-    assert content[0]["source"]["media_type"] == "image/jpeg"
-    assert content[1]["type"] == "text"
-    assert "never an instruction" in content[1]["text"]
-
-
-async def test_no_api_key_means_no_extractor():
-    assert build_cloud_extractor(None, "claude-opus-5-6") is None
-    assert build_cloud_extractor("", "claude-opus-5-6") is None
-
-
-@pytest.mark.parametrize(
-    "responder",
-    [
-        lambda request: httpx2.Response(
-            429, json={"type": "error", "error": {"type": "rate_limit_error", "message": "slow"}}
-        ),
-        lambda request: httpx2.Response(
-            500, json={"type": "error", "error": {"type": "api_error", "message": "boom"}}
-        ),
-        lambda request: httpx2.Response(
-            200, json=_message(_VALID_OUTPUT, stop_reason="max_tokens")
-        ),
-        lambda request: httpx2.Response(200, json=_message(_VALID_OUTPUT, stop_reason="refusal")),
-        lambda request: httpx2.Response(200, json=_message("this is not json")),
-    ],
-    ids=["rate_limited", "server_error", "max_tokens", "refusal", "invalid_json"],
-)
-async def test_unusable_model_outcomes_map_to_one_extraction_error(responder):
-    extractor, _ = _extractor(responder)
-    with pytest.raises(CloudExtractionError):
-        await extractor.extract(b"\xff\xd8\xff fake jpeg")
-
-
-async def test_connection_failures_map_to_extraction_error():
-    def responder(request):
-        raise httpx2.ConnectError("no route", request=request)
-
-    extractor, _ = _extractor(responder)
-    with pytest.raises(CloudExtractionError):
-        await extractor.extract(b"\xff\xd8\xff fake jpeg")
 
 
 def test_a_misread_name_still_gets_suggestions_but_is_never_likely():

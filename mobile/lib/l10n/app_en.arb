@@ -111,7 +111,7 @@
   "rxCameraUnavailable": "The camera could not open. Try again, or choose a photo from the gallery.",
   "rxConfirmedMedicines": "Confirmed medicines",
   "rxConsentAgree": "Send and read",
-  "rxConsentBody": "AI can read handwriting and Bangla. This photo goes to FamilyMed's server and then to Anthropic's Claude, only to read this prescription.",
+  "rxConsentBody": "FamilyMed's own AI tries to read handwriting and Bangla. It runs on FamilyMed's server, where this photo is kept until you delete it. The photo is not sent to any AI company.",
   "rxConsentNothingAdded": "Nothing is added to your medicines without your confirmation.",
   "rxConsentTitle": "Let AI read this prescription?",
   "rxDeleteBody": "The photo and what was read from it will be deleted. Medicines you already confirmed stay in the medicine list.",

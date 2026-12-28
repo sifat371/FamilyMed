@@ -673,11 +673,9 @@ def _build(tokens: list[str], raw: str) -> ParsedMedicine | None:
     return None
 
 
-def _derive(medicine: ParsedMedicine) -> None:
-    """Derived fields come from the verbatim instruction; the verbatim text is never changed."""
-    text = " ".join(medicine._instruction_tokens)
-    medicine.raw_instruction = text or None
-    reading = text.translate(_BANGLA_DIGITS).lower()
+def written_meal_relation(text: str | None) -> str:
+    """The meal timing that is written, or "unspecified" when none or several are."""
+    reading = unicodedata.normalize("NFC", text or "").lower()
     meals = [
         key
         for key, pattern in (
@@ -687,7 +685,40 @@ def _derive(medicine: ParsedMedicine) -> None:
         )
         if pattern.search(reading)
     ]
-    medicine.meal_relation = meals[0] if len(meals) == 1 else "unspecified"
+    return meals[0] if len(meals) == 1 else "unspecified"
+
+
+def split_name(text: str | None) -> tuple[str | None, str | None, str | None]:
+    """(name, strength, form) from a name that may still hold all three: "Tab. Napa 500 mg".
+
+    A bare number stays in the name when it cannot be told from one ("Cef-3", "Vitamin B 1").
+    """
+    items = parse_prescription_text(normalize_text(text or ""))
+    if len(items) != 1 or not items[0].read_name or items[0].raw_instruction:
+        return None, None, None
+    return items[0].read_name, items[0].read_strength, items[0].read_form
+
+
+def is_label_line(text: str | None) -> bool:
+    """True for a line about the patient, a test, a diagnosis or a visit."""
+    return _is_label_line(normalize_text(text or ""))
+
+
+def has_medicine_evidence(text: str | None) -> bool:
+    """True when a line holds a form, a strength, a dose or a frequency."""
+    tokens = normalize_text(text or "").split()
+    return any(
+        _split_form(token)[0] is not None or _evidence_at(tokens, position)
+        for position, token in enumerate(tokens)
+    )
+
+
+def _derive(medicine: ParsedMedicine) -> None:
+    """Derived fields come from the verbatim instruction; the verbatim text is never changed."""
+    text = " ".join(medicine._instruction_tokens)
+    medicine.raw_instruction = text or None
+    reading = text.translate(_BANGLA_DIGITS).lower()
+    medicine.meal_relation = written_meal_relation(text)
 
     medicine.duration_days = None
     durations = [
