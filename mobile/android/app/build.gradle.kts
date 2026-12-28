@@ -50,6 +50,11 @@ android {
         // Version name and code come from pubspec.yaml (1.0.0+1 -> 1.0.0, 1).
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // --dart-define=FAMILYMED_PREVIEW=true builds a second app for testing against
+        // another server. It stands beside the real one and leaves its data alone.
+        val preview = dartDefines["FAMILYMED_PREVIEW"] == "true"
+        if (preview) applicationIdSuffix = ".preview"
+        manifestPlaceholders["appLabel"] = if (preview) "FamilyMed test" else "FamilyMed"
     }
 
     signingConfigs {

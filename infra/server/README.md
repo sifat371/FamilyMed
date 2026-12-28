@@ -39,6 +39,8 @@ Every name and dose from this reader is shown as a question (`backend/app/prescr
    ```
 5. Run `python3 infra/check_server.py https://api.example.com`, then build the app with the new address.
 
+Steps 3 and 4 were rehearsed on this PC on 2026-12-28: every table matched.
+
 Keep `JWT_SECRET` the same, or everybody has to sign in again.
 
 ## Before real users

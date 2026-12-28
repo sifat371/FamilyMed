@@ -61,19 +61,29 @@ Joining always needs both sides: the owner makes the code and the other person a
 | 1 | Reading never shows a wrong value as certain | `ai/reading`: 48 made-up pages with known answers, then real ones | Made-up pages done. **Real pages open** |
 | 2 | Family on the server | Tests for every role, code, leaving and account deletion | **Done** 2026-12-28 |
 | 3 | One alert for a dose that is not marked | Tests with a moved clock and two workers at once; then two phones | Server done 2026-12-28. **Two phones open** |
-| 4 | A backup can be restored | Restored into an empty database and compared table by table | Open |
-| 5 | Design chosen | Two working prototypes in both languages; **the owner approves one** | Open |
+| 4 | A backup can be restored | Restored into an empty database and compared table by table | **Done** 2026-12-28 |
+| 5 | Design chosen | Two working prototypes in both languages; **the owner approves one** | Prototypes ready. **Owner's choice open** |
 | 6 | New app: Home, person, medicine, add, family, simple mode | Widget tests in both languages and at large text; every screen seen on the Motorola | Needs 5 |
 | 7 | Family on the phones | Motorola and a second device: a change arrives, an alert arrives once | Needs 2, 3, 6 |
 | 8 | Reminders hold | Motorola: closed, offline, restarted, 24 hours, with a log of due and shown times | Open |
 | 9 | Medicine details | Source, date and licence shown on the page; unmatched medicines say so | Needs a source |
-| 10 | Better reading of real handwriting | Same measurement on pages no model has seen | Needs data |
+| 10 | Better reading of real handwriting, and a queue: one page takes about a minute | Same measurement on pages no model has seen; five photos at once all finish | Needs data |
 | 11 | Release | Signed bundle, crash reports, forms match, hosting that does not sleep | Needs the owner |
 
 Order: 2, 3 and 4 need no design decision, so they come before 5. Milestones 8 to 10 run beside 6.
 
 ## Needs the owner
 Design choice (5), prescription datasets and real prescriptions (1, 10), Firebase project (7, 11), a yes to merge and to open a server to the public (11).
+
+## Design directions compared
+| | A. The strip | B. The notebook |
+|---|---|---|
+| Idea | A foil tablet strip: a full pocket is still to take, an empty one is done | A household register: one line per dose, ticked and signed |
+| Structure | By moment, then person | By person tabs, then time |
+| Strong | Understood without reading or colour; one large action | Who marked what and when; suits many people |
+| Weak | More than six times a day needs a second row; pills must not look like sweets | Mostly text; red reads as danger; small boxes |
+
+**Recommended: A**, with the name and time beside every mark from B, and B's list by time inside Medicines. Large text pushed the medicines off the first version of A, so what to take now stands above the strip. No older person has tried either.
 
 ## Not decided
 - **Records after leaving.** When a parent unlinks their phone, the family keeps the records it wrote. Whether the parent should be able to take or erase them needs thought, and legal advice before a public launch.

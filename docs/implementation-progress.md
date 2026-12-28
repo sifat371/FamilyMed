@@ -122,3 +122,22 @@ Not verified: Render and Neon themselves, until the owner has accounts. New sign
 - Listing, data safety, health declaration and privacy page corrected; the listing no longer promises a shared family history.
 
 **Checked:** see the pull request. **Not verified:** a live AI call (no key on the server yet), a real phone.
+
+## 2026-12-28 (night): measured reading, shared families, one alert, two designs
+Plan and milestones: `docs/PLAN.md`. This replaces the AI-company reading described above: photos are read only by FamilyMed's own server.
+
+- **Reading** (`1f9d01c`): invented values are questions. Numbers and limits: `ai/reading/README.md`. Made-up pages only.
+- **Families** (`ec0945c`, migration `0007`): owner, caregiver, viewer, and `self` for the person's own phone, which sees only their own records. A code lasts 48 hours, works once and shows what is shared before it is accepted. Either side can end it. One access rule in `families/access.py`. A shared family must be handed over, or the others removed, before its owner deletes their account.
+- **Alert:** a worker inside the API saves one event for one person when a dose is not marked. The text must say "not marked", never "missed". Phones read `GET /care-events` and confirm with `POST /care-events/received`.
+- **Bug found and fixed:** two phones answering the same dose at the same moment both succeeded. Now one succeeds and the other is told.
+- **Backup:** the documented restore was carried out on empty throwaway servers, with made-up data and with this PC's own backup. Every table matched, and a restored account could sign in.
+- **Test app beside the real one:** `--dart-define=FAMILYMED_PREVIEW=true` builds "FamilyMed test" with its own data.
+- **PC server** updated to this code.
+
+**Checked:** backend 361 passed and Ruff clean, including eight workers at once and two phones at once (both tests fail when the locks are removed). Mobile analyze clean, 262 passed. In the server package a real worker raised one alert, on time, and no second one. On the Motorola, a signed test build signed up and loaded Home in Bangla through the PC server's private address.
+
+**Reading speed on this PC's processor:** 53 and 61 s for one page. The app waits 120 s, so a third person at the same moment would fail. Reading needs a queue and a "ready" message before real users.
+
+**Not verified:** any of the family screens (they do not exist yet), two real phones, push, reading a photo on the phone through this server, reminders offline, after a restart and over a day on the real phone, real prescriptions beyond the owner's one.
+
+**Next:** the owner chooses a design (prototype with both directions, outside this repository in `design/two-directions/`), then milestone 6.
