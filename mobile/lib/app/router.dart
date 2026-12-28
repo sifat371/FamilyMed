@@ -6,6 +6,7 @@ import 'package:familymed/core/auth/auth_state.dart';
 import 'package:familymed/features/auth/presentation/login_screen.dart';
 import 'package:familymed/features/auth/presentation/register_screen.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
+import 'package:familymed/features/doctor/doctor_screen.dart';
 import 'package:familymed/features/family/presentation/edit_family_member_screen.dart';
 import 'package:familymed/features/history/data/history_repository.dart';
 import 'package:familymed/features/history/presentation/correct_record_screen.dart';
@@ -170,6 +171,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           memberId: state.pathParameters['memberId']!,
           repository: ref.read(historyRepositoryProvider),
         ),
+      ),
+      GoRoute(
+        path: '/family/:memberId/doctor',
+        builder: (context, state) =>
+            DoctorScreen(memberId: state.pathParameters['memberId']!),
       ),
       GoRoute(
         path: '/family/:memberId/prescriptions',

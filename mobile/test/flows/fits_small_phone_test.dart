@@ -100,6 +100,7 @@ void main() {
         '/family/member-1',
         '/family/member-1/edit',
         '/family/member-1/history',
+        '/family/member-1/doctor',
         '/family/member-1/prescriptions',
         '/prescriptions/rx-1',
         '/doses/dose-1/correct?status=taken',

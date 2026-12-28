@@ -162,3 +162,9 @@ The owner handed the design choice to the developer. Chosen: A, the tablet strip
 **Not verified:** two real phones together; offline and restart on a real phone; a whole day; the new screens in Bangla on a real phone; read-aloud by ear; how long an alert takes on a real phone that has been idle for hours (Android decides, 15 minutes at best). The emulator had to be told to trust its connection before it did background work, because the test network could not look up public addresses.
 
 **Test data:** the Motorola's "FamilyMed test" app is signed in as a made-up person and rings for made-up medicines until it is removed or signed out.
+
+## 2026-12-28: a page for the doctor
+From a person's page: every medicine in use, how it is taken, since when it is in the app, what was marked in the last 30 days, and past medicines. It can be shown, or sent as text with any app the user picks. Nothing is sent by FamilyMed itself.
+- Either the whole list loads or none of it. A list with one medicine silently missing would be worse than no list.
+- It says "not marked", and that this does not mean "not taken". It gives no advice.
+- Checked: 4 new tests, all app tests, pictures in both languages, normal and small with large text. **Not checked:** sending from a real phone, and no doctor has seen it.

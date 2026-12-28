@@ -146,6 +146,12 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
               const SizedBox(height: 14),
               const Divider(height: 1),
               _PageLink(
+                key: const Key('openDoctorPage'),
+                label: l10n.doctorPage,
+                onTap: () => context.push('/family/$id/doctor'),
+              ),
+              const Divider(height: 1),
+              _PageLink(
                 key: const Key('openPrescriptions'),
                 label: l10n.prescriptionsTitle,
                 onTap: () => context.push('/family/$id/prescriptions'),

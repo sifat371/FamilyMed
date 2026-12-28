@@ -750,5 +750,57 @@
   "shareFailed": "That did not work. Try again.",
   "alreadyInFamily": "You already belong to this family.",
   "circleNeedsPerson": "Add somebody’s first medicine. After that you can link their phone here.",
-  "noMedicinesYet": "No medicines yet."
+  "noMedicinesYet": "No medicines yet.",
+  "doctorPage": "Page for the doctor",
+  "doctorSend": "Send this page",
+  "doctorNothing": "No medicines in use are written down.",
+  "doctorNoTimes": "No times chosen",
+  "doctorSince": "In FamilyMed since {date}",
+  "@doctorSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "doctorMarked": "Last 30 days: {taken} of {total} marked as taken",
+  "@doctorMarked": {
+    "placeholders": {
+      "taken": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "doctorSkipped": "{count} marked as not taken",
+  "@doctorSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "doctorNotMarked": "{count} not marked",
+  "@doctorNotMarked": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "doctorTextTitle": "{name}: medicines",
+  "@doctorTextTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "doctorNote": "Written down by the family in FamilyMed, so something may be missing or wrong. Please compare it with the medicine packets. “Not marked” does not mean that a dose was not taken."
 }

@@ -297,6 +297,11 @@ final _screens = <String, (_Day, bool, _Steps)>{
     true,
     (t, a) => _open(t, a, '/family/member-1/history'),
   ),
+  '25_doctor': (
+    _Day.due,
+    true,
+    (t, a) => _open(t, a, '/family/member-1/doctor'),
+  ),
   '24_edit': (_Day.due, true, (t, a) => _open(t, a, '/family/member-1/edit')),
   '30_privacy': (_Day.calm, true, (t, a) => _open(t, a, '/account')),
   '31_reminder_help': (
