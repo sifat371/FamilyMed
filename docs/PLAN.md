@@ -68,7 +68,7 @@ Joining always needs both sides: the owner makes the code and the other person a
 | 8 | Reminders hold | Motorola: closed, offline, restarted, 24 hours, with a log of due and shown times | Emulator: closed, offline and restarted together, rang on the minute. Motorola: closed, on the minute. **24 hours, and the rest on the Motorola: open** |
 | 9 | Medicine details | Source, date and licence shown on the page; unmatched medicines say so | Needs a source |
 | 10 | Better reading of real handwriting, and a queue: one page takes about a minute | Same measurement on pages no model has seen; five photos at once all finish | Needs data |
-| 11 | Release | Signed bundle, crash reports, forms match, hosting that does not sleep | Needs the owner |
+| 11 | Release | Signed bundle, crash reports, forms match, hosting that does not sleep | Crash reports done 2026-12-28. The rest needs the owner |
 
 Order: 2, 3 and 4 need no design decision, so they come before 5. Milestones 8 to 10 run beside 6.
 

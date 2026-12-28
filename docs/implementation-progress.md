@@ -168,3 +168,10 @@ From a person's page: every medicine in use, how it is taken, since when it is i
 - Either the whole list loads or none of it. A list with one medicine silently missing would be worse than no list.
 - It says "not marked", and that this does not mean "not taken". It gives no advice.
 - Checked: 4 new tests, all app tests, pictures in both languages, normal and small with large text. **Not checked:** sending from a real phone, and no doctor has seen it.
+
+## 2026-12-28: crash reports on our own server
+Release builds send the kind of a failure, the places in the program and the app version to `POST /api/v1/problems`. No account, no name and no error text: an error's text can hold a medicine. The server refuses anything of another shape. Migration `0008`. Reports go 90 days after a failure was last seen. See them with `infra/server/fm problems`.
+- Found on the way: a failed database statement wrote its values, which are health records, to the server's log. It no longer does (`hide_parameters`).
+- Checked: backend 383 passed, mobile 302 passed. An emulator with a build that failed on purpose: the failure offline was kept, arrived one second after the next start, and the text "Amma Napa 500 mg" was not in it.
+- **Not covered:** failures in Android's own code (Play Console shows those after release) and in background work while the app is closed.
+- The privacy page, its draft and the data-safety answers say so.
