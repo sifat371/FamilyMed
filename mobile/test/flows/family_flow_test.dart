@@ -207,6 +207,18 @@ void main() {
     expect(find.text('Everyone is looked after'), findsNothing);
   });
 
+  testWidgets('Home never says all is done while her medicine is unmarked', (
+    tester,
+  ) async {
+    final amma = app.family.addMember('Amma', ownPhone: 'user-2');
+    app.family.addDose(app.family.addMedicine(amma, 'Napa'), -25);
+    await app.pump(tester);
+    expect(find.byKey(const Key('homeUnmarked')), findsOneWidget);
+    expect(find.text('Amma: Not marked yet'), findsOneWidget);
+    expect(find.textContaining('may have been taken'), findsOneWidget);
+    expect(find.byKey(const Key('homeCalm')), findsNothing);
+  });
+
   testWidgets('after an hour the carer can write down what she said', (
     tester,
   ) async {

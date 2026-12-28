@@ -279,7 +279,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final blocked = ref.watch(remindersBlockedProvider);
     // Somebody this account may only look after from a distance.
     final unmarked = picture.people
-        .where((p) => !p.group.canChange && p.late_.isNotEmpty)
+        .where((p) => p.isUnmarkedElsewhere)
         .firstOrNull;
     final only = picture.people.length == 1 ? picture.people.single : null;
     final strip = picture.moment == HomeMoment.due ? picture.person : only;

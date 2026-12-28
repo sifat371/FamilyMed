@@ -6,6 +6,10 @@ import 'package:familymed/features/today/domain/today_member_group.dart';
 /// asks what happened instead.
 const Duration lateAfter = Duration(hours: 1);
 
+/// The shortest time after which the family can be told. From then on, Home must
+/// not say that nothing is left to do.
+const Duration openElsewhereAfter = Duration(minutes: 15);
+
 enum DoseMoment { taken, missed, due, late, later }
 
 /// One person's day, sorted by what each dose needs from the reader.
@@ -39,11 +43,13 @@ class PersonDay {
       final isDue =
           waiting <= lateAfter && dueMedicines.add(dose.memberMedicationId);
       _moments[dose.id] = isDue ? DoseMoment.due : DoseMoment.late;
+      if (waiting >= openElsewhereAfter) _waitsLong = true;
     }
   }
 
   final TodayMemberGroup group;
   final Map<String, DoseMoment> _moments = {};
+  bool _waitsLong = false;
 
   late final List<DoseProjection> doses = [...group.doses]
     ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
@@ -63,6 +69,10 @@ class PersonDay {
   /// Whether this phone should ask for the answer when it is time. A person who
   /// uses their own phone is asked there.
   bool get isAskedHere => group.canChange && !group.hasOwnPhone;
+
+  /// Open for a while, and not this phone's to ask about.
+  bool get isUnmarkedElsewhere =>
+      !isAskedHere && _waitsLong && (due.isNotEmpty || late_.isNotEmpty);
 
   /// The reader is this person, so the app says "you".
   bool get isSelf =>

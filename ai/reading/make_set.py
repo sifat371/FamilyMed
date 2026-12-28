@@ -3,10 +3,11 @@
 No real person, doctor or prescription is in them. Handwriting comes from fonts, which is easier
 than a real doctor's hand: a good score here is necessary, not sufficient.
 
-    uv run --project backend --with numpy python ai/reading/make_set.py OUT_DIR
+    uv run --project backend --with numpy python ai/reading/make_set.py OUT_DIR [NAME [PER_STYLE]]
 
 Writes OUT_DIR/{tune,test}/NNN.jpg and truth.json. The two halves share no handwriting font and no
-medicine brand. Needs google-chrome (for correct Bangla shaping) and OUT_DIR/fonts.
+medicine brand. With NAME, one new unseen set is written to OUT_DIR/NAME instead, using every hand
+and brand. Needs google-chrome (for correct Bangla shaping) and OUT_DIR/fonts.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ import random
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +37,8 @@ HANDS = {
     "test": ["ReenieBeanie", "CedarvilleCursive", "LaBelleAurore", "MrDeHaviland"],
 }
 BANGLA_HANDS = {"tune": ["Galada", "Likhan"], "test": ["Mina", "Akaash"]}
+ALL_HANDS = HANDS["tune"] + HANDS["test"]
+ALL_BANGLA_HANDS = BANGLA_HANDS["tune"] + BANGLA_HANDS["test"]
 FORMS = {
     "Tablet": "Tab.",
     "Capsule": "Cap.",
@@ -101,8 +106,8 @@ def medicine(rng: random.Random, row: dict, bangla: bool) -> tuple[dict, str, st
 
 def page(rng: random.Random, half: str, style: str, fonts: Path, lines, bangla: bool) -> str:
     hand = style.startswith("hand")
-    latin = rng.choice(HANDS[half]) if hand else rng.choice(["DejaVu Sans", "Liberation Serif"])
-    bengali = rng.choice(BANGLA_HANDS[half]) if hand else "Noto Sans Bengali"
+    latin = rng.choice(HANDS.get(half, ALL_HANDS)) if hand else rng.choice(["DejaVu Sans", "Liberation Serif"])
+    bengali = rng.choice(BANGLA_HANDS.get(half, ALL_BANGLA_HANDS)) if hand else "Noto Sans Bengali"
     faces = "".join(
         f"@font-face{{font-family:'{p.stem}';src:url('{p.as_uri()}')}}" for p in fonts.glob("*.ttf")
     )
@@ -156,6 +161,30 @@ def photograph(rng: random.Random, image: Image.Image) -> Image.Image:
     return ImageEnhance.Contrast(photo).enhance(rng.uniform(0.8, 1.1))
 
 
+def make_page(index: int, half: str, folder: Path, fonts: Path, brands, often, rare) -> dict:
+    rng = random.Random(f"{half}-{index}")
+    style = STYLES[index % len(STYLES)]
+    bangla = style.endswith("bn")
+    chosen: dict[str, None] = {}
+    while len(chosen) < rng.randint(3, 6):
+        chosen[rng.choice(often if rng.random() < 0.6 else rare)] = None
+    made = [medicine(rng, rng.choice(brands[name]), bangla) for name in chosen]
+    source = page(rng, half, style, fonts, [m[1:] for m in made], bangla)
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "p.html").write_text(source, encoding="utf-8")
+        subprocess.run(
+            ["google-chrome", "--headless=new", "--disable-gpu", "--hide-scrollbars",
+             "--allow-file-access-from-files", f"--user-data-dir={tmp}/profile",
+             "--window-size=1000,1400", "--virtual-time-budget=3000",
+             f"--screenshot={tmp}/p.png", f"file://{tmp}/p.html"],
+            check=True, capture_output=True, timeout=90,
+        )
+        clean = Image.open(io.BytesIO((Path(tmp) / "p.png").read_bytes())).convert("RGB")
+    name = f"{index:03d}.jpg"
+    photograph(rng, clean).save(folder / name, quality=rng.randint(70, 92))
+    return {"image": name, "style": style, "medicines": [m[0] for m in made]}
+
+
 def main() -> None:
     out = Path(sys.argv[1])
     brands = load_rows()
@@ -166,33 +195,22 @@ def main() -> None:
         "tune": (common[::2], names[: len(names) // 2]),
         "test": (common[1::2], names[len(names) // 2 :]),
     }
+    per_style = PER_STYLE
+    if len(sys.argv) > 2:
+        if sys.argv[2] in pools:
+            sys.exit("Choose a new name, so that an old set is never overwritten.")
+        pools = {sys.argv[2]: (common, names)}
+        per_style = int(sys.argv[3]) if len(sys.argv) > 3 else PER_STYLE
     for half, (often, rare) in pools.items():
         rare = [n for n in rare if n not in common]
         folder = out / half
         folder.mkdir(parents=True, exist_ok=True)
-        truth = []
-        for index in range(PER_STYLE * len(STYLES)):
-            rng = random.Random(f"{half}-{index}")
-            style = STYLES[index % len(STYLES)]
-            bangla = style.endswith("bn")
-            chosen: dict[str, None] = {}
-            while len(chosen) < rng.randint(3, 6):
-                chosen[rng.choice(often if rng.random() < 0.6 else rare)] = None
-            made = [medicine(rng, rng.choice(brands[name]), bangla) for name in chosen]
-            source = page(rng, half, style, out / "fonts", [m[1:] for m in made], bangla)
-            with tempfile.TemporaryDirectory() as tmp:
-                (Path(tmp) / "p.html").write_text(source, encoding="utf-8")
-                subprocess.run(
-                    ["google-chrome", "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                     "--allow-file-access-from-files", f"--user-data-dir={tmp}/profile",
-                     "--window-size=1000,1400", "--virtual-time-budget=3000",
-                     f"--screenshot={tmp}/p.png", f"file://{tmp}/p.html"],
-                    check=True, capture_output=True, timeout=90,
-                )
-                clean = Image.open(io.BytesIO((Path(tmp) / "p.png").read_bytes())).convert("RGB")
-            name = f"{index:03d}.jpg"
-            photograph(rng, clean).save(folder / name, quality=rng.randint(70, 92))
-            truth.append({"image": name, "style": style, "medicines": [m[0] for m in made]})
+        make = partial(
+            make_page, half=half, folder=folder, fonts=out / "fonts", brands=brands, often=often,
+            rare=rare,
+        )
+        with ThreadPoolExecutor(4) as pool:  # most of the time goes to waiting for Chrome
+            truth = list(pool.map(make, range(per_style * len(STYLES))))
         (folder / "truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=1))
         print(half, len(truth), "pages", sum(len(t["medicines"]) for t in truth), "medicines")
 
