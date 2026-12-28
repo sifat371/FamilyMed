@@ -53,13 +53,14 @@ class FamilyScreen extends ConsumerWidget {
               ),
             ],
           ),
-          data: (items) => ListView(
+          data: (all) => ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
-              if (items.isEmpty)
+              if (all.isEmpty)
                 Text(l10n.circleNeedsPerson, key: const Key('noFamily')),
-              for (final circle in items) _Circle(circle),
+              for (final circle in _shown(ref, all))
+                _Circle(circle, named: _shown(ref, all).length > 1),
               const SizedBox(height: 8),
               TextButton(
                 key: const Key('haveCode'),
@@ -74,10 +75,29 @@ class FamilyScreen extends ConsumerWidget {
   }
 }
 
+/// Everyone starts with a family of their own. For somebody who joined another
+/// one and keeps nobody in their own, that empty one would only confuse.
+List<FamilyCircle> _shown(WidgetRef ref, List<FamilyCircle> all) {
+  if (all.length < 2) return all;
+  final members = ref.watch(familyMembersProvider).valueOrNull;
+  if (members == null) return all;
+  final shown = [
+    for (final circle in all)
+      if (circle.isShared ||
+          circle.invitations.isNotEmpty ||
+          members.any((member) => member.familyId == circle.id))
+        circle,
+  ];
+  return shown.isEmpty ? all : shown;
+}
+
 class _Circle extends ConsumerWidget {
-  const _Circle(this.circle);
+  const _Circle(this.circle, {required this.named});
 
   final FamilyCircle circle;
+
+  /// With more than one family on the page, each says whose it is.
+  final bool named;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,6 +111,15 @@ class _Circle extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (named)
+          Text(
+            circle.people
+                    .where((person) => person.role == 'owner')
+                    .firstOrNull
+                    ?.name ??
+                circle.name,
+            style: text.titleLarge,
+          ),
         Text(
           circle.isShared || !circle.isMine
               ? l10n.circleIntro

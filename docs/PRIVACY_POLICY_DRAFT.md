@@ -27,6 +27,9 @@ Typing a medicine name can show suggestions from our medicine list. Suggestions 
 ## Where the information is processed
 FamilyMed's Android app stores account-scoped local caches, while its FastAPI server stores account and family-care data in PostgreSQL. The production server provider and region must be stated here once confirmed. A hosting vendor processes data to provide the service. Verify the actual subprocessors before publication.
 
+## Family members you share with
+Nobody else sees records unless the owner shares them with a code, and the app shows what is shared before the other person agrees. Caregivers and viewers see everyone in the family, including who marked a dose and when. A person with their own phone sees only their own records. One chosen person is told when a dose is not marked. The owner can remove a person and anyone can leave; records already written stay with the family. **To decide with legal advice:** whether a person who leaves can take or erase the records about them.
+
 ## Data access and disclosures
 FamilyMed should only make family-care records available to authenticated authorized users. It does not intentionally sell medication records or use them for targeted advertising. Disclosures may be necessary to service providers operating FamilyMed or to comply with lawful requirements; the owner must verify all third-party services and any monitoring/logging before publishing.
 

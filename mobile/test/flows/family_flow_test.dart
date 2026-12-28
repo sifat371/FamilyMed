@@ -138,6 +138,25 @@ void main() {
     expect(app.sharing.log, ['remove user-3']);
   });
 
+  testWidgets(
+    'an empty family of one\'s own is not shown beside a joined one',
+    (tester) async {
+      app.family.addMember('Amma', ownPhone: 'user-1');
+      app.sharing.families = [
+        const FamilyCircle(
+          id: 'own',
+          name: 'Own',
+          myRole: 'owner',
+          people: [_rafi],
+        ),
+        _circle([_mitu, _rafi], myRole: 'self'),
+      ];
+      await app.pump(tester, at: '/family');
+      expect(find.byKey(const Key('invite')), findsNothing);
+      expect(find.byKey(const Key('leaveFamily')), findsOneWidget);
+    },
+  );
+
   testWidgets('anyone who joined can leave, and a failure is said', (
     tester,
   ) async {

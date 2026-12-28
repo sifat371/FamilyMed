@@ -23,5 +23,8 @@ Location, contacts, financial info, advertising IDs, device-wide browsing, and c
 ## AI reading on our own server
 After every photo the app asks whether AI may read it. If the user agrees, an open model on FamilyMed's own server reads the photo. **No AI company receives it**, so answer "no third-party sharing" for Photos and Health info. A hosting company that only runs our server is a service provider, which the form does not count as sharing. Check this again if the server moves.
 
+## Sharing inside a family
+A user can invite another person with a code, and that person then sees the family's records. The user starts this and the app shows what is shared before the other person agrees. Google's form does not count a transfer that the user starts and expects as "sharing", so the "Shared" column stays "No". Check the wording in Console help again when submitting. Dose history now also holds **who** marked a dose.
+
 ## Not sold, not used for ads
 Answer "No" to "Is this data sold?" and "No" to targeted advertising.
