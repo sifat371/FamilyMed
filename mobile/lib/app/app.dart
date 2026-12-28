@@ -11,6 +11,10 @@ import 'package:familymed/core/notifications/reminder_coordinator.dart';
 import 'package:familymed/core/notifications/reminder_plan.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/core/theme/familymed_theme.dart';
+import 'package:familymed/features/family/data/care_inbox.dart';
+import 'package:familymed/features/family/data/family_changes.dart';
+import 'package:familymed/features/family/data/sharing_repository.dart';
+import 'package:familymed/features/family/domain/family_circle.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -36,7 +40,15 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
   GoRouter? _router;
   late final ReminderAnswerListener _answers;
 
-  static const _startupPaths = {'/splash', '/welcome', '/home', '/login', '/register'};
+  Timer? _familyTimer;
+
+  static const _startupPaths = {
+    '/splash',
+    '/welcome',
+    '/home',
+    '/login',
+    '/register',
+  };
 
   void _openPendingDose() {
     final doseId = _pendingDoseId;
@@ -75,6 +87,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _startFamilyTimer();
     _answers = ReminderAnswerListener(() {
       if (mounted) ref.invalidate(todayProvider);
     });
@@ -89,8 +102,18 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
     });
   }
 
+  /// Only while the app is on the screen. Android looks by itself after that.
+  void _startFamilyTimer() {
+    _familyTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (ref.read(authControllerProvider).status == AuthStatus.authenticated) {
+        unawaited(_lookForNews());
+      }
+    });
+  }
+
   @override
   void dispose() {
+    _familyTimer?.cancel();
     _answers.dispose();
     _router?.routerDelegate.removeListener(_openPendingDose);
     WidgetsBinding.instance.removeObserver(this);
@@ -99,7 +122,9 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _familyTimer?.cancel();
     if (state == AppLifecycleState.resumed) {
+      _startFamilyTimer();
       // The user may be back from the phone's notification settings.
       ref.invalidate(reminderStatusProvider);
       unawaited(_syncAndRefreshReminders());
@@ -113,11 +138,35 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
     }
     await ref.read(syncCoordinatorProvider).drain();
     if (!mounted || ref.read(authControllerProvider).user?.id != userId) return;
+    // It refreshes the reminders itself when something changed elsewhere.
+    if (await _lookForNews() || !mounted) return;
     try {
       await ref.read(reminderCoordinatorProvider).refresh();
     } on Object {
       // Reminder refresh is best-effort. The canonical routine remains active.
     }
+  }
+
+  /// What happened on the family's other phones. True when anything changed.
+  Future<bool> _lookForNews() async {
+    try {
+      final changed = await ref.read(careInboxProvider)?.check() ?? false;
+      if (changed && mounted) reloadFamily(ref);
+      return changed;
+    } on Object {
+      return false; // The next look finds the same news.
+    }
+  }
+
+  void _watchFamily(AsyncValue<List<FamilyCircle>> circles) {
+    final value = circles.valueOrNull;
+    if (value == null) return;
+    unawaited(
+      ref.read(watchFamilyProvider)(
+        // Somebody who only looks can still be the one who hears it.
+        on: value.any((circle) => circle.isShared),
+      ),
+    );
   }
 
   Future<void> _cancelSessionReminders() async {
@@ -145,6 +194,11 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
         unawaited(_syncAndRefreshReminders());
       }
     });
+    ref.listen(circlesProvider, (_, next) => _watchFamily(next));
+    ref.listen(authControllerProvider.select((auth) => auth.status), (_, next) {
+      if (next != AuthStatus.unauthenticated) return;
+      unawaited(ref.read(watchFamilyProvider)(on: false));
+    });
     ref.listen<AsyncValue<SyncEvent>>(syncEventsProvider, (previous, next) {
       next.whenData((event) {
         if (event.kind == SyncEventKind.terminalFailure && mounted) {
@@ -169,9 +223,7 @@ class _FamilyMedAppState extends ConsumerState<FamilyMedApp>
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       theme: FamilyMedTheme.light,
-      locale:
-          widget.locale ??
-          (language == null ? null : Locale(language)),
+      locale: widget.locale ?? (language == null ? null : Locale(language)),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,

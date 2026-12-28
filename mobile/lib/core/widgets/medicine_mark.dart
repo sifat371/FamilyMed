@@ -19,12 +19,16 @@ class MedicineMark extends StatelessWidget {
     Color(0xFFE27D9B),
   ];
 
-  @override
-  Widget build(BuildContext context) {
+  static Color colorOf(String name) {
     final seed = name.trim().toLowerCase().codeUnits.fold(
       5,
       (hash, unit) => (hash * 33 + unit) & 0xffffff,
     );
+    return _colors[seed % _colors.length];
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -42,10 +46,7 @@ class MedicineMark extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 stops: const [.5, .5],
-                colors: [
-                  _colors[seed % _colors.length],
-                  const Color(0xFFF3E4DC),
-                ],
+                colors: [colorOf(name), const Color(0xFFF3E4DC)],
               ),
             ),
           ),

@@ -12,13 +12,16 @@ import 'package:familymed/core/notifications/reminder_settings.dart';
 import 'package:familymed/core/storage/secure_token_store.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
 import 'package:familymed/features/doses/data/dose_repository.dart';
+import 'package:familymed/features/family/data/care_inbox.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:workmanager/workmanager.dart';
 
 const String _uiPortName = 'familymed.reminders.ui';
 const String _topUpTask = 'familymed.reminders.top_up';
+const String _careTask = 'familymed.care.look';
 const String _sendTask = 'familymed.doses.send';
 
 /// Runs when a button on a reminder is pressed, whether or not the app is open.
@@ -74,6 +77,7 @@ void reminderWorker() {
     try {
       await session.sync.drain();
       if (task == _topUpTask) await session.reminders.refresh();
+      if (task == _careTask) await session.inbox.check();
       return true;
     } on Object {
       return false; // Android tries again later.
@@ -94,6 +98,27 @@ Future<void> startReminderTopUp() async {
     existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
   );
 }
+
+/// Looks for news from the family while the app is closed. Android allows this
+/// every 15 minutes at most. Only for families on more than one phone.
+Future<void> watchFamily({required bool on}) async {
+  try {
+    if (!on) return await Workmanager().cancelByUniqueName(_careTask);
+    await Workmanager().registerPeriodicTask(
+      _careTask,
+      _careTask,
+      frequency: const Duration(minutes: 15),
+      constraints: Constraints(networkType: NetworkType.connected),
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+    );
+  } on Object {
+    // The app looks by itself while it is open.
+  }
+}
+
+final watchFamilyProvider = Provider<Future<void> Function({required bool on})>(
+  (_) => watchFamily,
+);
 
 Future<void> _sendWhenConnected() async {
   try {
@@ -127,12 +152,19 @@ class ReminderAnswerListener {
 
 /// The signed-in person's data without any screens.
 class _BackgroundSession {
-  _BackgroundSession._(this._database, this.sync, this.reminders, this.doses);
+  _BackgroundSession._(
+    this._database,
+    this.sync,
+    this.reminders,
+    this.doses,
+    this.inbox,
+  );
 
   final AppDatabase _database;
   final SyncCoordinator sync;
   final ReminderCoordinator reminders;
   final DoseRepository doses;
+  final CareInbox inbox;
 
   static Future<_BackgroundSession?> open() async {
     final tokens = SecureTokenStore();
@@ -149,13 +181,14 @@ class _BackgroundSession {
       userId: user.id,
     );
     final today = ApiTodayRepository(client, database, userId: user.id);
+    final scheduler = FlutterNotificationScheduler(
+      languageCode: user.preferredLanguage,
+      loadSettings: ReminderSettingsStore(database).load,
+      trustSavedAlarms: true,
+    );
     final reminders = ReminderCoordinator(
       todayRepository: () => today,
-      scheduler: FlutterNotificationScheduler(
-        languageCode: user.preferredLanguage,
-        loadSettings: ReminderSettingsStore(database).load,
-        trustSavedAlarms: true,
-      ),
+      scheduler: scheduler,
     );
     return _BackgroundSession._(
       database,
@@ -166,6 +199,14 @@ class _BackgroundSession {
         syncCoordinator: sync,
         refreshReminders: reminders.refreshFromCache,
         userId: user.id,
+      ),
+      CareInbox(
+        client: client,
+        database: database,
+        notifier: scheduler,
+        userId: user.id,
+        refreshReminders: reminders.refresh,
+        languageCode: () => user.preferredLanguage,
       ),
     );
   }

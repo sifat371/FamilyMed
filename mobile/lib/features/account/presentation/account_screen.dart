@@ -1,5 +1,6 @@
 import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/api/api_config.dart';
+import 'package:familymed/core/api/api_error.dart';
 import 'package:familymed/core/database/app_database.dart';
 import 'package:familymed/features/account/presentation/about_card.dart';
 import 'package:familymed/core/notifications/reminder_coordinator.dart';
@@ -204,6 +205,14 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         } on Object {
           // FamilyMed's own session has already been cleared.
         }
+      }
+    } on ApiError catch (error) {
+      if (mounted) {
+        setState(
+          () => _accountError = error.code == 'FAMILY_STILL_SHARED'
+              ? l10n.familyStillShared
+              : l10n.deleteAccountFailed,
+        );
       }
     } on Object {
       if (mounted) setState(() => _accountError = l10n.deleteAccountFailed);

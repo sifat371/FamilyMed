@@ -1,6 +1,8 @@
+import 'package:familymed/core/auth/auth_controller.dart';
 import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/time/local_time_format.dart';
 import 'package:familymed/core/widgets/familymed_ui.dart';
+import 'package:familymed/core/widgets/foil_strip.dart';
 import 'package:familymed/core/widgets/medicine_mark.dart';
 import 'package:familymed/features/doses/data/dose_answers.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
@@ -8,7 +10,10 @@ import 'package:familymed/features/history/data/history_repository.dart';
 import 'package:familymed/features/history/domain/week.dart';
 import 'package:familymed/features/medications/data/medication_repository.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
+import 'package:familymed/features/medications/presentation/medicine_detail.dart';
 import 'package:familymed/features/medications/presentation/medicine_sheet.dart';
+import 'package:familymed/features/today/data/screen_choice.dart';
+import 'package:familymed/features/today/presentation/day_pockets.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/today/domain/home_picture.dart';
@@ -83,25 +88,24 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         group?.name ??
         '';
     final medicines = ref.watch(memberMedicationsProvider(id));
-    final next = <String, DoseProjection>{};
-    for (final dose
-        in ref.watch(savedRemindersProvider).valueOrNull ??
-            const <DoseProjection>[]) {
-      if (dose.familyMemberId == id && dose.effectiveReminderAt.isAfter(now)) {
-        next.putIfAbsent(dose.memberMedicationId, () => dose);
-      }
-    }
+    final next = nextDoses(
+      ref.watch(savedRemindersProvider).valueOrNull ?? const [],
+      now: now,
+    );
+    final mayChange = ref.watch(canChangeProvider(id));
+    final myId = ref.watch(authControllerProvider.select((a) => a.user?.id));
 
     return Scaffold(
       appBar: AppBar(
         title: Text(name),
         actions: [
-          IconButton(
-            key: const Key('editPerson'),
-            tooltip: l10n.editDetails,
-            onPressed: () => context.push('/family/$id/edit'),
-            icon: const Icon(Icons.edit_outlined),
-          ),
+          if (mayChange)
+            IconButton(
+              key: const Key('editPerson'),
+              tooltip: l10n.editDetails,
+              onPressed: () => context.push('/family/$id/edit'),
+              icon: const Icon(Icons.edit_outlined),
+            ),
         ],
       ),
       body: SafeArea(
@@ -111,11 +115,15 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
+              if (day != null && day.doses.isNotEmpty) ...[
+                FoilStrip(dayPockets(context, day, myId: myId)),
+                const SizedBox(height: 14),
+              ],
               _Week(memberId: id),
               const SizedBox(height: 6),
               SectionHeader(
                 title: l10n.medicinesTitle,
-                action: l10n.addShort,
+                action: mayChange ? l10n.addShort : null,
                 actionKey: const Key('personAddMedicine'),
                 onAction: () => context.push('/add?person=$id'),
               ),
@@ -162,10 +170,8 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     DateTime now,
   ) {
     final l10n = AppLocalizations.of(context);
-    bool isPast(MemberMedication item) =>
-        item.status == 'ended' || item.status == 'completed';
-    final current = items.where((item) => !isPast(item)).toList();
-    final past = items.where(isPast).toList();
+    final current = items.where((item) => !isPastMedicine(item)).toList();
+    final past = items.where(isPastMedicine).toList();
     return [
       if (current.isEmpty)
         Padding(
@@ -177,7 +183,13 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         MedicineLine(
           key: Key('medicine-${item.id}'),
           name: nameWithStrength(item.displayName, item.strength),
-          detail: _detail(item, day, next[item.id], now),
+          detail: medicineDetail(
+            context,
+            item,
+            day: day,
+            next: next[item.id],
+            now: now,
+          ),
           trailing: _TodayTimes(
             day: day,
             doses:
@@ -211,35 +223,18 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         ),
     ];
   }
-
-  String? _detail(
-    MemberMedication item,
-    PersonDay? day,
-    DoseProjection? next,
-    DateTime now,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    if (item.status == 'draft') return l10n.chooseTimes;
-    if (item.status == 'paused') return l10n.pausedStatus;
-    final today = day?.doses
-        .where((dose) => dose.memberMedicationId == item.id)
-        .firstOrNull;
-    if (today != null) return doseInstruction(context, today);
-    return next == null
-        ? null
-        : l10n.nextDoseOn(upcomingWhen(context, next, now: now));
-  }
 }
 
-class _TodayTimes extends StatelessWidget {
+class _TodayTimes extends ConsumerWidget {
   const _TodayTimes({required this.day, required this.doses});
 
   final PersonDay? day;
   final List<DoseProjection> doses;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final myId = ref.watch(authControllerProvider.select((a) => a.user?.id));
     final style = Theme.of(context).textTheme.bodySmall;
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -256,13 +251,19 @@ class _TodayTimes extends StatelessWidget {
                 children: [
                   switch (day!.momentOf(dose)) {
                     DoseMoment.taken => TextSpan(
-                      text: l10n.takenButton,
+                      text:
+                          answeredBy(context, dose, myId: myId) ??
+                          l10n.takenButton,
                       style: const TextStyle(
                         color: FamilyMedColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    DoseMoment.missed => _attention(l10n.missedShort),
+                    DoseMoment.missed => _attention(
+                      dose.status == 'missed'
+                          ? l10n.pocketNotMarked
+                          : l10n.missedShort,
+                    ),
                     DoseMoment.due => _attention(l10n.momentNow),
                     DoseMoment.late => _attention(l10n.momentLate),
                     DoseMoment.later => TextSpan(text: l10n.momentLater),

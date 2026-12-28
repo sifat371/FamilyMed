@@ -5,6 +5,7 @@ import 'package:familymed/features/prescriptions/data/prescription_repository.da
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/prescriptions/presentation/prescription_list_screen.dart';
 import 'package:familymed/features/prescriptions/presentation/prescription_photo.dart';
+import 'package:familymed/features/today/data/screen_choice.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,12 +26,14 @@ class PrescriptionDetailScreen extends ConsumerWidget {
         title: Text(l10n.rxDetailTitle),
         actions: [
           detail.maybeWhen(
-            data: (value) => IconButton(
-              key: const Key('deletePrescription'),
-              tooltip: l10n.rxDeletePrescription,
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _delete(context, ref, value),
-            ),
+            data: (value) => !ref.watch(canChangeProvider(value.familyMemberId))
+                ? const SizedBox.shrink()
+                : IconButton(
+                    key: const Key('deletePrescription'),
+                    tooltip: l10n.rxDeletePrescription,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _delete(context, ref, value),
+                  ),
             orElse: () => const SizedBox.shrink(),
           ),
         ],
@@ -85,9 +88,9 @@ class PrescriptionDetailScreen extends ConsumerWidget {
       ref.invalidate(memberPrescriptionsProvider(prescription.familyMemberId));
       ref.invalidate(prescriptionDetailProvider(prescription.id));
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.rxDeleted)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.rxDeleted)));
       if (context.canPop()) {
         context.pop();
       } else {
@@ -95,9 +98,9 @@ class PrescriptionDetailScreen extends ConsumerWidget {
       }
     } on ApiError catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 }
@@ -128,7 +131,8 @@ class _Body extends ConsumerWidget {
             height: 200,
             child: Center(child: CircularProgressIndicator()),
           ),
-          error: (_, _) => FamilyMedSoftCard(child: Text(l10n.rxDetailImageUnavailable)),
+          error: (_, _) =>
+              FamilyMedSoftCard(child: Text(l10n.rxDetailImageUnavailable)),
           data: (bytes) => Container(
             height: 240,
             clipBehavior: Clip.antiAlias,
@@ -158,11 +162,13 @@ class _Body extends ConsumerWidget {
                 subtitle: Text(item.rawInstruction ?? ''),
               ),
             ),
-        if (pending.isNotEmpty) ...[
+        if (pending.isNotEmpty &&
+            ref.watch(canChangeProvider(prescription.familyMemberId))) ...[
           const SizedBox(height: 18),
           FilledButton(
             key: const Key('resumeReview'),
-            onPressed: () => context.push('/prescriptions/${prescription.id}/review'),
+            onPressed: () =>
+                context.push('/prescriptions/${prescription.id}/review'),
             child: Text(l10n.rxResumeReview),
           ),
         ],

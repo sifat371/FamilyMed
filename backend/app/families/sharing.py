@@ -172,7 +172,13 @@ async def accept_invitation(session: AsyncSession, user_id: UUID, code: str) -> 
             member.alert_user_id = invitation.created_by_user_id
             member.alert_after_minutes = ALERT_AFTER_MINUTES
             member.alert_from = now
-        # Their own phone is the one that should ring.
+        # Their own phone is the one that should ring. The others can still switch
+        # their reminders on again.
+        await session.execute(
+            update(NotificationPreference)
+            .where(NotificationPreference.family_member_id == member.id)
+            .values(enabled=False)
+        )
         session.add(
             NotificationPreference(user_id=user_id, family_member_id=member.id, enabled=True)
         )
@@ -228,7 +234,20 @@ async def end_membership(
             FamilyMembership.family_id == family_id, FamilyMembership.user_id == person_user_id
         )
     )
-    # Without their own phone nobody answers there, so nobody should be alarmed either.
+    owner_id = await owner_of(session, family_id)
+    # Without their own phone the reminders go back to the one who runs the family.
+    own_records = list(
+        await session.scalars(
+            select(FamilyMember.id).where(
+                FamilyMember.family_id == family_id,
+                FamilyMember.linked_user_id == person_user_id,
+            )
+        )
+    )
+    if owner_id is not None and owner_id != person_user_id:
+        for member_id in own_records:
+            await _turn_reminders_on(session, owner_id, member_id)
+    # Nobody answers there any more, so nobody should be alarmed either.
     await session.execute(
         update(FamilyMember)
         .where(FamilyMember.family_id == family_id, FamilyMember.linked_user_id == person_user_id)
@@ -251,7 +270,6 @@ async def end_membership(
             CareEvent.family_id == family_id, CareEvent.recipient_user_id == person_user_id
         )
     )
-    owner_id = await owner_of(session, family_id)
     left_by_themselves = ended_by == person_user_id
     recipient = owner_id if left_by_themselves else person_user_id
     if recipient is not None:
@@ -263,6 +281,21 @@ async def end_membership(
                 actor_user_id=ended_by,
             )
         )
+
+
+async def _turn_reminders_on(session: AsyncSession, user_id: UUID, member_id: UUID) -> None:
+    preference = await session.scalar(
+        select(NotificationPreference).where(
+            NotificationPreference.user_id == user_id,
+            NotificationPreference.family_member_id == member_id,
+        )
+    )
+    if preference is None:
+        session.add(
+            NotificationPreference(user_id=user_id, family_member_id=member_id, enabled=True)
+        )
+    else:
+        preference.enabled = True
 
 
 async def hand_over(

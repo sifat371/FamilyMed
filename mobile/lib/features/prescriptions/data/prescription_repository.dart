@@ -17,6 +17,9 @@ abstract interface class PrescriptionRepository {
 
   Future<List<Prescription>> listForMember(String memberId);
 
+  /// Photos that are being read, or wait to be checked.
+  Future<List<WaitingPrescription>> waiting();
+
   /// Uploads the photo. Re-uploading with the same [creationId] returns the same prescription.
   Future<Prescription> upload(
     String memberId, {
@@ -85,6 +88,15 @@ class ApiPrescriptionRepository implements PrescriptionRepository {
   }
 
   @override
+  Future<List<WaitingPrescription>> waiting() async {
+    final response = await _client.get<List<dynamic>>('/prescriptions/waiting');
+    return [
+      for (final item in response.data ?? const <dynamic>[])
+        WaitingPrescription.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
+  }
+
+  @override
   Future<Prescription> upload(
     String memberId, {
     required String imagePath,
@@ -138,6 +150,8 @@ class ApiPrescriptionRepository implements PrescriptionRepository {
         'engine': engine,
         'ocr_text': ocrText,
         'cloud_consent': cloudConsent,
+        // The server answers at once; the reading itself may take a minute.
+        'wait': false,
       },
     );
     return Prescription.fromJson(response.data!);
@@ -227,12 +241,25 @@ final memberPrescriptionsProvider = FutureProvider.autoDispose
       return ref.watch(prescriptionRepositoryProvider).listForMember(memberId);
     });
 
+/// For Home. Empty when it cannot be known: it is a courtesy, not a warning.
+final waitingPrescriptionsProvider =
+    FutureProvider.autoDispose<List<WaitingPrescription>>((ref) async {
+      ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+      try {
+        return await ref.watch(prescriptionRepositoryProvider).waiting();
+      } on Object {
+        return const [];
+      }
+    });
+
 /// Never kept between visits: review changes it, and a stale copy would hide confirmed medicines.
-final prescriptionDetailProvider =
-    FutureProvider.autoDispose.family<Prescription, String>((ref, prescriptionId) {
-  ref.watch(authControllerProvider.select((auth) => auth.user?.id));
-  return ref.watch(prescriptionRepositoryProvider).getPrescription(prescriptionId);
-});
+final prescriptionDetailProvider = FutureProvider.autoDispose
+    .family<Prescription, String>((ref, prescriptionId) {
+      ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+      return ref
+          .watch(prescriptionRepositoryProvider)
+          .getPrescription(prescriptionId);
+    });
 
 /// Asked again on every visit: a sleeping server must not hide the better
 /// reading until the app is restarted.

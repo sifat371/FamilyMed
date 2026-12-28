@@ -270,6 +270,7 @@ async def test_today_says_who_answered_and_what_this_phone_may_change(client, db
     async def today(account):
         (group,) = await account.call("GET", "/today")
         (seen,) = [item for item in group["doses"] if item["id"] == str(dose.id)]
+        assert group["has_own_phone"] == (account is not amma)
         return group["my_role"], seen["answered_by_name"], seen["answered_by_user_id"]
 
     assert await today(rafi) == ("owner", None, None)
@@ -300,3 +301,17 @@ async def test_the_stamp_changes_only_for_those_it_concerns(client):
     await add_routine(rafi, mother["id"], "08:00")
     after = await stamps()
     assert after[0] != before[0] and after[1] != before[1] and after[2] == before[2]
+
+
+async def test_only_one_phone_rings_and_the_reminders_come_back(client):
+    rafi, amma = await sign_up(client, "Rafi"), await sign_up(client, "Amma")
+    mother = await add_person(rafi)
+    url = f"/family-members/{mother['id']}/notification-preference"
+    await rafi.call("PATCH", url, enabled=True)
+
+    family_id = await join(rafi, amma, "self", mother["id"])
+    assert (await amma.call("GET", url))["enabled"] is True
+    assert (await rafi.call("GET", url))["enabled"] is False
+
+    await rafi.call("DELETE", f"/families/{family_id}/people/{amma.id}", 204)
+    assert (await rafi.call("GET", url))["enabled"] is True

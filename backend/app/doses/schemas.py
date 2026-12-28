@@ -73,6 +73,8 @@ class TodayMemberResponse(BaseModel):
     timezone: str
     # owner | caregiver | viewer | self, so that a phone offers only what it may change.
     my_role: str
+    # Somebody else answers on their own phone, so nobody needs to be asked here on time.
+    has_own_phone: bool
     taken_count: int
     total_count: int
     doses: list[TodayDoseResponse]

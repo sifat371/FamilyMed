@@ -26,46 +26,49 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (Migrator migrator) => migrator.createAll(),
-        onUpgrade: (Migrator migrator, int from, int to) async {
-          if (from < 2) {
-            await migrator.createTable(cachedTodayMembers);
-            await migrator.createTable(cachedDoses);
-            await migrator.createTable(syncOperations);
-          }
-          if (from == 2) {
-            await migrator.addColumn(cachedTodayMembers, cachedTodayMembers.userId);
-            await migrator.addColumn(cachedDoses, cachedDoses.userId);
-            await migrator.addColumn(syncOperations, syncOperations.userId);
+    onCreate: (Migrator migrator) => migrator.createAll(),
+    onUpgrade: (Migrator migrator, int from, int to) async {
+      if (from < 2) {
+        await migrator.createTable(cachedTodayMembers);
+        await migrator.createTable(cachedDoses);
+        await migrator.createTable(syncOperations);
+      }
+      if (from == 2) {
+        await migrator.addColumn(cachedTodayMembers, cachedTodayMembers.userId);
+        await migrator.addColumn(cachedDoses, cachedDoses.userId);
+        await migrator.addColumn(syncOperations, syncOperations.userId);
 
-            // V2 rows have no trustworthy account owner. Discarding them is
-            // safer than retaining medication data that could surface after
-            // an account switch.
-            await customStatement('DELETE FROM sync_operations');
-            await customStatement('DELETE FROM cached_doses');
-            await customStatement('DELETE FROM cached_today_members');
-          }
-          if (from >= 2 && from < 4) {
-            await migrator.addColumn(
-              cachedDoses,
-              cachedDoses.reminderEligible,
-            );
-          }
-          if (from >= 2 && from < 5) {
-            await migrator.addColumn(
-              cachedDoses,
-              cachedDoses.memberName,
-            );
-          }
-          if (from < 6) {
-            await migrator.createTable(localSettings);
-          }
-        },
-      );
+        // V2 rows have no trustworthy account owner. Discarding them is
+        // safer than retaining medication data that could surface after
+        // an account switch.
+        await customStatement('DELETE FROM sync_operations');
+        await customStatement('DELETE FROM cached_doses');
+        await customStatement('DELETE FROM cached_today_members');
+      }
+      if (from >= 2 && from < 4) {
+        await migrator.addColumn(cachedDoses, cachedDoses.reminderEligible);
+      }
+      if (from >= 2 && from < 5) {
+        await migrator.addColumn(cachedDoses, cachedDoses.memberName);
+      }
+      if (from < 6) {
+        await migrator.createTable(localSettings);
+      }
+      if (from >= 2 && from < 7) {
+        await migrator.addColumn(cachedDoses, cachedDoses.answeredByUserId);
+        await migrator.addColumn(cachedDoses, cachedDoses.answeredByName);
+        await migrator.addColumn(cachedTodayMembers, cachedTodayMembers.myRole);
+        await migrator.addColumn(
+          cachedTodayMembers,
+          cachedTodayMembers.hasOwnPhone,
+        );
+      }
+    },
+  );
 }
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {

@@ -91,6 +91,7 @@ async def build_today(
                 local_date=local_date,
                 timezone=member.timezone,
                 my_role=roles[member.family_id],
+                has_own_phone=member.linked_user_id not in (None, user_id),
                 taken_count=sum(item.status == "taken" for item in doses),
                 total_count=len(doses),
                 doses=doses,

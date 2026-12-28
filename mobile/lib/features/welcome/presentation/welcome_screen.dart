@@ -1,5 +1,6 @@
 import 'package:familymed/app/chosen_language.dart';
-import 'package:familymed/core/widgets/sky.dart';
+import 'package:familymed/core/theme/familymed_theme.dart';
+import 'package:familymed/core/widgets/green_head.dart';
 import 'package:familymed/features/auth/data/google_identity_service.dart';
 import 'package:familymed/features/auth/presentation/google_sign_in_action.dart';
 import 'package:familymed/l10n/app_localizations.dart';
@@ -40,13 +41,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final google = ref.watch(googleSignInEnabledProvider);
     final quiet = TextButton.styleFrom(foregroundColor: Colors.white);
     return Scaffold(
-      backgroundColor: const Color(0xFF08262E),
+      backgroundColor: FamilyMedColors.primary,
       body: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: box.maxHeight),
             child: IntrinsicHeight(
-              child: Sky(
+              child: GreenHead(
                 padding: EdgeInsets.fromLTRB(
                   20,
                   8,
@@ -95,7 +96,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     if (google) ...[
                       FilledButton(
                         key: const Key('welcomeGoogle'),
-                        style: skyButtonStyle(),
+                        style: whiteButtonStyle(),
                         onPressed: _busy ? null : _google,
                         child: Text(l10n.continueWithGoogle),
                       ),
@@ -111,7 +112,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     ] else
                       FilledButton(
                         key: const Key('welcomeStart'),
-                        style: skyButtonStyle(),
+                        style: whiteButtonStyle(),
                         onPressed: () => context.push('/register'),
                         child: Text(l10n.getStarted),
                       ),

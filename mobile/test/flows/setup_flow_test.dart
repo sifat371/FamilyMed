@@ -514,6 +514,64 @@ void main() {
     expect(app.path, '/add');
   });
 
+  testWidgets('a photo that stands in line is waited for, never sent again', (
+    tester,
+  ) async {
+    final app = _app([extraction()]);
+    app.prescriptions
+      ..line.addAll(['queued', 'processing', 'processing'])
+      ..lookErrors.add(
+        const ApiError(code: 'NETWORK_ERROR', message: 'A short gap'),
+      );
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tap(find.byKey(const Key('takePhoto')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('readingCanLeave')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Metformin 500 mg'), findsOneWidget);
+    expect(app.prescriptions.extractCalls, hasLength(1));
+    expect(app.prescriptions.looks, 4);
+  });
+
+  testWidgets('a photo the server gave up on asks for a new one', (
+    tester,
+  ) async {
+    final app = _app([extraction()]);
+    app.prescriptions.line.addAll(['queued', 'failed']);
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tap(find.byKey(const Key('takePhoto')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('readingPhoto')), findsNothing);
+    expect(app.container.read(setupProvider).readProblem, ReadProblem.unread);
+  });
+
+  testWidgets('Home shows a photo that is ready, and opens it', (tester) async {
+    final family = FakeFamily()..addMember('Amma');
+    final app = _app([extraction()], family: family);
+    app.prescriptions.waitingOnes = const [
+      WaitingPrescription(id: 'rx-1', memberName: 'Amma', ready: false),
+    ];
+    await app.pump(tester);
+    await tester.tapKey('waiting-rx-1');
+    expect(app.path, '/today');
+
+    app.prescriptions.waitingOnes = const [
+      WaitingPrescription(id: 'rx-1', memberName: 'Amma', ready: true),
+    ];
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    await tester.tapKey('waiting-rx-1');
+    expect(app.path, '/prescriptions/rx-1/review');
+  });
+
   testWidgets('an unfinished prescription opens where it stopped', (
     tester,
   ) async {

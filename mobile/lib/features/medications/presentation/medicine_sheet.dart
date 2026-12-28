@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:familymed/core/formatters/quantity_format.dart';
 import 'package:familymed/core/theme/familymed_theme.dart';
 import 'package:familymed/core/time/local_time_format.dart';
 import 'package:familymed/core/widgets/pick_chip.dart';
@@ -14,6 +15,7 @@ import 'package:familymed/features/schedules/data/plan_saver.dart';
 import 'package:familymed/features/schedules/data/schedule_repository.dart';
 import 'package:familymed/features/schedules/domain/medicine_plan.dart';
 import 'package:familymed/features/schedules/presentation/plan_editor.dart';
+import 'package:familymed/features/today/data/screen_choice.dart';
 import 'package:familymed/features/today/data/today_repository.dart';
 import 'package:familymed/features/today/domain/dose_projection.dart';
 import 'package:familymed/features/today/domain/home_picture.dart';
@@ -200,6 +202,7 @@ class _MedicineSheetState extends ConsumerState<_MedicineSheet> {
             .toList() ??
         const <DoseProjection>[];
     final status = _saved?.status;
+    final mayChange = ref.watch(canChangeProvider(widget.memberId));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,7 +216,11 @@ class _MedicineSheetState extends ConsumerState<_MedicineSheet> {
         const SizedBox(height: 10),
         for (final dose in doses)
           if (day!.momentOf(dose) != DoseMoment.later)
-            _TodayAnswer(dose: dose, moment: day.momentOf(dose)),
+            _TodayAnswer(
+              dose: dose,
+              moment: day.momentOf(dose),
+              mayChange: mayChange,
+            ),
         if (plan == null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 20),
@@ -236,7 +243,26 @@ class _MedicineSheetState extends ConsumerState<_MedicineSheet> {
               style: text.bodyMedium,
             ),
           )
-        else ...[
+        else if (!mayChange) ...[
+          for (final time in plan.times)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                [
+                  formatShortTime(context, time.localTime),
+                  doseAmount(time.quantity, time.unit, l10n.localeName),
+                  ?mealLabel(l10n, plan.meal),
+                ].join(', '),
+                style: text.bodyLarge,
+              ),
+            ),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const Key('medicineDone'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.doneLabel),
+          ),
+        ] else ...[
           if (doses.isNotEmpty) const SizedBox(height: 8),
           PlanEditor(plan: plan, onChanged: _working ? (_) {} : _change),
           ButtonPair(
@@ -305,10 +331,15 @@ class _MedicineSheetState extends ConsumerState<_MedicineSheet> {
 
 /// "Today, 8 AM   [Taken] [Not taken]". Saved at the tap, changeable any time.
 class _TodayAnswer extends ConsumerWidget {
-  const _TodayAnswer({required this.dose, required this.moment});
+  const _TodayAnswer({
+    required this.dose,
+    required this.moment,
+    required this.mayChange,
+  });
 
   final DoseProjection dose;
   final DoseMoment moment;
+  final bool mayChange;
 
   Future<void> _answer(
     BuildContext context,
@@ -353,13 +384,17 @@ class _TodayAnswer extends ConsumerWidget {
                 key: Key('taken-${dose.id}'),
                 label: l10n.takenButton,
                 selected: moment == DoseMoment.taken,
-                onTap: () => _answer(context, ref, taken: true),
+                onTap: mayChange
+                    ? () => _answer(context, ref, taken: true)
+                    : null,
               ),
               PickChip(
                 key: Key('missed-${dose.id}'),
                 label: l10n.missedShort,
                 selected: moment == DoseMoment.missed,
-                onTap: () => _answer(context, ref, taken: false),
+                onTap: mayChange
+                    ? () => _answer(context, ref, taken: false)
+                    : null,
               ),
             ],
           ),

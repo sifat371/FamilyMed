@@ -6,6 +6,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:familymed/features/auth/data/google_identity_service.dart';
+import 'package:familymed/features/family/data/sharing_repository.dart';
+import 'package:familymed/features/family/domain/family_circle.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/schedules/domain/medication_schedule.dart';
 import 'package:flutter/material.dart';
@@ -132,15 +134,60 @@ Future<void> _open(WidgetTester tester, TestApp app, String page) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _simple(WidgetTester tester, TestApp app) async {
+  // Amma's own phone: only she is on it.
+  app.family
+    ..myRole = 'self'
+    ..members.removeLast();
+  await tester.pump(const Duration(minutes: 1));
+  await tester.pumpAndSettle();
+}
+
+void _share(TestApp app) {
+  final bn = app.family.language == 'bn';
+  final rafi = bn ? 'রাফি' : 'Rafi';
+  final mitu = bn ? 'মিতু' : 'Mitu';
+  final amma = bn ? 'আম্মা' : 'Amma';
+  app.sharing
+    ..families = [
+      FamilyCircle(
+        id: 'family-1',
+        name: rafi,
+        myRole: 'owner',
+        people: [
+          CirclePerson(userId: 'user-1', name: rafi, role: 'owner'),
+          CirclePerson(userId: 'user-2', name: amma, role: 'self'),
+          CirclePerson(userId: 'user-3', name: mitu, role: 'viewer'),
+        ],
+      ),
+    ]
+    ..invitation = InvitationPreview(
+      familyName: rafi,
+      invitedBy: rafi,
+      role: 'self',
+      people: [amma],
+      seenBy: [rafi, mitu],
+    );
+  app.container.invalidate(circlesProvider);
+}
+
 final _screens = <String, (_Day, bool, _Steps)>{
   '01_welcome': (_Day.empty, false, (t, a) async {}),
   '02_login': (_Day.empty, false, (t, a) => _open(t, a, '/login')),
-  '03_photo': (_Day.empty, true, (t, a) => t.tapKey('for-mother')),
+  '03_photo': (
+    _Day.empty,
+    true,
+    (t, a) async {
+      await _open(t, a, '/add');
+      await t.tapKey('for-mother');
+    },
+  ),
   '04_reading': (
     _Day.empty,
     true,
     (t, a) async {
       a.prescriptions.extractGate = Completer<void>().future;
+      await _open(t, a, '/add');
       await t.tapKey('for-mother');
       await t.tap(find.byKey(const Key('takePhoto')));
       await t.pump(const Duration(milliseconds: 600));
@@ -151,6 +198,7 @@ final _screens = <String, (_Day, bool, _Steps)>{
     true,
     (t, a) async {
       a.prescriptions.extractions = [];
+      await _open(t, a, '/add');
       await t.tapKey('for-mother');
       await t.tapKey('takePhoto');
     },
@@ -159,6 +207,7 @@ final _screens = <String, (_Day, bool, _Steps)>{
     _Day.empty,
     true,
     (t, a) async {
+      await _open(t, a, '/add');
       await t.tapKey('for-mother');
       await t.tapKey('takePhoto');
     },
@@ -167,6 +216,7 @@ final _screens = <String, (_Day, bool, _Steps)>{
     _Day.empty,
     true,
     (t, a) async {
+      await _open(t, a, '/add');
       await t.tapKey('for-mother');
       await t.tapKey('takePhoto');
       await t.tap(find.text('Seclo 20 mg'));
@@ -177,6 +227,7 @@ final _screens = <String, (_Day, bool, _Steps)>{
     _Day.empty,
     true,
     (t, a) async {
+      await _open(t, a, '/add');
       await t.tapKey('for-mother');
       await t.tapKey('typeName');
     },
@@ -187,6 +238,46 @@ final _screens = <String, (_Day, bool, _Steps)>{
   '13_home_calm': (_Day.calm, true, (t, a) async {}),
   '14_home_empty': (_Day.empty, true, (t, a) => _open(t, a, '/today')),
   '15_account': (_Day.calm, true, (t, a) => t.tapKey('openAccount')),
+  '16_medicines': (_Day.due, true, (t, a) => _open(t, a, '/medicines')),
+  '17_family': (
+    _Day.due,
+    true,
+    (t, a) async {
+      _share(a);
+      await _open(t, a, '/family');
+    },
+  ),
+  '18_invite': (
+    _Day.due,
+    true,
+    (t, a) async {
+      await _open(t, a, '/families/family-1/invite');
+      await t.tapKey('invite-member-1');
+    },
+  ),
+  '18_invite_code': (
+    _Day.due,
+    true,
+    (t, a) async {
+      await _open(t, a, '/families/family-1/invite');
+      await t.tapKey('invite-member-1');
+      await t.tapKey('makeCode');
+    },
+  ),
+  '19_join': (
+    _Day.due,
+    true,
+    (t, a) async {
+      _share(a);
+      await _open(t, a, '/join');
+      await t.enterText(find.byKey(const Key('joinCode')), 'K7QM-4TXH');
+      await t.pump();
+      await t.tapKey('lookAtInvitation');
+    },
+  ),
+  '40_simple_due': (_Day.due, true, _simple),
+  '41_simple_late': (_Day.late, true, _simple),
+  '42_simple_calm': (_Day.calm, true, _simple),
   '20_person': (_Day.due, true, (t, a) => _open(t, a, '/family/member-1')),
   '21_medicine': (
     _Day.due,

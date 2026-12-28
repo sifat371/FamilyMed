@@ -15,13 +15,10 @@ class ApiClient {
     this.activityEvents,
     Dio? dio,
     Dio? refreshDio,
-  })  : _dio = dio ?? Dio(_defaultOptions),
-        _refreshDio = refreshDio ?? Dio(_defaultOptions) {
+  }) : _dio = dio ?? Dio(_defaultOptions),
+       _refreshDio = refreshDio ?? Dio(_defaultOptions) {
     _dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: _onRequest,
-        onError: _onError,
-      ),
+      InterceptorsWrapper(onRequest: _onRequest, onError: _onError),
     );
   }
 
@@ -105,6 +102,20 @@ class ApiClient {
     }
   }
 
+  Future<Response<T>> put<T>(String path, {Object? data}) async {
+    try {
+      final response = await _dio.put<T>(
+        path,
+        data: data,
+        options: Options(extra: {'skipAuth': false}),
+      );
+      activityEvents?.notifySuccess();
+      return response;
+    } on DioException catch (error) {
+      throw ApiError.fromDio(error);
+    }
+  }
+
   Future<Response<T>> patch<T>(
     String path, {
     Object? data,
@@ -156,7 +167,8 @@ class ApiClient {
     ErrorInterceptorHandler handler,
   ) async {
     final request = error.requestOptions;
-    final canRefresh = error.response?.statusCode == 401 &&
+    final canRefresh =
+        error.response?.statusCode == 401 &&
         request.extra['skipAuth'] != true &&
         request.extra['authRetried'] != true &&
         !_isPublicAuthPath(request.path);

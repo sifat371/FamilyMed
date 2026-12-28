@@ -319,27 +319,44 @@ class SetupController extends StateNotifier<SetupState> {
   }
 
   Future<Prescription> _extract(String id, String? text) async {
+    Prescription result;
     try {
-      return await _prescriptions.extract(
+      result = await _prescriptions.extract(
         id,
         engine: text == null ? 'cloud' : 'on_device',
         ocrText: text,
         cloudConsent: text == null,
       );
     } on ApiError catch (error) {
-      switch (error.code) {
-        case 'EXTRACTION_ALREADY_RESOLVED':
-          return _prescriptions.getPrescription(id);
-        case 'EXTRACTION_IN_PROGRESS':
-          // An earlier request is still at work. Wait for it, never repeat it.
-          for (var i = 0; i < 10; i++) {
-            await Future<void>.delayed(pollDelay);
-            final current = await _prescriptions.getPrescription(id);
-            if (current.extractions.isNotEmpty || !mounted) return current;
-          }
+      if (error.code != 'EXTRACTION_ALREADY_RESOLVED' &&
+          error.code != 'EXTRACTION_IN_PROGRESS') {
+        rethrow;
       }
-      rethrow;
+      // An earlier request is still at work. Wait for it, never repeat it.
+      result = await _prescriptions.getPrescription(id);
     }
+    // The photo stands in line on the server. Leaving this page is fine: Home
+    // shows it when it is ready.
+    final visit = _visit;
+    var lost = 0;
+    while (result.isBeingRead) {
+      await Future<void>.delayed(pollDelay);
+      if (!mounted || visit != _visit) return result;
+      try {
+        result = await _prescriptions.getPrescription(id);
+        lost = 0;
+      } on ApiError {
+        // A short gap in the connection must not throw the reading away.
+        if (++lost > 15) rethrow;
+      }
+    }
+    if (result.status == 'failed') {
+      throw const ApiError(
+        code: 'EXTRACTION_FAILED',
+        message: 'The photo could not be read.',
+      );
+    }
+    return result;
   }
 
   void _fail(ReadProblem problem) =>

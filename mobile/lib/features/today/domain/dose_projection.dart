@@ -20,6 +20,8 @@ class DoseProjection {
     this.skippedAt,
     this.missedAt,
     required this.effectiveReminderAt,
+    this.answeredByUserId,
+    this.answeredByName,
   });
 
   final String id;
@@ -42,6 +44,10 @@ class DoseProjection {
   final DateTime? skippedAt;
   final DateTime? missedAt;
   final DateTime effectiveReminderAt;
+
+  /// Who gave the last answer, when it was a person.
+  final String? answeredByUserId;
+  final String? answeredByName;
 
   factory DoseProjection.fromJson(Map<String, dynamic> json) {
     final scheduledAt = DateTime.parse(json['scheduled_at'].toString()).toUtc();
@@ -74,6 +80,8 @@ class DoseProjection {
       effectiveReminderAt: json['effective_reminder_at'] == null
           ? _optionalUtc(json['snoozed_until']) ?? scheduledAt
           : DateTime.parse(json['effective_reminder_at'].toString()).toUtc(),
+      answeredByUserId: _optionalText(json['answered_by_user_id']),
+      answeredByName: _optionalText(json['answered_by_name']),
     );
   }
 
@@ -112,10 +120,12 @@ class DoseProjection {
       skippedAt: skippedAt ?? this.skippedAt,
       missedAt: missedAt ?? this.missedAt,
       effectiveReminderAt: effectiveReminderAt ?? this.effectiveReminderAt,
+      // A new answer belongs to somebody else until the server says who.
+      answeredByUserId: status == null ? answeredByUserId : null,
+      answeredByName: status == null ? answeredByName : null,
     );
   }
 }
-
 
 /// Stands in when a server reply does not carry the medicine's name.
 const String unnamedMedication = 'Medication';

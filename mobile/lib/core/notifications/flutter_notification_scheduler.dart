@@ -9,13 +9,14 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 const String doseReminderChannelId = 'familymed_doses';
+const String familyChannelId = 'familymed_family';
 const String takenActionId = 'taken';
 const String snoozeActionId = 'snooze';
 
 final int _testReminderId = notificationIdForDose('test-reminder');
 
 class FlutterNotificationScheduler
-    implements NotificationScheduler, ReminderDiagnostics {
+    implements NotificationScheduler, ReminderDiagnostics, CareNotifier {
   FlutterNotificationScheduler({
     FlutterLocalNotificationsPlugin? plugin,
     void Function(String doseId)? onDoseTapped,
@@ -283,6 +284,41 @@ class FlutterNotificationScheduler
     await ensureReady();
     if (!await _notificationsEnabled()) return false;
     await _plugin.show(_testReminderId, title, body, _details(null));
+    return true;
+  }
+
+  @override
+  Future<bool> showCareNotice(
+    String eventId, {
+    required String title,
+    required String body,
+  }) async {
+    await ensureReady();
+    if (!await _notificationsEnabled()) return false;
+    final bn = _languageCode == 'bn';
+    // The same event always has the same number, so a second look replaces the
+    // notice silently instead of ringing again.
+    await _plugin.show(
+      notificationIdForDose('care-$eventId'),
+      title,
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          familyChannelId,
+          bn ? 'পরিবারের খবর' : 'Family news',
+          channelDescription: bn
+              ? 'কেউ ওষুধ খেয়ে না জানালে, বা পরিবারে কেউ যোগ দিলে'
+              : 'When a medicine is not marked, or somebody joins the family',
+          importance: Importance.high,
+          priority: Priority.high,
+          visibility: NotificationVisibility.private,
+          icon: 'ic_stat_familymed',
+          onlyAlertOnce: true,
+          styleInformation: BigTextStyleInformation(body),
+        ),
+      ),
+      payload: todayTapTarget,
+    );
     return true;
   }
 

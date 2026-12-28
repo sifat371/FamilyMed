@@ -14,7 +14,12 @@ import 'package:familymed/features/prescriptions/data/prescription_temp_store.da
 import 'package:familymed/features/prescriptions/presentation/prescription_detail_screen.dart';
 import 'package:familymed/features/prescriptions/presentation/prescription_list_screen.dart';
 import 'package:familymed/features/account/presentation/reminder_help_screen.dart';
+import 'package:familymed/app/home_tabs.dart';
+import 'package:familymed/features/family/presentation/family_screen.dart';
+import 'package:familymed/features/family/presentation/invite_screen.dart';
+import 'package:familymed/features/family/presentation/join_family_screen.dart';
 import 'package:familymed/features/family/presentation/person_screen.dart';
+import 'package:familymed/features/medications/presentation/medicines_screen.dart';
 import 'package:familymed/features/prescriptions/data/prescription_image_picker.dart';
 import 'package:familymed/features/setup/presentation/add_medicine_screen.dart';
 import 'package:familymed/features/setup/presentation/check_screen.dart';
@@ -67,8 +72,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/welcome',
-        builder: (context, state) =>
-            const WelcomeScreen(),
+        builder: (context, state) => const WelcomeScreen(),
       ),
       GoRoute(
         path: '/register',
@@ -79,10 +83,44 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/home',
         builder: (context, state) => const _LandingScreen(),
       ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => HomeTabs(shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/today',
+                builder: (context, state) =>
+                    TodayScreen(focusDoseId: state.uri.queryParameters['dose']),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/medicines',
+                builder: (context, state) => const MedicinesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/family',
+                builder: (context, state) => const FamilyScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(
-        path: '/today',
+        path: '/join',
+        builder: (context, state) => const JoinFamilyScreen(),
+      ),
+      GoRoute(
+        path: '/families/:familyId/invite',
         builder: (context, state) =>
-            TodayScreen(focusDoseId: state.uri.queryParameters['dose']),
+            InviteScreen(familyId: state.pathParameters['familyId']!),
       ),
       GoRoute(
         path: '/add',
@@ -123,9 +161,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/family/:memberId/edit',
-        builder: (context, state) => EditFamilyMemberScreen(
-          memberId: state.pathParameters['memberId']!,
-        ),
+        builder: (context, state) =>
+            EditFamilyMemberScreen(memberId: state.pathParameters['memberId']!),
       ),
       GoRoute(
         path: '/family/:memberId/history',
@@ -136,9 +173,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/family/:memberId/prescriptions',
-        builder: (context, state) => PrescriptionListScreen(
-          memberId: state.pathParameters['memberId']!,
-        ),
+        builder: (context, state) =>
+            PrescriptionListScreen(memberId: state.pathParameters['memberId']!),
       ),
       GoRoute(
         path: '/prescriptions/:prescriptionId',

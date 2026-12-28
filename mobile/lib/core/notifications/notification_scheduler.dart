@@ -19,6 +19,15 @@ class ReminderStatus {
   final bool exactAlarmsAllowed;
 }
 
+/// Shows news from another phone. False when the phone keeps it quiet.
+abstract interface class CareNotifier {
+  Future<bool> showCareNotice(
+    String eventId, {
+    required String title,
+    required String body,
+  });
+}
+
 /// Diagnostics and user-initiated actions that only the platform scheduler can
 /// perform. Kept separate so simple fakes need not implement it.
 abstract interface class ReminderDiagnostics {

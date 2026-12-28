@@ -192,14 +192,28 @@ class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
                       if (setup.reading)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 40, top: 6),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              l10n.readingPhoto,
-                              key: const Key('readingPhoto'),
-                              textAlign: TextAlign.center,
-                              style: text.titleLarge,
-                            ),
+                          child: Column(
+                            children: [
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  l10n.readingPhoto,
+                                  key: const Key('readingPhoto'),
+                                  textAlign: TextAlign.center,
+                                  style: text.titleLarge,
+                                ),
+                              ),
+                              // The phone's own reading ends when one leaves.
+                              if (setup.prescriptionId != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  l10n.readingCanLeave,
+                                  key: const Key('readingCanLeave'),
+                                  textAlign: TextAlign.center,
+                                  style: text.bodyMedium,
+                                ),
+                              ],
+                            ],
                           ),
                         )
                       else if (problem != null)

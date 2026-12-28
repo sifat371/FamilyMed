@@ -49,11 +49,12 @@ PrescriptionExtraction extraction({
 Prescription prescriptionWith(
   List<PrescriptionExtraction> extractions, {
   String? engine,
+  String status = 'needs_review',
 }) {
   return Prescription(
     id: 'rx-1',
     familyMemberId: 'member-1',
-    status: 'needs_review',
+    status: status,
     createdAt: DateTime(2026, 12, 23),
     medicineCount: 0,
     engine: engine,
@@ -101,6 +102,11 @@ class FakePrescriptionRepository implements PrescriptionRepository {
   @override
   Future<List<Prescription>> listForMember(String memberId) async => const [];
 
+  List<WaitingPrescription> waitingOnes = const [];
+
+  @override
+  Future<List<WaitingPrescription>> waiting() async => waitingOnes;
+
   @override
   Future<Prescription> upload(
     String memberId, {
@@ -119,8 +125,20 @@ class FakePrescriptionRepository implements PrescriptionRepository {
   }
 
   @override
-  Future<Prescription> getPrescription(String prescriptionId) async =>
-      prescriptionWith(extractions);
+  Future<Prescription> getPrescription(String prescriptionId) async {
+    looks++;
+    if (lookErrors.isNotEmpty) throw lookErrors.removeAt(0);
+    return _inLine();
+  }
+
+  /// What the server says about the photo, one per look, before it is read.
+  final List<String> line = <String>[];
+  final List<Object> lookErrors = <Object>[];
+  int looks = 0;
+
+  Prescription _inLine({String? engine}) => line.isEmpty
+      ? prescriptionWith(extractions, engine: engine)
+      : prescriptionWith(const [], engine: engine, status: line.removeAt(0));
 
   @override
   Future<Uint8List> fetchImageBytes(String prescriptionId) async => onePixelPng;
@@ -140,7 +158,7 @@ class FakePrescriptionRepository implements PrescriptionRepository {
     final gate = extractGate;
     if (gate != null) await gate;
     if (extractErrors.isNotEmpty) throw extractErrors.removeAt(0);
-    return prescriptionWith(extractions, engine: engine);
+    return _inLine(engine: engine);
   }
 
   @override

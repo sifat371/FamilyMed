@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import UploadFile
-from sqlalchemy import and_, delete, func, or_, select, tuple_, update
+from sqlalchemy import and_, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -337,7 +337,16 @@ async def list_waiting(session: AsyncSession, user_id: UUID) -> list[tuple[Presc
         .join(FamilyMember, FamilyMember.id == Prescription.family_member_id)
         .where(
             member_access(user_id, for_write=True),
-            Prescription.status.in_(["queued", "processing", "needs_review"]),
+            or_(
+                Prescription.status.in_(["queued", "processing"]),
+                and_(
+                    Prescription.status == "needs_review",
+                    exists().where(
+                        PrescriptionExtraction.prescription_id == Prescription.id,
+                        PrescriptionExtraction.status.in_(UNRESOLVED),
+                    ),
+                ),
+            ),
             Prescription.created_at > _now() - timedelta(days=7),
         )
         .order_by(Prescription.created_at.desc(), Prescription.id)
