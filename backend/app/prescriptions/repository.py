@@ -1,12 +1,13 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.common.errors import ApiError
-from app.families.models import FamilyMember, FamilyMembership
+from app.families.access import member_access
+from app.families.models import FamilyMember
 from app.prescriptions.models import (
     CloudExtractionUsage,
     ExtractionCandidate,
@@ -19,23 +20,6 @@ from app.users.models import User
 STALE_PROCESSING_AFTER = timedelta(minutes=10)
 
 
-def _membership_clauses(user_id: UUID, *, for_write: bool) -> list:
-    clauses = [
-        FamilyMembership.user_id == user_id,
-        FamilyMembership.status == "active",
-        FamilyMember.archived_at.is_(None),
-    ]
-    if for_write:
-        clauses.append(FamilyMembership.role.in_(["owner", "caregiver"]))
-    return clauses
-
-
-def _scoped(statement: Select, user_id: UUID, *, for_write: bool) -> Select:
-    return statement.join(FamilyMember, FamilyMember.id == Prescription.family_member_id).join(
-        FamilyMembership, FamilyMembership.family_id == FamilyMember.family_id
-    )
-
-
 async def require_accessible_prescription(
     session: AsyncSession,
     user_id: UUID,
@@ -44,9 +28,10 @@ async def require_accessible_prescription(
     for_write: bool = False,
     lock: bool = False,
 ) -> Prescription:
-    statement = _scoped(select(Prescription), user_id, for_write=for_write).where(
-        Prescription.id == prescription_id,
-        *_membership_clauses(user_id, for_write=for_write),
+    statement = (
+        select(Prescription)
+        .join(FamilyMember, FamilyMember.id == Prescription.family_member_id)
+        .where(Prescription.id == prescription_id, member_access(user_id, for_write=for_write))
     )
     if lock:
         statement = statement.with_for_update(of=Prescription)
@@ -67,10 +52,9 @@ async def require_accessible_extraction(
         select(PrescriptionExtraction)
         .join(Prescription, Prescription.id == PrescriptionExtraction.prescription_id)
         .join(FamilyMember, FamilyMember.id == Prescription.family_member_id)
-        .join(FamilyMembership, FamilyMembership.family_id == FamilyMember.family_id)
         .where(
             PrescriptionExtraction.id == extraction_id,
-            *_membership_clauses(user_id, for_write=for_write),
+            member_access(user_id, for_write=for_write),
         )
         .with_for_update(of=PrescriptionExtraction)
     )
@@ -85,19 +69,19 @@ async def lock_user(session: AsyncSession, user_id: UUID) -> None:
     await session.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
-async def count_cloud_uses_today(session: AsyncSession, user_id: UUID, now: datetime) -> int:
+async def count_cloud_uses_today(
+    session: AsyncSession, now: datetime, *, user_id: UUID | None = None
+) -> int:
+    """Uses since midnight UTC by one user, or by everyone when no user is given."""
     start_of_day = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    return int(
-        await session.scalar(
-            select(func.count())
-            .select_from(CloudExtractionUsage)
-            .where(
-                CloudExtractionUsage.user_id == user_id,
-                CloudExtractionUsage.created_at >= start_of_day,
-            )
-        )
-        or 0
+    query = (
+        select(func.count())
+        .select_from(CloudExtractionUsage)
+        .where(CloudExtractionUsage.created_at >= start_of_day)
     )
+    if user_id is not None:
+        query = query.where(CloudExtractionUsage.user_id == user_id)
+    return int(await session.scalar(query) or 0)
 
 
 async def medicine_counts(session: AsyncSession, prescription_ids: list[UUID]) -> dict[UUID, int]:

@@ -92,6 +92,14 @@ class ScheduledDose(TimestampMixin, Base):
     missed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # The alert that already told someone about this dose. It is set once, so nobody is
+    # told twice.
+    late_event_id: Mapped[UUID | None] = mapped_column(
+        Uuid,
+        ForeignKey("care_events.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
 
 class DoseLog(Base):

@@ -33,3 +33,6 @@ Check the current declaration form wording in Play Console before submitting.
 - Exact alarms on Android 14 and later: https://developer.android.com/about/versions/14/changes/schedule-exact-alarms
 - Target API level requirement: https://developer.android.com/google/play/requirements/target-sdk
 - Play target API policy page: https://support.google.com/googleplay/android-developer/answer/11926878
+
+## Added by libraries (seen in the 1.0.0+3 release build, unchanged from 1.0.0+2)
+`VIBRATE`, `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SHORT_SERVICE` (background check for family alerts), and `USE_BIOMETRIC` / `USE_FINGERPRINT` (secure sign-in storage). If Play Console asks about a foreground service, check the current form before answering.

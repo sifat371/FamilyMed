@@ -10,6 +10,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var phoneActions: PhoneActions? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "familymed/notifications")
@@ -21,6 +23,15 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+        phoneActions = PhoneActions(this).also {
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "familymed/phone")
+                .setMethodCallHandler(it)
+        }
+    }
+
+    override fun onDestroy() {
+        phoneActions?.close()
+        super.onDestroy()
     }
 
     /** False once Android no longer shows its own question. */

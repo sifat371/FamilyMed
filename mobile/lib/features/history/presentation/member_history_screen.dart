@@ -5,8 +5,10 @@ import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/features/history/data/history_repository.dart';
 import 'package:familymed/features/history/domain/member_history.dart';
 import 'package:familymed/features/today/presentation/dose_text.dart';
+import 'package:familymed/features/today/data/screen_choice.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -263,7 +265,7 @@ class _WeekStrip extends StatelessWidget {
   }
 }
 
-class HistoryDoseRow extends StatelessWidget {
+class HistoryDoseRow extends ConsumerWidget {
   const HistoryDoseRow({
     super.key,
     required this.item,
@@ -274,7 +276,7 @@ class HistoryDoseRow extends StatelessWidget {
   final Future<void> Function() onChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final dose = item.dose;
@@ -313,7 +315,8 @@ class HistoryDoseRow extends StatelessWidget {
               ],
             ),
           ),
-          if (_isFinal(dose.status))
+          if (_isFinal(dose.status) &&
+              ref.watch(canChangeProvider(dose.familyMemberId)))
             IconButton(
               key: Key('correct-${dose.id}'),
               tooltip: l10n.correctRecord,

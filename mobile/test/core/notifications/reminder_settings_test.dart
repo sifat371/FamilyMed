@@ -30,6 +30,10 @@ void main() {
               'CREATE TABLE sync_operations (operation_id TEXT PRIMARY KEY)',
             )
             ..execute("INSERT INTO sync_operations VALUES ('waiting')")
+            ..execute('CREATE TABLE cached_doses (id TEXT PRIMARY KEY)')
+            ..execute("INSERT INTO cached_doses VALUES ('dose')")
+            ..execute('CREATE TABLE cached_today_members (id TEXT PRIMARY KEY)')
+            ..execute("INSERT INTO cached_today_members VALUES ('amma')")
             ..execute('PRAGMA user_version = 5');
         },
       ),
@@ -39,6 +43,15 @@ void main() {
         .customSelect('SELECT operation_id FROM sync_operations')
         .get();
     expect(rows.single.read<String>('operation_id'), 'waiting');
+    final member = await db
+        .customSelect('SELECT my_role, has_own_phone FROM cached_today_members')
+        .getSingle();
+    expect(member.read<String>('my_role'), 'owner');
+    expect(member.read<bool>('has_own_phone'), isFalse);
+    final dose = await db
+        .customSelect('SELECT id, answered_by_name FROM cached_doses')
+        .getSingle();
+    expect(dose.read<String?>('answered_by_name'), isNull);
     await ReminderSettingsStore(db).setRepeatUntilAnswered(false);
     expect(
       (await ReminderSettingsStore(db).load()).repeatUntilAnswered,

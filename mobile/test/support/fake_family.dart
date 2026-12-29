@@ -6,7 +6,13 @@ import 'package:familymed/core/auth/auth_tokens.dart';
 import 'package:familymed/core/auth/token_store.dart';
 import 'package:familymed/core/notifications/notification_providers.dart';
 import 'package:familymed/core/notifications/notification_scheduler.dart';
+import 'package:familymed/core/notifications/reminder_background.dart';
+import 'package:familymed/core/phone/phone_actions.dart';
 import 'package:familymed/core/sync/sync_coordinator.dart';
+import 'package:familymed/features/family/data/care_inbox.dart';
+import 'package:familymed/features/family/data/sharing_repository.dart';
+import 'package:familymed/features/family/domain/family_circle.dart';
+import 'package:familymed/features/today/data/screen_choice.dart';
 import 'package:familymed/features/account/data/account_repository.dart';
 import 'package:familymed/features/auth/data/auth_repository.dart';
 import 'package:familymed/features/auth/domain/auth_session.dart';
@@ -67,6 +73,9 @@ class FakeFamily
 
   bool offline = false;
 
+  /// What the signed-in account may do.
+  String myRole = 'owner';
+
   /// Fails the next calls whose name is a key, that many times.
   final failures = <String, int>{};
 
@@ -87,8 +96,15 @@ class FakeFamily
     String name, {
     String relationship = 'mother',
     String timezone = 'Asia/Dhaka',
+    String? ownPhone,
+    String? alertUserId,
+    int? alertAfterMinutes,
   }) {
     final member = FamilyMember(
+      familyId: 'family-1',
+      linkedUserId: ownPhone,
+      alertUserId: alertUserId,
+      alertAfterMinutes: alertAfterMinutes,
       id: 'member-${members.length + 1}',
       name: name,
       relationship: relationship,
@@ -108,8 +124,10 @@ class FakeFamily
     ScheduleRepeat repeat = const ScheduleRepeat(),
     String? instruction,
     DateTime? endDate,
+    MedicineStock? stock,
   }) {
     final medicine = MemberMedication(
+      stock: stock,
       id: 'med-${medicines.length + 1}',
       familyMemberId: member.id,
       medicineMasterId: null,
@@ -156,6 +174,7 @@ class FakeFamily
     int fromNow, {
     String status = 'pending',
     String localTime = '08:00',
+    String? answeredBy,
   }) {
     final at = DateTime.now().toUtc().add(Duration(minutes: fromNow));
     final dose = DoseProjection(
@@ -179,6 +198,9 @@ class FakeFamily
       unit: 'tablet',
       mealRelation: 'after_food',
       status: status,
+      answeredByUserId: answeredBy == null ? null : 'user-2',
+      answeredByName: answeredBy,
+      takenAt: status == 'taken' ? at : null,
       snoozedUntil: null,
       effectiveReminderAt: at,
     );
@@ -321,6 +343,7 @@ class FakeFamily
     DateTime? start,
     DateTime? end,
     bool clearEnd = false,
+    MedicineStock? Function()? stock,
   }) {
     final index = medicines.indexWhere((medicine) => medicine.id == id);
     final old = medicines[index];
@@ -334,6 +357,7 @@ class FakeFamily
       status: status ?? old.status,
       startDate: start ?? old.startDate,
       endDate: clearEnd ? null : end ?? old.endDate,
+      stock: stock == null ? old.stock : stock(),
     );
   }
 
@@ -358,6 +382,43 @@ class FakeFamily
       end: endDate,
       clearEnd: clearEndDate,
     );
+  }
+
+  @override
+  Future<MemberMedication> countStock(
+    String id,
+    double quantity,
+    String unit,
+  ) async {
+    _reach('countStock');
+    log.add('counted $quantity $unit');
+    return _changeMedicine(
+      id,
+      stock: () => MedicineStock(unit: unit, left: quantity),
+    );
+  }
+
+  @override
+  Future<MemberMedication> stopCountingStock(String id) async {
+    _reach('countStock');
+    log.add('stopped counting');
+    return _changeMedicine(id, stock: () => null);
+  }
+
+  @override
+  Future<List<RunningLow>> runningLow() async {
+    _reach('runningLow');
+    return [
+      for (final item in medicines)
+        if (item.stock?.buySoon ?? false)
+          RunningLow(
+            medicationId: item.id,
+            memberId: item.familyMemberId,
+            name: item.displayName,
+            strength: item.strength,
+            stock: item.stock!,
+          ),
+    ];
   }
 
   Future<MemberMedication> _lifecycle(String id, String status) async {
@@ -514,6 +575,9 @@ class FakeFamily
           relationship: member.relationship,
           localDate: '2026-12-24',
           timezone: member.timezone,
+          myRole: myRole,
+          hasOwnPhone:
+              member.linkedUserId != null && member.linkedUserId != 'user-1',
           takenCount: _today(member).where((d) => d.status == 'taken').length,
           totalCount: _today(member).length,
           doses: _today(member).toList(),
@@ -756,6 +820,105 @@ class FakePhotoStore implements PrescriptionTempStore {
   Future<void> clearStale() async {}
 }
 
+class FakeScreenChoice implements ScreenChoiceStore {
+  bool? simple;
+
+  @override
+  Future<bool?> load() async => simple;
+
+  @override
+  Future<void> save(bool simple) async => this.simple = simple;
+}
+
+class FakePhone implements PhoneActions {
+  final spoken = <String>[];
+  final sent = <String>[];
+
+  @override
+  Future<bool> canSpeak(String languageCode) async => true;
+
+  @override
+  Future<void> speak(String text, String languageCode) async =>
+      spoken.add(text);
+
+  @override
+  Future<void> stopSpeaking() async {}
+
+  @override
+  Future<void> sendText(String text) async => sent.add(text);
+}
+
+/// The accounts around the family. Rafi, "user-1", is signed in.
+class FakeSharing implements SharingRepository {
+  List<FamilyCircle> families = const [
+    FamilyCircle(
+      id: 'family-1',
+      name: 'Rafi Ahmed',
+      myRole: 'owner',
+      people: [
+        CirclePerson(userId: 'user-1', name: 'Rafi Ahmed', role: 'owner'),
+      ],
+    ),
+  ];
+  InvitationPreview? invitation;
+  final log = <String>[];
+  ApiError? error;
+
+  void _do(String what) {
+    if (error case final error?) throw error;
+    log.add(what);
+  }
+
+  @override
+  Future<List<FamilyCircle>> circles() async => families;
+
+  @override
+  Future<Invitation> invite(
+    String familyId, {
+    required String role,
+    String? memberId,
+  }) async {
+    _do('invite $role ${memberId ?? '-'}');
+    return Invitation(
+      id: 'invitation-1',
+      role: role,
+      memberId: memberId,
+      expiresAt: DateTime.now().add(const Duration(hours: 48)),
+      code: 'K7QM-4TXH',
+    );
+  }
+
+  @override
+  Future<void> cancelInvitation(String familyId, String invitationId) async =>
+      _do('cancel $invitationId');
+
+  @override
+  Future<InvitationPreview> preview(String code) async {
+    if (invitation == null) {
+      throw const ApiError(code: 'INVITATION_NOT_FOUND', message: 'Wrong');
+    }
+    return invitation!;
+  }
+
+  @override
+  Future<void> accept(String code) async => _do('accept $code');
+
+  @override
+  Future<void> removePerson(String familyId, String userId) async =>
+      _do('remove $userId');
+
+  @override
+  Future<void> handOver(String familyId, String userId) async =>
+      _do('owner $userId');
+
+  @override
+  Future<void> setAlert(
+    String memberId, {
+    String? userId,
+    int? afterMinutes,
+  }) async => _do('alert $memberId $userId $afterMinutes');
+}
+
 /// The running app over a [FakeFamily].
 class TestApp {
   TestApp({
@@ -790,6 +953,13 @@ class TestApp {
         prescriptionImagePickerProvider.overrideWithValue(this.picker),
         prescriptionTextReaderProvider.overrideWithValue(this.reader),
         prescriptionTempStoreProvider.overrideWithValue(photos),
+        screenChoiceStoreProvider.overrideWithValue(screenChoice),
+        phoneActionsProvider.overrideWithValue(phone),
+        sharingRepositoryProvider.overrideWithValue(sharing),
+        careInboxProvider.overrideWithValue(null),
+        watchFamilyProvider.overrideWithValue(
+          ({required on}) async => watching = on,
+        ),
         ...overrides,
       ],
     );
@@ -800,7 +970,13 @@ class TestApp {
   final FakeImagePicker picker;
   final FakeTextReader reader;
   final photos = FakePhotoStore();
+  final screenChoice = FakeScreenChoice();
+  final phone = FakePhone();
+  final sharing = FakeSharing();
   late final ProviderContainer container;
+
+  /// Whether Android was asked to look for news while the app is closed.
+  bool? watching;
 
   String get path => container.read(routerProvider).state.uri.toString();
 

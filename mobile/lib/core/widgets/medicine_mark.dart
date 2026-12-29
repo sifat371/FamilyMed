@@ -19,12 +19,16 @@ class MedicineMark extends StatelessWidget {
     Color(0xFFE27D9B),
   ];
 
-  @override
-  Widget build(BuildContext context) {
+  static Color colorOf(String name) {
     final seed = name.trim().toLowerCase().codeUnits.fold(
       5,
       (hash, unit) => (hash * 33 + unit) & 0xffffff,
     );
+    return _colors[seed % _colors.length];
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -42,10 +46,7 @@ class MedicineMark extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 stops: const [.5, .5],
-                colors: [
-                  _colors[seed % _colors.length],
-                  const Color(0xFFF3E4DC),
-                ],
+                colors: [colorOf(name), const Color(0xFFF3E4DC)],
               ),
             ),
           ),
@@ -61,12 +62,16 @@ class MedicineLine extends StatelessWidget {
     super.key,
     required this.name,
     this.detail,
+    this.warning,
     this.trailing,
     this.onTap,
   });
 
   final String name;
   final String? detail;
+
+  /// Something about it that needs somebody soon.
+  final String? warning;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -74,6 +79,7 @@ class MedicineLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final detail = this.detail;
+    final warning = this.warning;
     return Semantics(
       container: true,
       button: onTap != null,
@@ -100,6 +106,14 @@ class MedicineLine extends StatelessWidget {
                       ),
                       if (detail != null && detail.isNotEmpty)
                         Text(detail, style: text.bodySmall),
+                      if (warning != null)
+                        Text(
+                          warning,
+                          style: text.bodySmall?.copyWith(
+                            color: FamilyMedColors.warning,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                     ],
                   ),
                 ),

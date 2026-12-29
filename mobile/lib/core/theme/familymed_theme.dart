@@ -15,6 +15,13 @@ abstract final class FamilyMedColors {
   static const warning = Color(0xFFA03D1D);
   static const warningSoft = Color(0xFFFFF1EA);
 
+  /// The one action that matters now. Always with [onAction] on top.
+  static const action = Color(0xFFFF7A4F);
+  static const onAction = Color(0xFF2A0D02);
+
+  /// A quieter button on the green.
+  static const primaryDeep = Color(0xFF0A4F47);
+
   /// For shapes only: too light for text.
   static const coral = Color(0xFFFF8A66);
 }
@@ -253,6 +260,25 @@ abstract final class FamilyMedTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: FamilyMedColors.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: const Color(0xFFD9EAE5),
+        elevation: 3,
+        iconTheme: const WidgetStatePropertyAll(
+          IconThemeData(color: FamilyMedColors.primary),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: _font,
+            fontSize: 14,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: FamilyMedColors.textPrimary,
+          ),
         ),
       ),
       dividerTheme: const DividerThemeData(

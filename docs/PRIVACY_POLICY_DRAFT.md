@@ -9,11 +9,14 @@ FamilyMed is a medication-care organization and reminder app. It is not a medica
 ## Information you provide
 - Account name, email, and a securely hashed password when one is created; Google account subject ID when the user chooses Google sign-in or linking; account preferences such as language and timezone.
 - Family-member names, relationships, optional date of birth, and care timezone.
-- Medicines, strengths/forms, schedules, dose status and the date/time of recording actions.
+- Medicines, strengths/forms, schedules, how many are left if you count them, dose status and the date/time of recording actions.
 - Notification choices and app data necessary to display reminders and sync records.
 
-## Prescription photos and cloud reading (optional)
-If you choose to scan a prescription, the photo is stored on our server with the scan record. Text is read on your phone first. Cloud reading by an AI model (Anthropic Claude) is used only for a specific scan after you consent to that scan. Nothing is sent to the AI provider without that consent. The owner must confirm whether this option is enabled for your release.
+## Prescription photos and AI reading (optional)
+If you choose to scan a prescription, the photo is stored on our server with the scan record. An AI model on FamilyMed's own server reads it only after you agree for that photo; otherwise the text is read on your phone. The photo is not sent to any AI company.
+
+## Problem reports
+When the app fails, it sends us the kind of error, the place in the program and the app version. No name, account, medicine or error text is in it. A report is deleted 90 days after the failure was last seen.
 
 ## Why we use information
 We process this information to authenticate accounts, organize medication-care records, display dose history, and schedule relevant reminders. We do not claim to diagnose illness, recommend doses, or independently prescribe medication. The app is not medical advice.
@@ -26,6 +29,9 @@ Typing a medicine name can show suggestions from our medicine list. Suggestions 
 
 ## Where the information is processed
 FamilyMed's Android app stores account-scoped local caches, while its FastAPI server stores account and family-care data in PostgreSQL. The production server provider and region must be stated here once confirmed. A hosting vendor processes data to provide the service. Verify the actual subprocessors before publication.
+
+## Family members you share with
+Nobody else sees records unless the owner shares them with a code, and the app shows what is shared before the other person agrees. Caregivers and viewers see everyone in the family, including who marked a dose and when. A person with their own phone sees only their own records. One chosen person is told when a dose is not marked. The owner can remove a person and anyone can leave; records already written stay with the family. **To decide with legal advice:** whether a person who leaves can take or erase the records about them.
 
 ## Data access and disclosures
 FamilyMed should only make family-care records available to authenticated authorized users. It does not intentionally sell medication records or use them for targeted advertising. Disclosures may be necessary to service providers operating FamilyMed or to comply with lawful requirements; the owner must verify all third-party services and any monitoring/logging before publishing.

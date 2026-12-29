@@ -1,6 +1,7 @@
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
+import 'package:familymed/features/today/data/screen_choice.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +10,7 @@ import 'package:go_router/go_router.dart';
 String prescriptionStatusLabel(AppLocalizations l10n, String status) {
   return switch (status) {
     'uploaded' => l10n.rxStatusUploaded,
-    'processing' => l10n.rxStatusProcessing,
+    'queued' || 'processing' => l10n.rxStatusProcessing,
     'needs_review' => l10n.rxStatusNeedsReview,
     'verified' => l10n.rxStatusVerified,
     'failed' => l10n.rxStatusFailed,
@@ -37,18 +38,21 @@ class PrescriptionListScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.rxHistoryTitle)),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('newPrescriptionFab'),
-        onPressed: () => context.push('/add?person=$memberId'),
-        icon: const Icon(Icons.document_scanner_outlined),
-        label: Text(l10n.rxScanPrescription),
-      ),
+      floatingActionButton: !ref.watch(canChangeProvider(memberId))
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('newPrescriptionFab'),
+              onPressed: () => context.push('/add?person=$memberId'),
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: Text(l10n.rxScanPrescription),
+            ),
       body: SafeArea(
         child: items.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => Center(
             child: OutlinedButton.icon(
-              onPressed: () => ref.invalidate(memberPrescriptionsProvider(memberId)),
+              onPressed: () =>
+                  ref.invalidate(memberPrescriptionsProvider(memberId)),
               icon: const Icon(Icons.refresh),
               label: Text(l10n.retry),
             ),

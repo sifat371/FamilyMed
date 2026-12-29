@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 
 /// Explicit, per-scan consent before a photo leaves the phone for cloud reading.
 /// Returns true only when the user taps the agreement button.
-Future<bool> confirmCloudExtraction(BuildContext context) async {
+/// [phoneInstead] says that a no goes on with the reader on the phone.
+Future<bool> confirmCloudExtraction(
+  BuildContext context, {
+  bool phoneInstead = false,
+}) async {
   final agreed = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -13,7 +17,7 @@ Future<bool> confirmCloudExtraction(BuildContext context) async {
       final l10n = AppLocalizations.of(sheetContext);
       final textTheme = Theme.of(sheetContext).textTheme;
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -43,7 +47,7 @@ Future<bool> confirmCloudExtraction(BuildContext context) async {
               OutlinedButton(
                 key: const Key('cloudConsentCancel'),
                 onPressed: () => Navigator.of(sheetContext).pop(false),
-                child: Text(l10n.cancel),
+                child: Text(phoneInstead ? l10n.rxReadOnPhone : l10n.cancel),
               ),
             ],
           ),

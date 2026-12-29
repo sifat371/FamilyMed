@@ -4,10 +4,27 @@ import 'package:familymed/core/widgets/familymed_ui.dart';
 import 'package:familymed/core/widgets/sheet.dart';
 import 'package:familymed/features/account/data/account_repository.dart';
 import 'package:familymed/features/auth/data/google_identity_service.dart';
+import 'package:familymed/features/today/data/screen_choice.dart';
+import 'package:familymed/features/today/data/today_repository.dart';
+import 'package:familymed/features/today/domain/home_picture.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+final _takesMedicineProvider = Provider<bool>(
+  (ref) =>
+      ref
+          .watch(todayProvider)
+          .valueOrNull
+          ?.groups
+          .any(
+            (group) =>
+                group.myRole == 'self' ||
+                isSelfRelationship(group.relationship),
+          ) ??
+      false,
+);
 
 /// The few things about the account anyone ever needs.
 Future<void> showAccountSheet(BuildContext context) =>
@@ -74,6 +91,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final user = ref.watch(authControllerProvider).user;
+    final simple = ref.watch(simpleScreenProvider);
     final soft = FilledButton.styleFrom(
       backgroundColor: FamilyMedColors.primarySoft,
       foregroundColor: FamilyMedColors.textPrimary,
@@ -104,6 +122,23 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           onPressed: _working ? null : _switchLanguage,
           child: Text(l10n.languageSwitch),
         ),
+        // Offered to those who take medicine themselves on this phone.
+        if (simple || ref.watch(_takesMedicineProvider))
+          FilledButton(
+            key: const Key('switchScreen'),
+            style: soft,
+            onPressed: _working
+                ? null
+                : () => _run(() async {
+                    final navigator = Navigator.of(context);
+                    await chooseScreen(ref, simple: !simple);
+                    navigator.pop();
+                  }),
+            child: Text(
+              simple ? l10n.simpleOff : l10n.simpleOn,
+              textAlign: TextAlign.center,
+            ),
+          ),
         FilledButton(
           key: const Key('reminderHelp'),
           style: soft,

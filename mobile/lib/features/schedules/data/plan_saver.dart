@@ -51,6 +51,7 @@ class PlanSaver {
       // The plan is saved; alarms are set again the next time the app opens.
     }
     _ref.invalidate(memberMedicationsProvider(memberId));
+    _ref.invalidate(runningLowProvider);
     _ref.invalidate(todayProvider);
   }
 }

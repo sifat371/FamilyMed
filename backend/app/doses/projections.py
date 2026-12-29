@@ -18,12 +18,18 @@ from app.doses.schemas import (
     TodayDoseResponse,
     TodayMemberResponse,
 )
-from app.families.models import FamilyMember, FamilyMembership
-from app.families.repository import list_accessible_members, require_accessible_member
+from app.families.access import member_access
+from app.families.models import FamilyMember
+from app.families.repository import (
+    family_roles,
+    list_accessible_members,
+    require_accessible_member,
+)
 from app.medications.models import MemberMedication
 from app.notifications.models import NotificationPreference
 from app.schedules.generation import generate_schedule_window
 from app.schedules.models import MedicationSchedule
+from app.users.models import User
 
 
 async def build_today(
@@ -34,6 +40,7 @@ async def build_today(
     now_utc = now_utc.astimezone(UTC)
     await _refresh_accessible_schedules(session, user_id, now_utc)
     members = await list_accessible_members(session, user_id)
+    roles = await family_roles(session, user_id)
     groups: list[TodayMemberResponse] = []
     for member in members:
         local_date = now_utc.astimezone(ZoneInfo(member.timezone)).date()
@@ -68,8 +75,11 @@ async def build_today(
                 )
             ).all()
         )
+        answered_by = await _answered_by(
+            session, [dose.id for dose, *_ in rows if dose.status in ("taken", "skipped")]
+        )
         doses = [
-            _today_dose(dose, medication, member.name)
+            _today_dose(dose, medication, member.name, answered_by.get(dose.id))
             for dose, medication, _schedule in rows
         ]
         doses.sort(key=lambda item: (item.effective_reminder_at, item.id))
@@ -80,12 +90,29 @@ async def build_today(
                 relationship=member.relationship,
                 local_date=local_date,
                 timezone=member.timezone,
+                my_role=roles[member.family_id],
+                has_own_phone=member.linked_user_id not in (None, user_id),
                 taken_count=sum(item.status == "taken" for item in doses),
                 total_count=len(doses),
                 doses=doses,
             )
         )
     return groups
+
+
+async def _answered_by(
+    session: AsyncSession, dose_ids: list[UUID]
+) -> dict[UUID, tuple[UUID, str]]:
+    """The person behind the last answer to each dose."""
+    if not dose_ids:
+        return {}
+    rows = await session.execute(
+        select(DoseLog.scheduled_dose_id, User.id, User.name)
+        .join(User, User.id == DoseLog.performed_by_user_id)
+        .where(DoseLog.scheduled_dose_id.in_(dose_ids))
+        .order_by(DoseLog.recorded_at, DoseLog.id)
+    )
+    return {dose_id: (answerer_id, name) for dose_id, answerer_id, name in rows}
 
 
 async def build_reminder_feed(
@@ -186,14 +213,15 @@ async def build_member_history(
         ).all()
     )
 
-    logs_by_dose: dict[UUID, list[DoseLog]] = defaultdict(list)
+    logs_by_dose: dict[UUID, list[tuple[DoseLog, str | None]]] = defaultdict(list)
     if rows:
-        for log in await session.scalars(
-            select(DoseLog)
+        for log, name in await session.execute(
+            select(DoseLog, User.name)
+            .outerjoin(User, User.id == DoseLog.performed_by_user_id)
             .where(DoseLog.scheduled_dose_id.in_([dose.id for dose, _ in rows]))
             .order_by(DoseLog.recorded_at, DoseLog.id)
         ):
-            logs_by_dose[log.scheduled_dose_id].append(log)
+            logs_by_dose[log.scheduled_dose_id].append((log, name))
 
     by_day: dict[date, list[HistoryDoseResponse]] = defaultdict(list)
     taken = skipped = missed = 0
@@ -213,9 +241,10 @@ async def build_member_history(
                         action=log.action,
                         occurred_at=log.occurred_at,
                         recorded_at=log.recorded_at,
+                        performed_by_name=name,
                         metadata=log.event_metadata,
                     )
-                    for log in logs_by_dose[dose.id]
+                    for log, name in logs_by_dose[dose.id]
                 ],
             )
         )
@@ -258,17 +287,13 @@ async def _refresh_accessible_schedules(
                     FamilyMember,
                     FamilyMember.id == MemberMedication.family_member_id,
                 )
-                .join(
-                    FamilyMembership,
-                    FamilyMembership.family_id == FamilyMember.family_id,
-                )
                 .where(
-                    FamilyMembership.user_id == user_id,
-                    FamilyMembership.status == "active",
-                    FamilyMember.archived_at.is_(None),
+                    member_access(user_id),
                     MedicationSchedule.status.in_(["active", "paused"]),
                 )
-                .distinct()
+                # Always in the same order: two phones refreshing at once must not
+                # each hold a schedule the other is waiting for.
+                .order_by(MedicationSchedule.id)
             )
         ).all()
     )
@@ -283,6 +308,7 @@ def _today_dose(
     dose: ScheduledDose,
     medication: MemberMedication,
     family_member_name: str,
+    answered_by: tuple[UUID, str] | None = None,
 ) -> TodayDoseResponse:
     effective = dose.scheduled_at
     if (
@@ -312,4 +338,6 @@ def _today_dose(
         skipped_at=dose.skipped_at,
         missed_at=dose.missed_at,
         effective_reminder_at=effective,
+        answered_by_user_id=answered_by[0] if answered_by else None,
+        answered_by_name=answered_by[1] if answered_by else None,
     )

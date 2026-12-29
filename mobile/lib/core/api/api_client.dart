@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:familymed/core/api/api_config.dart';
 import 'package:familymed/core/api/api_error.dart';
+import 'package:familymed/core/auth/auth_tokens.dart';
 import 'package:familymed/core/auth/session_events.dart';
 import 'package:familymed/core/auth/token_store.dart';
 import 'package:familymed/core/sync/api_activity_events.dart';
@@ -14,13 +15,10 @@ class ApiClient {
     this.activityEvents,
     Dio? dio,
     Dio? refreshDio,
-  })  : _dio = dio ?? Dio(_defaultOptions),
-        _refreshDio = refreshDio ?? Dio(_defaultOptions) {
+  }) : _dio = dio ?? Dio(_defaultOptions),
+       _refreshDio = refreshDio ?? Dio(_defaultOptions) {
     _dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: _onRequest,
-        onError: _onError,
-      ),
+      InterceptorsWrapper(onRequest: _onRequest, onError: _onError),
     );
   }
 
@@ -104,6 +102,20 @@ class ApiClient {
     }
   }
 
+  Future<Response<T>> put<T>(String path, {Object? data}) async {
+    try {
+      final response = await _dio.put<T>(
+        path,
+        data: data,
+        options: Options(extra: {'skipAuth': false}),
+      );
+      activityEvents?.notifySuccess();
+      return response;
+    } on DioException catch (error) {
+      throw ApiError.fromDio(error);
+    }
+  }
+
   Future<Response<T>> patch<T>(
     String path, {
     Object? data,
@@ -127,7 +139,22 @@ class ApiClient {
     RequestInterceptorHandler handler,
   ) async {
     if (options.extra['skipAuth'] != true && !_isPublicAuthPath(options.path)) {
-      final tokens = await tokenStore.read();
+      final AuthTokens? tokens;
+      try {
+        tokens = await tokenStore.read();
+      } on Object {
+        // Uncaught here, the request would never finish.
+        handler.reject(
+          DioException(
+            requestOptions: options,
+            error: const ApiError(
+              code: 'NETWORK_ERROR',
+              message: 'Could not connect. Try again.',
+            ),
+          ),
+        );
+        return;
+      }
       if (tokens != null) {
         options.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
       }
@@ -140,7 +167,8 @@ class ApiClient {
     ErrorInterceptorHandler handler,
   ) async {
     final request = error.requestOptions;
-    final canRefresh = error.response?.statusCode == 401 &&
+    final canRefresh =
+        error.response?.statusCode == 401 &&
         request.extra['skipAuth'] != true &&
         request.extra['authRetried'] != true &&
         !_isPublicAuthPath(request.path);

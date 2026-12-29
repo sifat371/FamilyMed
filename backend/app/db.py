@@ -25,7 +25,8 @@ class TimestampMixin:
     )
 
 
-engine_kwargs: dict[str, object] = {"pool_pre_ping": True}
+# A failed statement is written to the log without its values: they are health records.
+engine_kwargs: dict[str, object] = {"pool_pre_ping": True, "hide_parameters": True}
 if settings.env == "test":
     engine_kwargs["poolclass"] = NullPool
 

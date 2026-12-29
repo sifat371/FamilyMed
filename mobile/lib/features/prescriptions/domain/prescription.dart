@@ -43,10 +43,12 @@ class Prescription {
       medicineCount: (json['medicine_count'] as num?)?.toInt() ?? 0,
       extractions: rawExtractions is List
           ? rawExtractions
-              .map((item) => PrescriptionExtraction.fromJson(
+                .map(
+                  (item) => PrescriptionExtraction.fromJson(
                     Map<String, dynamic>.from(item as Map),
-                  ))
-              .toList(growable: false)
+                  ),
+                )
+                .toList(growable: false)
           : const <PrescriptionExtraction>[],
     );
   }
@@ -54,7 +56,7 @@ class Prescription {
   final String id;
   final String familyMemberId;
 
-  /// uploaded | processing | needs_review | verified | failed
+  /// uploaded | queued | processing | needs_review | verified | failed
   final String status;
   final DateTime? prescriptionDate;
   final String? doctorName;
@@ -66,15 +68,37 @@ class Prescription {
   /// Only populated by the detail endpoint.
   final List<PrescriptionExtraction> extractions;
 
+  bool get isBeingRead => status == 'queued' || status == 'processing';
+
   /// Extractions that still need a human decision.
-  List<PrescriptionExtraction> get pendingExtractions => extractions
-      .where((item) => item.isPending)
-      .toList(growable: false);
+  List<PrescriptionExtraction> get pendingExtractions =>
+      extractions.where((item) => item.isPending).toList(growable: false);
 
   /// Confirmed medicines in prescription order, with a member medication id.
   List<PrescriptionExtraction> get confirmedExtractions => extractions
       .where((item) => item.isConfirmed && item.memberMedicationId != null)
       .toList(growable: false);
+}
+
+class WaitingPrescription {
+  const WaitingPrescription({
+    required this.id,
+    required this.memberName,
+    required this.ready,
+  });
+
+  factory WaitingPrescription.fromJson(Map<String, dynamic> json) =>
+      WaitingPrescription(
+        id: json['id'] as String,
+        memberName: json['family_member_name'] as String,
+        ready: json['status'] == 'needs_review',
+      );
+
+  final String id;
+  final String memberName;
+
+  /// Read already, and waiting for somebody to check it.
+  final bool ready;
 }
 
 class PrescriptionExtraction {
@@ -115,10 +139,12 @@ class PrescriptionExtraction {
       memberMedicationId: _nullableString(json['member_medication_id']),
       candidates: rawCandidates is List
           ? rawCandidates
-              .map((item) => ExtractionCandidate.fromJson(
+                .map(
+                  (item) => ExtractionCandidate.fromJson(
                     Map<String, dynamic>.from(item as Map),
-                  ))
-              .toList(growable: false)
+                  ),
+                )
+                .toList(growable: false)
           : const <ExtractionCandidate>[],
     );
   }
@@ -199,9 +225,7 @@ class ScanCapabilities {
   const ScanCapabilities({required this.cloudExtraction});
 
   factory ScanCapabilities.fromJson(Map<String, dynamic> json) {
-    return ScanCapabilities(
-      cloudExtraction: json['cloud_extraction'] == true,
-    );
+    return ScanCapabilities(cloudExtraction: json['cloud_extraction'] == true);
   }
 
   /// Used when the capability request fails: cloud is never assumed.

@@ -8,7 +8,9 @@ from app.medications.schemas import MemberMedicationResponse
 
 Confidence = Literal["likely", "unsure", "unreadable"]
 ExtractionStatus = Literal["suggested", "selected", "confirmed", "corrected", "rejected"]
-PrescriptionStatus = Literal["uploaded", "processing", "needs_review", "verified", "failed"]
+PrescriptionStatus = Literal[
+    "uploaded", "queued", "processing", "needs_review", "verified", "failed"
+]
 MealRelation = Literal["before_food", "after_food", "with_food", "unspecified"]
 EngineName = Literal["on_device", "cloud"]
 
@@ -63,7 +65,16 @@ class ExtractionResponse(BaseModel):
     candidates: list[CandidateResponse]
 
 
+class WaitingPrescription(BaseModel):
+    id: UUID
+    family_member_id: UUID
+    family_member_name: str
+    status: PrescriptionStatus
+
+
 class PrescriptionDetailResponse(PrescriptionResponse):
+    # While it stands in line: how many photos come first.
+    ahead: int | None = None
     extractions: list[ExtractionResponse]
 
 
@@ -73,6 +84,8 @@ class ExtractRequest(BaseModel):
     engine: EngineName
     ocr_text: str | None = Field(default=None, max_length=20000)
     cloud_consent: bool = False
+    # False puts the photo in line and answers at once. Older apps wait for the result.
+    wait: bool = True
 
 
 class SelectCandidateRequest(BaseModel):

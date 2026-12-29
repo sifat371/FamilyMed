@@ -7,6 +7,9 @@ class CachedTodayMembers extends Table {
   TextColumn get relationship => text()();
   TextColumn get localDate => text()();
   TextColumn get timezone => text()();
+  TextColumn get myRole => text().withDefault(const Constant('owner'))();
+  BoolColumn get hasOwnPhone =>
+      boolean().withDefault(const Constant<bool>(false))();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override

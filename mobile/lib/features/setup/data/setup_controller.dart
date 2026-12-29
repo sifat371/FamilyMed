@@ -195,7 +195,13 @@ class SetupController extends StateNotifier<SetupState> {
   // ---- reading ----
 
   /// Reads a new photo. True when there are lines to check.
-  Future<bool> readPhoto(String path) async {
+  ///
+  /// [askCloud] is awaited while the photo is shown. True means the user agreed
+  /// to have this photo read by the cloud AI, which also reads handwriting.
+  Future<bool> readPhoto(
+    String path, {
+    Future<bool> Function()? askCloud,
+  }) async {
     if (state.reading) return false;
     _visit++;
     _dropPhoto();
@@ -215,7 +221,9 @@ class SetupController extends StateNotifier<SetupState> {
       if (mounted && visit == _visit) _fail(ReadProblem.failed);
       return false;
     }
-    return _read();
+    final withCloud = await askCloud?.call() ?? false;
+    if (!mounted || visit != _visit) return false;
+    return _read(withCloud: withCloud);
   }
 
   Future<bool> readAgain({bool withCloud = false}) async {
@@ -230,15 +238,9 @@ class SetupController extends StateNotifier<SetupState> {
     try {
       final member = await _ensureMember();
       if (!current()) return false;
-      var text = _ocrText;
-      if (!withCloud && text == null) {
-        text =
-            (await _ref
-                    .read(prescriptionTextReaderProvider)
-                    .readImage(_photoPath!))
-                .text;
+      if (!withCloud) {
+        await _readOnPhone();
         if (!current()) return false;
-        _ocrText = text;
       }
       var id = state.prescriptionId;
       if (id == null) {
@@ -246,7 +248,17 @@ class SetupController extends StateNotifier<SetupState> {
         if (!current()) return false;
         state = state.copyWith(prescriptionId: id);
       }
-      final prescription = await _extract(id, withCloud ? null : text);
+      Prescription prescription;
+      try {
+        prescription = await _extract(id, withCloud ? null : _ocrText);
+      } on ApiError catch (error) {
+        // The cloud could not read it. The phone may still find printed names.
+        if (!withCloud || !_cloudRefused.contains(error.code)) rethrow;
+        if (!current()) return false;
+        await _readOnPhone();
+        if (!current()) return false;
+        prescription = await _extract(id, _ocrText);
+      }
       if (!current()) return false;
       if (prescription.extractions.isEmpty) {
         _fail(ReadProblem.unread);
@@ -272,6 +284,21 @@ class SetupController extends StateNotifier<SetupState> {
     return false;
   }
 
+  static const _cloudRefused = {
+    'EXTRACTION_FAILED',
+    'EXTRACTION_RATE_LIMITED',
+    'CLOUD_EXTRACTION_UNAVAILABLE',
+  };
+
+  Future<void> _readOnPhone() async {
+    final visit = _visit;
+    if (_ocrText != null) return;
+    final result = await _ref
+        .read(prescriptionTextReaderProvider)
+        .readImage(_photoPath!);
+    if (visit == _visit) _ocrText = result.text;
+  }
+
   Future<Prescription> _upload(String memberId) async {
     try {
       return await _prescriptions.upload(
@@ -292,27 +319,44 @@ class SetupController extends StateNotifier<SetupState> {
   }
 
   Future<Prescription> _extract(String id, String? text) async {
+    Prescription result;
     try {
-      return await _prescriptions.extract(
+      result = await _prescriptions.extract(
         id,
         engine: text == null ? 'cloud' : 'on_device',
         ocrText: text,
         cloudConsent: text == null,
       );
     } on ApiError catch (error) {
-      switch (error.code) {
-        case 'EXTRACTION_ALREADY_RESOLVED':
-          return _prescriptions.getPrescription(id);
-        case 'EXTRACTION_IN_PROGRESS':
-          // An earlier request is still at work. Wait for it, never repeat it.
-          for (var i = 0; i < 10; i++) {
-            await Future<void>.delayed(pollDelay);
-            final current = await _prescriptions.getPrescription(id);
-            if (current.extractions.isNotEmpty || !mounted) return current;
-          }
+      if (error.code != 'EXTRACTION_ALREADY_RESOLVED' &&
+          error.code != 'EXTRACTION_IN_PROGRESS') {
+        rethrow;
       }
-      rethrow;
+      // An earlier request is still at work. Wait for it, never repeat it.
+      result = await _prescriptions.getPrescription(id);
     }
+    // The photo stands in line on the server. Leaving this page is fine: Home
+    // shows it when it is ready.
+    final visit = _visit;
+    var lost = 0;
+    while (result.isBeingRead) {
+      await Future<void>.delayed(pollDelay);
+      if (!mounted || visit != _visit) return result;
+      try {
+        result = await _prescriptions.getPrescription(id);
+        lost = 0;
+      } on ApiError {
+        // A short gap in the connection must not throw the reading away.
+        if (++lost > 15) rethrow;
+      }
+    }
+    if (result.status == 'failed') {
+      throw const ApiError(
+        code: 'EXTRACTION_FAILED',
+        message: 'The photo could not be read.',
+      );
+    }
+    return result;
   }
 
   void _fail(ReadProblem problem) =>
@@ -344,6 +388,17 @@ class SetupController extends StateNotifier<SetupState> {
     final today = _today(member.timezone);
     final extractions = [...prescription.extractions]
       ..sort((a, b) => a.position.compareTo(b.position));
+    // The reader on the phone does not know steps, so it never makes any.
+    final starts = prescription.engine == 'cloud'
+        ? stepStarts(
+            extractions,
+            today: today,
+            endOf: (step) => state.existing
+                .where((item) => item.id == step.memberMedicationId)
+                .firstOrNull
+                ?.endDate,
+          )
+        : const <String, DateTime>{};
     state = SetupState(
       person: SetupPerson.known(member),
       prescriptionId: prescription.id,
@@ -360,6 +415,7 @@ class SetupController extends StateNotifier<SetupState> {
                 'familymed:extraction:${extraction.id}',
               ),
               today: today,
+              startDate: starts[extraction.id],
             ),
       ],
     );

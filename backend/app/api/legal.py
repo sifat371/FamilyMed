@@ -29,16 +29,34 @@ def _page(title: str, body: str) -> HTMLResponse:
 @router.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
 async def privacy() -> HTMLResponse:
     email = escape(str(get_settings().support_email or "support email not yet configured"))
+    after_reading = (
+        "text is recognised on your phone, and the recognised text is sent to FamilyMed's "
+        "server together with the photo, which is stored as described above. "
+    )
+    if get_settings().reader_url:
+        reading = (
+            "For each photo the app asks whether AI may read it. This is optional. If you "
+            "agree for that photo, an AI model that runs on FamilyMed's own server reads it. "
+            "The photo is not sent to any AI company and is not used to train AI. If you do "
+            "not agree, " + after_reading
+        )
+    else:
+        reading = (
+            "No AI reads your photo: " + after_reading + "The photo is not sent to any AI "
+            "company and is not used to train AI. "
+        )
+    reading += "Readings are suggestions: you confirm every medicine before it is saved."
     body = (
         "<h1>FamilyMed Privacy Policy</h1>"
-        "<p>Effective: October 2026</p>"
+        "<p>Effective: December 2026</p>"
         "<p>FamilyMed helps caregivers organize family medication records, routines, "
         "and reminders. It does not provide a diagnosis or prescription.</p>"
         "<h2>Information handled</h2>"
         "<p>Account names, email addresses, password hashes where applicable, "
         "Google account IDs when used, preferred languages and "
         "timezones; family-member names, relationships, optional dates of birth; "
-        "medicine names, strengths, routines, reminders and dose history. "
+        "medicine names, strengths, routines, how many are left if you count them, "
+        "reminders and dose history. "
         "The app keeps account-scoped local copies to support normal operation.</p>"
         "<h2>Prescription photos</h2>"
         "<p>If you choose to photograph a prescription, FamilyMed stores that photo on its "
@@ -46,12 +64,11 @@ async def privacy() -> HTMLResponse:
         "that was read. The photo is re-saved as a JPEG with location and camera metadata "
         "removed. Manual entry of medicines is always available without a photo.</p>"
         "<h2>How prescriptions are read</h2>"
-        "<p>By default, text is recognised on your phone, and only the recognised text is sent "
-        "to FamilyMed's API. Reading a photo in the cloud is optional. It is used only when you "
-        "agree for that specific photo, and the photo is then sent to Anthropic, which processes "
-        "it to transcribe the medicines. Anthropic is the only third party for this purpose. "
-        "No prescription is read in the cloud unless you agree for that photo. "
-        "Readings are suggestions: you confirm every medicine before it is saved.</p>"
+        f"<p>{reading}</p>"
+        "<h2>Problem reports</h2>"
+        "<p>When the app fails, it sends FamilyMed the kind of error, the place in the program "
+        "and the app version. This holds no name, account, medicine or error text, and is "
+        "deleted 90 days after the failure was last seen.</p>"
         "<h2>Purposes</h2>"
         "<p>We use this information to register accounts, authenticate users, "
         "save medication-care data, display reminders and history, and help you enter "
@@ -61,8 +78,16 @@ async def privacy() -> HTMLResponse:
         "database, with infrastructure supplied by the hosting provider. "
         "We do not sell medication-care records or use them for targeted advertising. "
         "Information may be processed by infrastructure providers needed to run "
-        "the service, or disclosed where legally required. Cloud prescription reading, "
-        "when you agree to it for a photo, is the only other processing described above.</p>"
+        "the service, or disclosed where legally required.</p>"
+        "<h2>Family members you share with</h2>"
+        "<p>Nobody else sees your records unless you share them. You share by giving another "
+        "person a code. Before they join, the app shows what will be shared. People who look "
+        "after the family can see everyone in it: medicines, routines, prescriptions and dose "
+        "history, including who marked a dose and when. A person who joins with their own phone "
+        "sees only their own records, and the family sees what they mark. If a dose is not "
+        "marked, one chosen person is told. The family's owner can remove a person, and anyone "
+        "can leave at any time. After that they no longer have access through the app. Records "
+        "already written stay with the family.</p>"
         "<h2>Security</h2>"
         "<p>Production mobile-to-server traffic uses HTTPS, passwords are hashed, "
         "and access to care records requires account authentication. "
@@ -76,9 +101,11 @@ async def privacy() -> HTMLResponse:
         "medicines stay in your medication list. "
         "Authenticated account deletion removes the account and associated "
         "single-owner family-care records, including prescription photos and readings, "
-        "from the live database and file storage; "
+        "from the live database and file storage. If you share a family that you own, first hand "
+        "it over or remove the other people. If you only joined one, your access ends and the "
+        "family keeps its records; "
         "operational logs and database backups may persist for their respective "
-        "retention periods. Shared-family cases require support-assisted deletion. "
+        "retention periods. "
         "See <a href='/account-deletion'>account deletion instructions</a> "
         "for a request pathway even without the app.</p>"
         "<h2>Children</h2>"
@@ -111,7 +138,7 @@ async def account_deletion() -> HTMLResponse:
         f"<a href='{mailto}'>email {email}</a> from the account's email address. "
         "Mention your FamilyMed account email so support can verify account ownership. "
         "<strong>Never send your password, medication details, or health records by email.</strong>"
-        "</p><p>Shared-family data and backup/log retention may require "
-        "individual review. Support will explain any necessary retention before "
-        "processing the request.</p>",
+        "</p><p>If other people share a family that you own, first hand it over or remove them "
+        "on the Family page. Backup and log retention may require individual review. "
+        "Support will explain any necessary retention before processing the request.</p>",
     )

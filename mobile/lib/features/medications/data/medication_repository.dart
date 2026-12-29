@@ -1,5 +1,6 @@
 import 'package:familymed/core/api/api_client.dart';
 import 'package:familymed/core/auth/auth_controller.dart';
+import 'package:familymed/core/formatters/quantity_format.dart';
 import 'package:familymed/features/medications/domain/member_medication.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -27,6 +28,14 @@ abstract interface class MedicationRepository {
     DateTime? endDate,
     bool clearEndDate = false,
   });
+
+  /// Saves how much is at home now.
+  Future<MemberMedication> countStock(String id, double quantity, String unit);
+
+  Future<MemberMedication> stopCountingStock(String id);
+
+  /// What has to be bought soon, for everyone this account may see.
+  Future<List<RunningLow>> runningLow();
 }
 
 class ApiMedicationRepository implements MedicationRepository {
@@ -41,9 +50,8 @@ class ApiMedicationRepository implements MedicationRepository {
     );
     return response.data!
         .map(
-          (item) => MemberMedication.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
+          (item) =>
+              MemberMedication.fromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList(growable: false);
   }
@@ -105,6 +113,36 @@ class ApiMedicationRepository implements MedicationRepository {
     return MemberMedication.fromJson(response.data!);
   }
 
+  @override
+  Future<MemberMedication> countStock(
+    String id,
+    double quantity,
+    String unit,
+  ) async {
+    final response = await _client.put<Map<String, dynamic>>(
+      '/member-medications/$id/stock',
+      data: {'quantity': compactQuantity('$quantity'), 'unit': unit},
+    );
+    return MemberMedication.fromJson(response.data!);
+  }
+
+  @override
+  Future<MemberMedication> stopCountingStock(String id) async {
+    final response = await _client.delete<Map<String, dynamic>>(
+      '/member-medications/$id/stock',
+    );
+    return MemberMedication.fromJson(response.data!);
+  }
+
+  @override
+  Future<List<RunningLow>> runningLow() async {
+    final response = await _client.get<List<dynamic>>('/running-low');
+    return [
+      for (final item in response.data!)
+        RunningLow.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
+  }
+
   String? _nullableText(String? value) {
     final trimmed = value?.trim();
     return trimmed == null || trimmed.isEmpty ? null : trimmed;
@@ -124,6 +162,11 @@ final medicationRepositoryProvider = Provider<MedicationRepository>((ref) {
 
 final memberMedicationsProvider =
     FutureProvider.family<List<MemberMedication>, String>((ref, memberId) {
+      ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+      return ref.watch(medicationRepositoryProvider).listMedications(memberId);
+    });
+
+final runningLowProvider = FutureProvider<List<RunningLow>>((ref) {
   ref.watch(authControllerProvider.select((auth) => auth.user?.id));
-  return ref.watch(medicationRepositoryProvider).listMedications(memberId);
+  return ref.watch(medicationRepositoryProvider).runningLow();
 });

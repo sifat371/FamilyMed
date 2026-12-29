@@ -7,6 +7,15 @@ List<String>? _quantities(String instruction) => buildRoutinePrefill(
 )?.times.map((time) => '${time.period} ${time.quantity}').toList();
 
 void main() {
+  test('a dose the reader was not sure of is never filled in', () {
+    for (final written in ['1+0+1 (?)', '২+০+০ ৪ দিন (?)']) {
+      expect(
+        buildRoutinePrefill(rawInstruction: written, mealRelation: null),
+        isNull,
+      );
+    }
+  });
+
   const safe = <String, List<String>>{
     '1/2+0+0': ['morning 0.5'],
     '½+0+½': ['morning 0.5', 'night 0.5'],

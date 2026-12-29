@@ -24,6 +24,8 @@ class CachedDoses extends Table {
   DateTimeColumn get skippedAt => dateTime().nullable()();
   DateTimeColumn get missedAt => dateTime().nullable()();
   DateTimeColumn get effectiveReminderAt => dateTime()();
+  TextColumn get answeredByUserId => text().nullable()();
+  TextColumn get answeredByName => text().nullable()();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override

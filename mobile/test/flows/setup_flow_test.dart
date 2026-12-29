@@ -109,7 +109,8 @@ void main() {
     ]);
     await app.pump(tester);
 
-    expect(app.path, '/add', reason: 'a new user starts with the photo');
+    expect(app.path, '/today', reason: 'a new user starts at home');
+    await tester.tapKey('addFirstMedicine');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.text('Is this right?'), findsOneWidget);
@@ -132,7 +133,7 @@ void main() {
 
   testWidgets('without a person the photo waits, and says why', (tester) async {
     final app = _app([extraction()]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('takePhoto');
     expect(app.picker.captureCalls, 0);
     expect(app.path, '/add');
@@ -169,7 +170,7 @@ void main() {
         ],
       ),
     ]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
 
@@ -193,7 +194,7 @@ void main() {
     final app = _app([
       extraction(confidence: 'unreadable', readName: null, rawText: 'T~b x#'),
     ]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.textContaining('T~b x#'), findsOneWidget);
@@ -207,7 +208,7 @@ void main() {
     final app = _app([
       extraction(readName: 'Alendronate', rawInstruction: '1 tab weekly'),
     ]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.byKey(const Key('question-days')), findsOneWidget);
@@ -255,7 +256,7 @@ void main() {
         ),
       ];
     final app = _app(const [], family: family);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-father');
     await tester.tapKey('typeName');
     await tester.enterText(find.byKey(const Key('medicineNameField')), 'Nap');
@@ -282,7 +283,7 @@ void main() {
   ) async {
     final app = _app([extraction()]);
     app.prescriptions.uploadErrors.add(_offline);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.byKey(const Key('readProblem')), findsOneWidget);
@@ -294,13 +295,142 @@ void main() {
     expect(app.family.members, hasLength(1));
   });
 
+  testWidgets('an eye drop among tablets says what it is', (tester) async {
+    final app = _app([
+      extraction(
+        confidence: 'unsure',
+        readName: 'Filmet So',
+        readStrength: null,
+        candidates: const [
+          ExtractionCandidate(
+            id: 'c1',
+            name: 'Filmet',
+            strength: '500 mg',
+            dosageForm: 'Tablet',
+            rank: 0,
+            score: 95,
+          ),
+          ExtractionCandidate(
+            id: 'c2',
+            name: 'Filmet',
+            strength: '0.50%',
+            dosageForm: 'Ophthalmic Solution',
+            rank: 1,
+            score: 95,
+          ),
+        ],
+      ),
+    ]);
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    expect(find.text('Filmet 500 mg · Tablet'), findsOneWidget);
+    expect(find.text('Filmet 0.50% · Ophthalmic Solution'), findsOneWidget);
+  });
+
+  testWidgets('a photo without readable names leads to typing them', (
+    tester,
+  ) async {
+    final app = _app(const []);
+    await app.pump(tester);
+    await tester.tapKey('addFirstMedicine');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    final type = find.byKey(const Key('typeName'));
+    expect(tester.widget(type), isA<FilledButton>());
+    expect(find.byKey(const Key('retake')), findsOneWidget);
+    expect(find.byKey(const Key('readAgain')), findsNothing);
+
+    await tester.tapKey('closeAdd');
+    expect(app.path, '/today');
+  });
+
+  testWidgets('AI reads first when it is there, after a yes for this photo', (
+    tester,
+  ) async {
+    final app = _app([extraction()], cloud: true);
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    expect(app.prescriptions.uploadCreationIds, isEmpty);
+    expect(app.prescriptions.extractCalls, isEmpty);
+    await tester.tapKey('cloudConsentAgree');
+    expect(app.prescriptions.extractCalls.single, (
+      engine: 'cloud',
+      ocrText: null,
+      cloudConsent: true,
+    ));
+    expect(find.text('Is this right?'), findsOneWidget);
+  });
+
+  testWidgets('a dose that steps down becomes two routines in a row', (
+    tester,
+  ) async {
+    PrescriptionExtraction step(int position, String pattern) => extraction(
+      id: 'ext-${position + 1}',
+      position: position,
+      readName: 'Predcort',
+      readStrength: '20 mg',
+      rawInstruction: '$pattern 4 days',
+      mealRelation: 'after_food',
+      durationDays: 4,
+    );
+    final app = _app([step(0, '2+0+0'), step(1, '1+0+0')], cloud: true);
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    await tester.tapKey('cloudConsentAgree');
+    expect(find.byKey(const Key('question-duplicate')), findsNothing);
+    // Only the second step is checked: the first also says "From" while the
+    // person's day is ahead of the phone's (Dhaka against UTC).
+    expect(find.textContaining('1 dose · After food · From '), findsOneWidget);
+    await tester.tapKey('startReminders');
+
+    final [first, second] = app.family.medicines;
+    expect(second.startDate.difference(first.endDate!).inHours, 24);
+    expect(second.endDate!.difference(second.startDate).inDays, 3);
+    expect(app.family.log.where((entry) => entry.startsWith('routine')), [
+      startsWith('routine Predcort 08:00x2'),
+      startsWith('routine Predcort 08:00x1'),
+    ]);
+  });
+
+  testWidgets('when AI cannot read it, the phone still tries', (tester) async {
+    for (final code in ['EXTRACTION_FAILED', 'EXTRACTION_RATE_LIMITED']) {
+      final app = _app([extraction()], cloud: true);
+      app.prescriptions.extractErrors.add(ApiError(code: code, message: ''));
+      await app.pump(tester, at: '/add');
+      await tester.tapKey('for-mother');
+      await tester.tapKey('takePhoto');
+      await tester.tapKey('cloudConsentAgree');
+      expect(
+        [for (final c in app.prescriptions.extractCalls) c.engine],
+        ['cloud', 'on_device'],
+      );
+      expect(find.text('Is this right?'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a server that was asleep does not hide the AI reading', (
+    tester,
+  ) async {
+    final app = _app([extraction()], cloud: true);
+    app.prescriptions.silentCapabilityCalls = 1;
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tapKey('takePhoto');
+    expect(find.byKey(const Key('cloudConsentAgree')), findsOneWidget);
+  });
+
   testWidgets('an unread photo offers a new one, and the cloud only if asked', (
     tester,
   ) async {
     final app = _app(const [], cloud: true);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
+    await tester.tapKey('cloudConsentCancel');
     expect(app.prescriptions.extractCalls.single.cloudConsent, isFalse);
     await tester.tapKey('readWithCloud');
     expect(
@@ -317,7 +447,7 @@ void main() {
     app.picker.captureError = const PrescriptionPickException(
       PickFailure.cameraPermission,
     );
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     expect(find.byKey(const Key('addError')), findsOneWidget);
@@ -331,7 +461,7 @@ void main() {
       extraction(),
     ], picker: FakeImagePicker(lostPath: photoPath));
     app.family.addMember('Amma');
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     expect(app.path, '/add');
     await tester.tapKey('useKeptPhoto');
     expect(app.prescriptions.uploadCreationIds, isEmpty);
@@ -347,7 +477,7 @@ void main() {
       extraction(),
       extraction(id: 'ext-2', position: 1, readName: 'Seclo'),
     ]);
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     app.prescriptions.confirmErrors.add(_offline);
@@ -373,7 +503,7 @@ void main() {
     final gate = Completer<void>();
     final app = _app([extraction()]);
     app.prescriptions.extractGate = gate.future;
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tap(find.byKey(const Key('takePhoto')));
     await tester.pump(const Duration(milliseconds: 500));
@@ -384,6 +514,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.container.read(setupProvider).lines, isEmpty);
     expect(app.path, '/add');
+  });
+
+  testWidgets('a photo that stands in line is waited for, never sent again', (
+    tester,
+  ) async {
+    final app = _app([extraction()]);
+    app.prescriptions
+      ..line.addAll(['queued', 'processing', 'processing'])
+      ..lookErrors.add(
+        const ApiError(code: 'NETWORK_ERROR', message: 'A short gap'),
+      );
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tap(find.byKey(const Key('takePhoto')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('readingCanLeave')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Metformin 500 mg'), findsOneWidget);
+    expect(app.prescriptions.extractCalls, hasLength(1));
+    expect(app.prescriptions.looks, 4);
+  });
+
+  testWidgets('a photo the server gave up on asks for a new one', (
+    tester,
+  ) async {
+    final app = _app([extraction()]);
+    app.prescriptions.line.addAll(['queued', 'failed']);
+    await app.pump(tester, at: '/add');
+    await tester.tapKey('for-mother');
+    await tester.tap(find.byKey(const Key('takePhoto')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('readingPhoto')), findsNothing);
+    expect(app.container.read(setupProvider).readProblem, ReadProblem.unread);
+  });
+
+  testWidgets('Home shows a photo that is ready, and opens it', (tester) async {
+    final family = FakeFamily()..addMember('Amma');
+    final app = _app([extraction()], family: family);
+    app.prescriptions.waitingOnes = const [
+      WaitingPrescription(id: 'rx-1', memberName: 'Amma', ready: false),
+    ];
+    await app.pump(tester);
+    await tester.tapKey('waiting-rx-1');
+    expect(app.path, '/today');
+
+    app.prescriptions.waitingOnes = const [
+      WaitingPrescription(id: 'rx-1', memberName: 'Amma', ready: true),
+    ];
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    await tester.tapKey('waiting-rx-1');
+    expect(app.path, '/prescriptions/rx-1/review');
   });
 
   testWidgets('an unfinished prescription opens where it stopped', (
@@ -407,7 +595,7 @@ void main() {
     final gate = Completer<void>();
     final app = _app([extraction()]);
     app.prescriptions.confirmGate = gate.future;
-    await app.pump(tester);
+    await app.pump(tester, at: '/add');
     await tester.tapKey('for-mother');
     await tester.tapKey('takePhoto');
     await tester.tap(_start());

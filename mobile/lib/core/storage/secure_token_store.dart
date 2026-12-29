@@ -13,10 +13,19 @@ class SecureTokenStore implements TokenStore, SessionProfileStore {
   static const _refreshKey = 'familymed.refresh_token';
   static const _profileKey = 'familymed.session_profile';
 
+  /// Secure storage on some phones never answers.
+  static const _wait = Duration(seconds: 5);
+
   final FlutterSecureStorage _storage;
+
+  /// Tokens the phone refused to save. Signing in still works until the app
+  /// closes, instead of failing on a phone with broken secure storage.
+  AuthTokens? _unsaved;
 
   @override
   Future<AuthTokens?> read() async {
+    final unsaved = _unsaved;
+    if (unsaved != null) return unsaved;
     final values = await Future.wait([
       _storage.read(key: _accessKey),
       _storage.read(key: _refreshKey),
@@ -34,12 +43,25 @@ class SecureTokenStore implements TokenStore, SessionProfileStore {
 
   @override
   Future<void> write(AuthTokens tokens) async {
-    await _storage.write(key: _accessKey, value: tokens.accessToken);
-    await _storage.write(key: _refreshKey, value: tokens.refreshToken);
+    try {
+      await Future.wait([
+        _storage.write(key: _accessKey, value: tokens.accessToken),
+        _storage.write(key: _refreshKey, value: tokens.refreshToken),
+      ]).timeout(_wait);
+      _unsaved = null;
+    } on Object {
+      try {
+        await clear().timeout(_wait); // Never leave half of one session beside another.
+      } on Object {
+        // Nothing more can be done with this storage.
+      }
+      _unsaved = tokens;
+    }
   }
 
   @override
   Future<void> clear() async {
+    _unsaved = null;
     await Future.wait([
       _storage.delete(key: _accessKey),
       _storage.delete(key: _refreshKey),

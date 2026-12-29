@@ -15,11 +15,8 @@ abstract interface class TodayRepository {
 }
 
 class ApiTodayRepository implements TodayRepository {
-  ApiTodayRepository(
-    this._client,
-    this._database, {
-    String userId = '',
-  }) : _userId = userId;
+  ApiTodayRepository(this._client, this._database, {String userId = ''})
+    : _userId = userId;
 
   final ApiClient _client;
   final AppDatabase _database;
@@ -37,10 +34,7 @@ class ApiTodayRepository implements TodayRepository {
           )
           .toList(growable: false);
       await _replaceTodayCache(groups);
-      return TodayLoadResult(
-        groups: await _readTodayCache(),
-        isOffline: false,
-      );
+      return TodayLoadResult(groups: await _readTodayCache(), isOffline: false);
     } on ApiError catch (error) {
       if (error.statusCode == 401 || error.statusCode == 403) rethrow;
       final cached = await _readTodayCache();
@@ -58,20 +52,17 @@ class ApiTodayRepository implements TodayRepository {
       );
       final serverDoses = response.data!
           .map(
-            (item) => DoseProjection.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
+            (item) =>
+                DoseProjection.fromJson(Map<String, dynamic>.from(item as Map)),
           )
           .toList(growable: false);
 
       final effectiveDoses = <DoseProjection>[];
       await _database.transaction(() async {
-        await (_database.update(_database.cachedDoses)
-              ..where((row) => row.userId.equals(_userId)))
-            .write(
-          const CachedDosesCompanion(
-            reminderEligible: Value<bool>(false),
-          ),
+        await (_database.update(
+          _database.cachedDoses,
+        )..where((row) => row.userId.equals(_userId))).write(
+          const CachedDosesCompanion(reminderEligible: Value<bool>(false)),
         );
 
         final queuedDoseIds = await _queuedDoseIds();
@@ -99,29 +90,30 @@ class ApiTodayRepository implements TodayRepository {
 
   @override
   Future<List<DoseProjection>> cachedReminderDoses() async {
-    final rows = await (_database.select(_database.cachedDoses)
-          ..where(
-            (row) =>
-                row.userId.equals(_userId) &
-                row.reminderEligible.equals(true) &
-                row.status.isNotIn(<String>['taken', 'skipped', 'missed']),
-          )
-          ..orderBy([
-            (row) => OrderingTerm.asc(row.effectiveReminderAt),
-          ]))
-        .get();
+    final rows =
+        await (_database.select(_database.cachedDoses)
+              ..where(
+                (row) =>
+                    row.userId.equals(_userId) &
+                    row.reminderEligible.equals(true) &
+                    row.status.isNotIn(<String>['taken', 'skipped', 'missed']),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.effectiveReminderAt)]))
+            .get();
     return rows.map(_doseFromRow).toList(growable: false);
   }
 
   Future<void> _replaceTodayCache(List<TodayMemberGroup> groups) async {
     await _database.transaction(() async {
       final queuedDoseIds = await _queuedDoseIds();
-      await (_database.delete(_database.cachedTodayMembers)
-            ..where((row) => row.userId.equals(_userId)))
-          .go();
+      await (_database.delete(
+        _database.cachedTodayMembers,
+      )..where((row) => row.userId.equals(_userId))).go();
 
       for (final group in groups) {
-        await _database.into(_database.cachedTodayMembers).insertOnConflictUpdate(
+        await _database
+            .into(_database.cachedTodayMembers)
+            .insertOnConflictUpdate(
               CachedTodayMembersCompanion.insert(
                 memberId: group.memberId,
                 userId: Value<String>(_userId),
@@ -129,29 +121,30 @@ class ApiTodayRepository implements TodayRepository {
                 relationship: group.relationship,
                 localDate: group.localDate,
                 timezone: group.timezone,
+                myRole: Value<String>(group.myRole),
+                hasOwnPhone: Value<bool>(group.hasOwnPhone),
                 updatedAt: DateTime.now().toUtc(),
               ),
             );
 
-        final existing = await (_database.select(_database.cachedDoses)
-              ..where(
-                (row) =>
-                    row.userId.equals(_userId) &
-                    row.memberId.equals(group.memberId) &
-                    row.scheduledLocalDate.equals(group.localDate),
-              ))
-            .get();
+        final existing =
+            await (_database.select(_database.cachedDoses)..where(
+                  (row) =>
+                      row.userId.equals(_userId) &
+                      row.memberId.equals(group.memberId) &
+                      row.scheduledLocalDate.equals(group.localDate),
+                ))
+                .get();
         final serverDoseIds = group.doses.map((dose) => dose.id).toSet();
 
         for (final row in existing) {
           if (queuedDoseIds.contains(row.doseId)) continue;
           if (serverDoseIds.contains(row.doseId)) continue;
-          await (_database.delete(_database.cachedDoses)
-                ..where(
-                  (dose) =>
-                      dose.doseId.equals(row.doseId) &
-                      dose.userId.equals(_userId),
-                ))
+          await (_database.delete(_database.cachedDoses)..where(
+                (dose) =>
+                    dose.doseId.equals(row.doseId) &
+                    dose.userId.equals(_userId),
+              ))
               .go();
         }
 
@@ -165,60 +158,53 @@ class ApiTodayRepository implements TodayRepository {
   }
 
   Future<Set<String>> _queuedDoseIds() async {
-    final rows = await (_database.select(_database.syncOperations)
-          ..where((row) => row.userId.equals(_userId)))
-        .get();
+    final rows = await (_database.select(
+      _database.syncOperations,
+    )..where((row) => row.userId.equals(_userId))).get();
     return rows.map((row) => row.doseId).toSet();
   }
 
   Future<DoseProjection?> _cachedDose(String doseId) async {
-    final row = await (_database.select(_database.cachedDoses)
-          ..where(
-            (dose) =>
-                dose.doseId.equals(doseId) &
-                dose.userId.equals(_userId),
-          ))
-        .getSingleOrNull();
+    final row =
+        await (_database.select(_database.cachedDoses)..where(
+              (dose) =>
+                  dose.doseId.equals(doseId) & dose.userId.equals(_userId),
+            ))
+            .getSingleOrNull();
     return row == null ? null : _doseFromRow(row);
   }
 
   Future<void> _setReminderEligible(String doseId, bool eligible) {
-    return (_database.update(_database.cachedDoses)
-          ..where(
-            (dose) =>
-                dose.doseId.equals(doseId) &
-                dose.userId.equals(_userId),
-          ))
-        .write(
-      CachedDosesCompanion(
-        reminderEligible: Value<bool>(eligible),
-      ),
-    );
+    return (_database.update(_database.cachedDoses)..where(
+          (dose) => dose.doseId.equals(doseId) & dose.userId.equals(_userId),
+        ))
+        .write(CachedDosesCompanion(reminderEligible: Value<bool>(eligible)));
   }
 
   Future<void> _upsertDose(
     DoseProjection dose, {
     bool? reminderEligible,
   }) async {
-    final existing = await (_database.select(_database.cachedDoses)
-          ..where(
-            (row) =>
-                row.doseId.equals(dose.id) &
-                row.userId.equals(_userId),
-          ))
-        .getSingleOrNull();
+    final existing =
+        await (_database.select(_database.cachedDoses)..where(
+              (row) => row.doseId.equals(dose.id) & row.userId.equals(_userId),
+            ))
+            .getSingleOrNull();
     final eligible = reminderEligible ?? existing?.reminderEligible ?? false;
     final medicationName =
         dose.medicationName == unnamedMedication && existing != null
-            ? existing.medicationName
-            : dose.medicationName;
+        ? existing.medicationName
+        : dose.medicationName;
     final strength = dose.strength ?? existing?.strength;
-    final memberName = dose.familyMemberName ??
+    final memberName =
+        dose.familyMemberName ??
         (existing == null || existing.memberName.isEmpty
             ? null
             : existing.memberName);
 
-    await _database.into(_database.cachedDoses).insertOnConflictUpdate(
+    await _database
+        .into(_database.cachedDoses)
+        .insertOnConflictUpdate(
           CachedDosesCompanion.insert(
             doseId: dose.id,
             userId: Value<String>(_userId),
@@ -242,28 +228,29 @@ class ApiTodayRepository implements TodayRepository {
             skippedAt: Value<DateTime?>(dose.skippedAt),
             missedAt: Value<DateTime?>(dose.missedAt),
             effectiveReminderAt: dose.effectiveReminderAt,
+            answeredByUserId: Value<String?>(dose.answeredByUserId),
+            answeredByName: Value<String?>(dose.answeredByName),
             updatedAt: DateTime.now().toUtc(),
           ),
         );
   }
 
   Future<List<TodayMemberGroup>> _readTodayCache() async {
-    final memberRows = await (_database.select(_database.cachedTodayMembers)
-          ..where((row) => row.userId.equals(_userId)))
-        .get();
+    final memberRows = await (_database.select(
+      _database.cachedTodayMembers,
+    )..where((row) => row.userId.equals(_userId))).get();
     final groups = <TodayMemberGroup>[];
     for (final member in memberRows) {
-      final doseRows = await (_database.select(_database.cachedDoses)
-            ..where(
-              (row) =>
-                  row.userId.equals(_userId) &
-                  row.memberId.equals(member.memberId) &
-                  row.scheduledLocalDate.equals(member.localDate),
-            )
-            ..orderBy([
-              (row) => OrderingTerm.asc(row.effectiveReminderAt),
-            ]))
-          .get();
+      final doseRows =
+          await (_database.select(_database.cachedDoses)
+                ..where(
+                  (row) =>
+                      row.userId.equals(_userId) &
+                      row.memberId.equals(member.memberId) &
+                      row.scheduledLocalDate.equals(member.localDate),
+                )
+                ..orderBy([(row) => OrderingTerm.asc(row.effectiveReminderAt)]))
+              .get();
       final doses = doseRows.map(_doseFromRow).toList(growable: false);
       groups.add(
         TodayMemberGroup(
@@ -272,6 +259,8 @@ class ApiTodayRepository implements TodayRepository {
           relationship: member.relationship,
           localDate: member.localDate,
           timezone: member.timezone,
+          myRole: member.myRole,
+          hasOwnPhone: member.hasOwnPhone,
           takenCount: doses.where((dose) => dose.status == 'taken').length,
           totalCount: doses.length,
           doses: doses,
@@ -306,6 +295,8 @@ class ApiTodayRepository implements TodayRepository {
       skippedAt: row.skippedAt?.toUtc(),
       missedAt: row.missedAt?.toUtc(),
       effectiveReminderAt: row.effectiveReminderAt.toUtc(),
+      answeredByUserId: row.answeredByUserId,
+      answeredByName: row.answeredByName,
     );
   }
 }
@@ -324,7 +315,9 @@ final todayProvider = FutureProvider<TodayLoadResult>((ref) {
 });
 
 /// The coming doses this phone already knows, for "what is next".
-final savedRemindersProvider = FutureProvider<List<DoseProjection>>((ref) async {
+final savedRemindersProvider = FutureProvider<List<DoseProjection>>((
+  ref,
+) async {
   // Read again whenever today is read again.
   await ref.watch(todayProvider.future).then<void>((_) {}, onError: (_) {});
   return ref.watch(todayRepositoryProvider).cachedReminderDoses();

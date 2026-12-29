@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from rapidfuzz import fuzz
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.medications.models import MedicineMaster
@@ -20,6 +20,8 @@ from app.medications.models import MedicineMaster
 MAX_CANDIDATES = 4
 PREFILTER_LIMIT = 80
 MIN_SCORE = 55.0
+WIDE_SIMILARITY = 0.4
+MIN_WIDE_LETTERS = 5
 LIKELY_NAME_SCORE = 90.0
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
@@ -74,26 +76,46 @@ def _strength_relation(read: str | None, master: str | None) -> str:
     return "agree" if read_numbers == master_numbers else "conflict"
 
 
+def misread_variants(read_name: str | None) -> list[str]:
+    """Other ways to look a name up when the photo was read badly: "lose clil 20" as
+    "loseclil", "filmet ro" as "filmet". Used for suggestions only, never as the name."""
+    query = normalize_for_match(read_name)
+    words = [word for word in query.split() if not word.isdigit()]
+    variants = ["".join(words)] + [word for word in words[:1] if len(word) >= 5]
+    return [v for v in dict.fromkeys(variants) if len(v) >= 5 and v != query]
+
+
+def _name_score(query: str, name: str) -> float:
+    """Similarity, except for a name cut out of a longer word: "azmosol" is not Azmo."""
+    if not name or re.search(rf"[^\W\d_]{re.escape(name)}|{re.escape(name)}[^\W\d_]", query):
+        return 0.0
+    return fuzz.WRatio(query, name)
+
+
 def rank_candidates(
     read_name: str | None,
     read_strength: str | None,
     rows: list[MedicineRow],
+    read_form: str | None = None,
 ) -> MatchResult:
     """Pure ranking. Returns up to ``MAX_CANDIDATES`` candidates and a confidence."""
     query = normalize_for_match(read_name)
     if len(query.replace(" ", "")) < 3:
         return MatchResult(candidates=[], confidence="unreadable")
 
-    scored: list[tuple[float, float, CandidateMatch]] = []
+    variants = misread_variants(read_name)
+    # A number left in the name can only help to order suggestions.
+    strength_hint = read_strength or " ".join(_NUMBER.findall(query)) or None
+    form = (read_form or "").lower()
+    scored: list[tuple[float, bool, float, CandidateMatch]] = []
     for row in rows:
         brand = normalize_for_match(row.brand_name)
         generic = normalize_for_match(row.generic_name)
-        name_score = max(
-            fuzz.WRatio(query, brand) if brand else 0.0,
-            fuzz.WRatio(query, generic) if generic else 0.0,
-        )
-        relation = _strength_relation(read_strength, row.strength)
-        score = name_score
+        name_score = max(_name_score(query, brand), _name_score(query, generic))
+        relation = _strength_relation(strength_hint, row.strength)
+        # A plain ratio: a short brand inside a longer misread word is not a match.
+        close = max((fuzz.ratio(variant, brand) for variant in variants if brand), default=0.0)
+        score = max(name_score, close - 5.0)
         if relation == "agree":
             score = min(100.0, score + 8.0)
         elif relation == "conflict":
@@ -108,15 +130,16 @@ def rank_candidates(
             generic_name=row.generic_name,
             score=round(score, 1),
         )
-        scored.append((score, name_score, candidate))
+        same_form = bool(form) and (row.dosage_form or "").lower().startswith(form)
+        scored.append((score, same_form, name_score, candidate))
 
-    scored.sort(key=lambda item: (-item[0], -item[1], item[2].name.lower()))
+    scored.sort(key=lambda item: (-item[0], not item[1], -item[2], item[3].name.lower()))
     top = scored[:MAX_CANDIDATES]
-    candidates = [item[2] for item in top]
+    candidates = [item[3] for item in top]
 
     confidence = "unsure"
     if top:
-        best_score, best_name_score, best = top[0]
+        _, _, best_name_score, best = top[0]
         read_numbers = strength_numbers(read_strength)
         strength_consistent = bool(read_numbers) and (
             _strength_relation(read_strength, best.strength) == "agree"
@@ -126,11 +149,17 @@ def rank_candidates(
     return MatchResult(candidates=candidates, confidence=confidence)
 
 
-async def fetch_prefilter_rows(session: AsyncSession, read_name: str | None) -> list[MedicineRow]:
+async def fetch_prefilter_rows(
+    session: AsyncSession, read_name: str | None, *, wide: bool = False
+) -> list[MedicineRow]:
     """pg_trgm prefilter over active medicines. Returns a bounded number of rows."""
     query = normalize_for_match(read_name)
     if len(query.replace(" ", "")) < 3:
         return []
+    text = MedicineMaster.normalized_search_text
+    variants = misread_variants(read_name)
+    if wide and len(query) >= MIN_WIDE_LETTERS:
+        variants.append(query)
     result = await session.execute(
         select(
             MedicineMaster.id,
@@ -142,9 +171,20 @@ async def fetch_prefilter_rows(session: AsyncSession, read_name: str | None) -> 
         .where(
             MedicineMaster.active.is_(True),
             or_(
-                MedicineMaster.normalized_search_text.op("%")(query),
-                MedicineMaster.normalized_search_text.like(f"{query}%"),
+                text.op("%")(query),
+                text.like(f"{query}%"),
+                *(
+                    # The wide look reads the whole list, so it is kept for when nothing fits.
+                    func.word_similarity(variant, text) > WIDE_SIMILARITY
+                    if wide
+                    else text.op("%>")(variant)
+                    for variant in variants
+                ),
             ),
+        )
+        .order_by(
+            func.greatest(*(func.word_similarity(q, text) for q in {query, *variants})).desc(),
+            MedicineMaster.id,
         )
         .limit(PREFILTER_LIMIT)
     )
@@ -164,8 +204,13 @@ async def match_medicine(
     session: AsyncSession,
     read_name: str | None,
     read_strength: str | None,
+    read_form: str | None = None,
 ) -> MatchResult:
     if normalize_for_match(read_name) == "":
         return MatchResult(candidates=[], confidence="unreadable")
     rows = await fetch_prefilter_rows(session, read_name)
-    return rank_candidates(read_name, read_strength, rows)
+    result = rank_candidates(read_name, read_strength, rows, read_form)
+    if result.candidates:
+        return result
+    rows = await fetch_prefilter_rows(session, read_name, wide=True)
+    return rank_candidates(read_name, read_strength, rows, read_form)

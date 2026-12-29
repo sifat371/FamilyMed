@@ -7,21 +7,27 @@ Answers must match what the release build actually does. Re-check before each su
 |---|---|---|---|---|---|
 | Name | Yes | No | No (required to create an account) | Account management, family-member labels | Account and family members |
 | Email address | Yes | No | No | Account sign-in, support | |
-| Health info | Yes | No (except see cloud reading below) | No for medicines you enter; optional for scans | App functionality | Medicines, strengths, schedules, dose status, dose times |
-| Photos | Only if the user scans a prescription | Only with the consent described below | Yes | App functionality | Prescription images; planned for the scan feature. Declare **Photos** only if the scan feature is included in the release. |
+| Health info | Yes | No | No for medicines you enter; optional for scans | App functionality | Medicines, strengths, schedules, how many are left, dose status, dose times |
+| Photos | Only if the user scans a prescription | No | Yes | App functionality | Prescription images. The scan feature **is** in this release, so declare **Photos**. |
 | User IDs | Yes | No | No | Account management | Account ID, Google account subject ID if linked |
 | App activity / other | Dose actions and timestamps | No | No | App functionality | Recorded as dose history |
+| Crash logs | Yes | No | No | App functionality (repairing failures) | Kind of error, place in the program, app version. No account, no error text. Sent to our own server without signing in |
 
 ## Data not collected
-Location, contacts, financial info, advertising IDs, device-wide browsing, and crash analytics (none is configured). If crash reporting is added later, update this form.
+Location, contacts, financial info, advertising IDs and device-wide browsing. No outside crash or analytics service is used.
 
 ## Security practices
 - Data is encrypted in transit (HTTPS required for release builds).
 - Users can request deletion of their account from inside the app and from the web.
 - Data is not sold.
 
-## Cloud reading by an AI provider (only if enabled)
-Some prescription scans may be read by Anthropic's Claude model in the cloud. This is **optional and happens only after the user gives consent for that specific scan**. The image or extracted text is then sent to Anthropic for reading. Disclose this under "Data shared with third parties" for Photos and Health info, with purpose "App functionality", and state that it is optional. If the owner does not configure an AI key, answer "no third-party sharing" for these types.
+## AI reading on our own server
+**Off in the closed test:** the public server has no reading model, so the app reads printed text on the phone and asks no AI question. The photo and the recognised text are still stored on the server. The rest of this section applies when the model is switched on.
+
+After every photo the app asks whether AI may read it. If the user agrees, an open model on FamilyMed's own server reads the photo. **No AI company receives it**, so answer "no third-party sharing" for Photos and Health info. A hosting company that only runs our server is a service provider, which the form does not count as sharing. Check this again if the server moves.
+
+## Sharing inside a family
+A user can invite another person with a code, and that person then sees the family's records. The user starts this and the app shows what is shared before the other person agrees. Google's form does not count a transfer that the user starts and expects as "sharing", so the "Shared" column stays "No". Check the wording in Console help again when submitting. Dose history now also holds **who** marked a dose.
 
 ## Not sold, not used for ads
 Answer "No" to "Is this data sold?" and "No" to targeted advertising.

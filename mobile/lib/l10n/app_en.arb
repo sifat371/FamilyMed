@@ -111,9 +111,9 @@
   "rxCameraUnavailable": "The camera could not open. Try again, or choose a photo from the gallery.",
   "rxConfirmedMedicines": "Confirmed medicines",
   "rxConsentAgree": "Send and read",
-  "rxConsentBody": "Your photo will be sent to FamilyMed's server and then to Anthropic's Claude to be read. It is used only to read this prescription.",
+  "rxConsentBody": "FamilyMed's own AI tries to read handwriting and Bangla. It runs on FamilyMed's server, where this photo is kept until you delete it. The photo is not sent to any AI company.",
   "rxConsentNothingAdded": "Nothing is added to your medicines without your confirmation.",
-  "rxConsentTitle": "Send this photo to cloud AI?",
+  "rxConsentTitle": "Let AI read this prescription?",
   "rxDeleteBody": "The photo and what was read from it will be deleted. Medicines you already confirmed stay in the medicine list.",
   "rxDeletePrescription": "Delete prescription",
   "rxDeleteTitle": "Delete this prescription?",
@@ -142,7 +142,8 @@
   "rxNoConfirmedFromPrescription": "No medicines confirmed from this prescription.",
   "rxOriginalUnavailable": "The original photo could not be loaded.",
   "rxPickFailed": "Could not open that photo. Try again.",
-  "rxReadWithCloud": "Read with cloud AI",
+  "rxReadOnPhone": "Read on this phone only",
+  "rxReadWithCloud": "Read with AI",
   "rxResumeReview": "Resume review",
   "rxScanPrescription": "Scan prescription",
   "rxStatusFailed": "Could not be read",
@@ -254,8 +255,11 @@
       }
     }
   },
-  "homeEmptyTitle": "Photograph the first prescription",
-  "homeEmptyBody": "We read it for you. You check it, and the reminders start.",
+  "homeEmptyTitle": "Add the first medicine",
+  "homeEmptyBody": "Reminders for your family, on this phone.",
+  "howAdd": "Photograph the prescription, or type the medicine names",
+  "howCheck": "Check that the names and times are right",
+  "howRemind": "We remind you on time, every day",
   "addMedicine": "Add medicine",
   "addShort": "Add",
   "comingUp": "Coming up",
@@ -350,6 +354,14 @@
   },
   "otherAmount": "Other",
   "anyTime": "Any time",
+  "fromDate": "From {date}",
+  "@fromDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "untilDate": "Until {date}",
   "@untilDate": {
     "placeholders": {
@@ -384,8 +396,8 @@
   "choosePhoto": "Choose a photo",
   "typeName": "Type a name",
   "readingPhoto": "Reading it for you…",
-  "photoUnreadTitle": "We couldn’t read this photo",
-  "photoUnreadBody": "Try a closer, brighter photo, or type the medicine names.",
+  "photoUnreadTitle": "We couldn’t find the medicines",
+  "photoUnreadBody": "Handwriting is hard to read. Type the names from the paper, or take a closer photo.",
   "photoOfflineTitle": "No internet",
   "photoOfflineBody": "Your photo is kept. Try again when you’re connected.",
   "takeAgain": "Take it again",
@@ -461,7 +473,7 @@
     }
   },
   "welcomeTitle": "Take care of their medicine, from anywhere",
-  "useEmail": "Use email",
+  "useEmail": "Create account with email",
   "languageSwitch": "বাংলায় দেখুন",
   "remindersNotRinging": "Reminders not ringing?",
   "aboutPrivacy": "Privacy and about",
@@ -504,5 +516,319 @@
   "remindersLate": "Reminders may ring up to an hour late",
   "wrongCredentials": "Email or password is incorrect.",
   "emailTaken": "This email already has an account. Sign in instead.",
-  "tooManyAttempts": "Too many attempts. Try again in 15 minutes."
+  "tooManyAttempts": "Too many attempts. Try again in 15 minutes.",
+  "tabToday": "Today",
+  "tabMedicines": "Medicines",
+  "tabAdd": "Add",
+  "haveCode": "I have a family code",
+  "pocketTaken": "Taken",
+  "pocketSkipped": "Not taken",
+  "pocketNow": "Now",
+  "pocketNotMarked": "Not marked",
+  "notMarkedYet": "Not marked yet",
+  "markedBy": "{name}, {time}",
+  "@markedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notMarkedOnPhone": "Not marked on {name}’s phone. It may have been taken without a tap.",
+  "@notMarkedOnPhone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rxReady": "{name}: the prescription is ready to check",
+  "@rxReady": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rxReading": "{name}: the prescription is being read",
+  "@rxReading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "readingCanLeave": "This takes a minute or more. You can leave this page: Home shows it when it is ready.",
+  "iTookIt": "I took it",
+  "iTookThem": "I took them",
+  "readAloud": "Read aloud",
+  "notNow": "Not now",
+  "notNowTitle": "What should we do?",
+  "remind15": "Ring again in 15 minutes",
+  "willNotTake": "I am not taking it this time",
+  "simpleCalm": "All done for now",
+  "simpleNext": "Next: {time}",
+  "@simpleNext": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "simpleWillRing": "This phone will ring when it is time.",
+  "simpleEmpty": "No medicines yet",
+  "simpleEmptyBody": "When your family adds a medicine, it appears here.",
+  "simpleOn": "Use the simple screen",
+  "simpleOff": "Use the full screen",
+  "circleIntro": "These people can see the medicines. Anyone can leave at any time.",
+  "circleAlone": "Only you see this now. Link the phone of the person who takes the medicine, or invite somebody who helps.",
+  "roleOwner": "Started this family. Can change everything",
+  "roleCaregiver": "Looks after everyone. Can change medicines",
+  "roleViewer": "Can look, cannot change",
+  "roleSelf": "Own phone. Sees only their own medicines",
+  "youLabel": "{name} (you)",
+  "@youLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteTitle": "Invite somebody",
+  "inviteOwn": "{name}’s own phone",
+  "@inviteOwn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteOwnHint": "Rings for them, and no longer on your phone. They see and mark only their own medicines",
+  "inviteCaregiver": "Somebody who looks after them",
+  "inviteCaregiverHint": "Sees everyone and can change medicines",
+  "inviteViewer": "Somebody who only looks",
+  "inviteViewerHint": "Sees everyone, changes nothing",
+  "makeCode": "Make a code",
+  "codeHint": "It works once, for 48 hours. Give it only to this person. They see what is shared before they agree.",
+  "sendCode": "Send the code",
+  "codeMessage": "Join our family on FamilyMed. Open the app, choose “I have a family code” and type {code}. It works for 48 hours.",
+  "@codeMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "codeWaiting": "Code sent, not used yet",
+  "cancelCode": "Cancel the code",
+  "joinTitle": "Join a family",
+  "joinHint": "Type the code you were given",
+  "codeWrong": "This code does not work. Check it, or ask for a new one.",
+  "joinInvites": "{name} invites you",
+  "@joinInvites": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ifYouAgree": "If you agree:",
+  "agreeRing": "This phone rings when it is time for your medicine",
+  "agreeSeenBy": "{names} can see your medicines and when you take them",
+  "@agreeSeenBy": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "agreeAlert": "If you do not tap, {name} is told after 1 hour",
+  "@agreeAlert": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "agreeSee": "You can see the medicines of {names}",
+  "@agreeSee": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "agreeChange": "You can change their medicines and mark doses",
+  "agreeLook": "You cannot change anything",
+  "agreeStop": "You can stop this at any time.",
+  "iAgree": "I agree",
+  "noThanks": "No, thank you",
+  "alertTitle": "If a medicine is not marked",
+  "alertOff": "{name}: nobody is told",
+  "@alertOff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "alertOn": "{name}: tell {person} after {wait}",
+  "@alertOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "person": {
+        "type": "String"
+      },
+      "wait": {
+        "type": "String"
+      }
+    }
+  },
+  "alertOnce": "One person, one time",
+  "alertWho": "Who should be told?",
+  "alertWhen": "After how long?",
+  "alertNobody": "Nobody",
+  "waitMinutes": "{count} minutes",
+  "@waitMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "waitHours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@waitHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveFamily": "Leave this family",
+  "leaveBody": "You will no longer see these medicines, and this phone stops ringing for them. The family keeps the records.",
+  "removePerson": "End sharing with {name}",
+  "@removePerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeBody": "{name} will no longer see any medicines here.",
+  "@removeBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "makeOwner": "Hand the family over to {name}",
+  "@makeOwner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "makeOwnerBody": "{name} can then change everything and remove people, also you. You stay as somebody who looks after them.",
+  "@makeOwnerBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "familyStillShared": "Other people still use this family. First hand it over to one of them, or end sharing with everyone, on the Family page.",
+  "shareFailed": "That did not work. Try again.",
+  "alreadyInFamily": "You already belong to this family.",
+  "circleNeedsPerson": "Add somebody’s first medicine. After that you can link their phone here.",
+  "noMedicinesYet": "No medicines yet.",
+  "doctorPage": "Page for the doctor",
+  "doctorSend": "Send this page",
+  "doctorNothing": "No medicines in use are written down.",
+  "doctorNoTimes": "No times chosen",
+  "doctorSince": "In FamilyMed since {date}",
+  "@doctorSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "doctorMarked": "Last 30 days: {taken} of {total} marked as taken",
+  "@doctorMarked": {
+    "placeholders": {
+      "taken": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "doctorSkipped": "{count} marked as not taken",
+  "@doctorSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "doctorNotMarked": "{count} not marked",
+  "@doctorNotMarked": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "doctorTextTitle": "{name}: medicines",
+  "@doctorTextTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "doctorNote": "Written down by the family in FamilyMed, so something may be missing or wrong. Please compare it with the medicine packets. “Not marked” does not mean that a dose was not taken.",
+  "stockTitle": "At home",
+  "stockLeft": "About {amount} left",
+  "@stockLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "stockNone": "By your count, none left",
+  "stockRecount": "The count no longer fits. Please count again.",
+  "stockAsk": "Say how many you have, and the app shows when to buy more.",
+  "stockRunsOut": "Runs out on {day}",
+  "@stockRunsOut": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "stockHow": "Worked out from your count. A dose nobody marked is counted as used.",
+  "countStock": "Count what is left",
+  "countAgain": "Count again",
+  "boughtMore": "Bought more",
+  "stockHowMany": "How many do you have now?",
+  "stockHowManyBought": "How many did you buy?",
+  "stopCounting": "Stop counting",
+  "buySoon": "Buy soon"
 }

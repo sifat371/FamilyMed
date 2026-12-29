@@ -1,7 +1,18 @@
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, ForeignKey, Index, String, Text, Uuid
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, TimestampMixin
@@ -33,7 +44,15 @@ class MedicineMaster(TimestampMixin, Base):
 
 class MemberMedication(TimestampMixin, Base):
     __tablename__ = "member_medications"
-    __table_args__ = (Index("ix_member_medications_member_status", "family_member_id", "status"),)
+    __table_args__ = (
+        Index("ix_member_medications_member_status", "family_member_id", "status"),
+        CheckConstraint(
+            "(stock_quantity IS NULL AND stock_unit IS NULL AND stock_counted_at IS NULL)"
+            " OR (stock_quantity IS NOT NULL AND stock_quantity >= 0"
+            " AND stock_unit IS NOT NULL AND stock_counted_at IS NOT NULL)",
+            name="ck_member_medication_stock",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     family_member_id: Mapped[UUID] = mapped_column(
@@ -57,4 +76,13 @@ class MemberMedication(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
     start_date: Mapped[date] = mapped_column(nullable=False)
     end_date: Mapped[date | None] = mapped_column(nullable=True)
-    created_by_user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    created_by_user_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=True
+    )
+    # The last count somebody made. What is left now is worked out from the doses since
+    # then (stock.py), so a late or corrected answer can never leave it wrong.
+    stock_quantity: Mapped[Decimal | None] = mapped_column(Numeric(10, 3), nullable=True)
+    stock_unit: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    stock_counted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

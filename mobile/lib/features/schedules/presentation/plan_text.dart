@@ -28,6 +28,8 @@ String planSummary(BuildContext context, MedicinePlan plan) {
     if (plan.times.isNotEmpty && same) amount(plan.times.first),
     ?mealLabel(l10n, plan.meal),
     ?repeatText(context, plan.repeat),
+    if (plan.startDate.isAfter(DateTime.now()))
+      l10n.fromDate(shortDate(context, plan.startDate)),
     if (plan.endDate != null) l10n.untilDate(shortDate(context, plan.endDate!)),
   ].join(' · ');
 }

@@ -4,6 +4,7 @@ import 'package:familymed/core/widgets/timezone_field.dart';
 import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/family/domain/family_member.dart';
 import 'package:familymed/features/setup/data/setup_controller.dart';
+import 'package:familymed/features/today/data/screen_choice.dart';
 import 'package:familymed/features/today/domain/home_picture.dart';
 import 'package:familymed/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -22,8 +23,12 @@ class PersonChooser extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final person = ref.watch(setupProvider.select((state) => state.person));
-    final members =
-        ref.watch(familyMembersProvider).valueOrNull ?? const <FamilyMember>[];
+    final members = [
+      for (final member
+          in ref.watch(familyMembersProvider).valueOrNull ??
+              const <FamilyMember>[])
+        if (ref.watch(canChangeProvider(member.id))) member,
+    ];
     final controller = ref.read(setupProvider.notifier);
     final accountName =
         ref.watch(authControllerProvider).user?.name.trim() ?? '';

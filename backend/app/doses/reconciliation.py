@@ -15,7 +15,14 @@ async def reconcile_schedule(
     schedule_id: UUID,
     now_utc: datetime,
 ) -> None:
-    schedule = await session.get(MedicationSchedule, schedule_id)
+    # One writer at a time per schedule: phones and the worker must not create the same
+    # dose twice, or close a dose that somebody is answering at this moment.
+    schedule = await session.get(
+        MedicationSchedule,
+        schedule_id,
+        with_for_update={"key_share": True},
+        populate_existing=True,
+    )
     if schedule is None:
         return
 
@@ -37,6 +44,7 @@ async def reconcile_schedule(
                     ),
                 )
                 .order_by(ScheduledDose.scheduled_at, ScheduledDose.id)
+                .execution_options(populate_existing=True)
             )
         ).all()
     )

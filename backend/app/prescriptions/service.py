@@ -9,16 +9,18 @@ Safety rules enforced here:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import UploadFile
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.errors import ApiError
 from app.config import get_settings
+from app.families.access import member_access
+from app.families.models import FamilyMember
 from app.families.repository import require_accessible_member
 from app.medications.models import MemberMedication
 from app.medications.repository import require_writable_member
@@ -28,14 +30,19 @@ from app.prescriptions.cloud import (
     clamp_text,
 )
 from app.prescriptions.images import normalize_prescription_image, read_upload_bounded
-from app.prescriptions.matching import match_medicine
+from app.prescriptions.matching import MatchResult, match_medicine
 from app.prescriptions.models import (
     CloudExtractionUsage,
     ExtractionCandidate,
     Prescription,
     PrescriptionExtraction,
 )
-from app.prescriptions.parser import ParsedMedicine, parse_prescription_text
+from app.prescriptions.parser import (
+    ParsedMedicine,
+    has_medicine_evidence,
+    is_label_line,
+    parse_prescription_text,
+)
 from app.prescriptions.repository import (
     STALE_PROCESSING_AFTER,
     count_cloud_uses_today,
@@ -96,22 +103,57 @@ def _cloud_results_as_parsed(payload: ExtractedPrescription) -> list[ParsedMedic
         raw_text = clamp_text(medicine.raw_text, 500) or " ".join(
             part for part in (medicine.read_name, medicine.read_strength) if part
         )
+        instruction = clamp_text(medicine.raw_instruction, 290)
+        if instruction is not None and not medicine.dose_is_clear:
+            # The app fills in times only from a plain pattern. With this mark it asks,
+            # and shows the user what was read.
+            instruction += " (?)"
         items.append(
             ParsedMedicine(
                 raw_text=raw_text or "",
                 read_name=clamp_text(medicine.read_name, 180),
+                name_is_clear=medicine.name_is_clear,
                 read_strength=clamp_text(medicine.read_strength, 80),
                 read_form=clamp_text(medicine.read_form, 80),
-                raw_instruction=clamp_text(medicine.raw_instruction, 300),
-                meal_relation=medicine.meal_relation,
+                raw_instruction=instruction,
+                # A model can copy "before food" from the line above. The words stay visible in
+                # the instruction, but only a clear line fills in the answer.
+                meal_relation=medicine.meal_relation if medicine.dose_is_clear else "unspecified",
                 duration_days=(
                     medicine.duration_days
-                    if medicine.duration_days is not None and 1 <= medicine.duration_days <= 3650
+                    if medicine.dose_is_clear
+                    and medicine.duration_days is not None
+                    and 1 <= medicine.duration_days <= 3650
                     else None
                 ),
             )
         )
     return items
+
+
+# Below this a list entry only resembles the words on the line ("Take rest").
+NAME_FOUND_SCORE = 85.0
+
+
+def is_medicine_line(item: ParsedMedicine, match: MatchResult) -> bool:
+    """False for advice, tests and diagnoses that a model listed as medicines.
+
+    Any form, strength, dose or frequency keeps a line, and so does a name from the medicine
+    list: leaving out a real medicine is worse than showing one line too many.
+    """
+    line = " ".join(
+        part for part in (item.read_form, item.raw_text, item.read_strength, item.raw_instruction)
+        if part
+    )
+    if has_medicine_evidence(line):
+        return True
+    if is_label_line(item.raw_text):
+        return False
+    if not item.read_name:
+        return True  # Unreadable: the person must know that something is written there.
+    if match.confidence == "likely":
+        return True
+    return bool(match.candidates) and match.candidates[0].score >= NAME_FOUND_SCORE
 
 
 async def _replace_unconfirmed_extractions(
@@ -134,13 +176,20 @@ async def _replace_unconfirmed_extractions(
     )
     position = int(next_position) + 1
     for item in items:
-        match = await match_medicine(session, item.read_name, item.read_strength)
+        match = await match_medicine(session, item.read_name, item.read_strength, item.read_form)
+        if engine == "cloud" and not is_medicine_line(item, match):
+            continue
         extraction = PrescriptionExtraction(
             id=uuid4(),
             prescription_id=prescription.id,
             position=position,
             raw_text=item.raw_text[:2000],
-            confidence=match.confidence,
+            # A name the reader was not sure of is always put to the user as a question.
+            confidence=(
+                "unsure"
+                if match.confidence == "likely" and not item.name_is_clear
+                else match.confidence
+            ),
             status="suggested",
             read_name=item.read_name,
             read_strength=item.read_strength,
@@ -172,7 +221,24 @@ async def _replace_unconfirmed_extractions(
 async def _prescription_detail(session: AsyncSession, prescription: Prescription) -> dict:
     extractions = await load_extractions(session, prescription.id)
     counts = await medicine_counts(session, [prescription.id])
+    ahead = None
+    if prescription.status == "queued":
+        ahead = await session.scalar(
+            select(func.count())
+            .select_from(Prescription)
+            .where(
+                or_(
+                    Prescription.status == "processing",
+                    and_(
+                        Prescription.status == "queued",
+                        tuple_(Prescription.cloud_consent_at, Prescription.id)
+                        < tuple_(prescription.cloud_consent_at, prescription.id),
+                    ),
+                )
+            )
+        )
     return {
+        "ahead": ahead,
         "prescription": prescription,
         "count": counts.get(prescription.id, 0),
         "extractions": extractions,
@@ -264,6 +330,31 @@ async def list_prescriptions(
     return prescriptions, counts
 
 
+async def list_waiting(session: AsyncSession, user_id: UUID) -> list[tuple[Prescription, str]]:
+    """Photos that are being read, or are read and wait for a person to check them."""
+    rows = await session.execute(
+        select(Prescription, FamilyMember.name)
+        .join(FamilyMember, FamilyMember.id == Prescription.family_member_id)
+        .where(
+            member_access(user_id, for_write=True),
+            or_(
+                Prescription.status.in_(["queued", "processing"]),
+                and_(
+                    Prescription.status == "needs_review",
+                    exists().where(
+                        PrescriptionExtraction.prescription_id == Prescription.id,
+                        PrescriptionExtraction.status.in_(UNRESOLVED),
+                    ),
+                ),
+            ),
+            Prescription.created_at > _now() - timedelta(days=7),
+        )
+        .order_by(Prescription.created_at.desc(), Prescription.id)
+        .limit(5)
+    )
+    return [(prescription, name) for prescription, name in rows]
+
+
 async def get_prescription_detail(
     session: AsyncSession, user_id: UUID, prescription_id: UUID
 ) -> dict:
@@ -326,6 +417,8 @@ async def extract_prescription(
         session, user_id, prescription_id, for_write=True, lock=True
     )
     now = _now()
+    if prescription.status == "queued" and payload.engine == "cloud" and not payload.wait:
+        return await _prescription_detail(session, prescription)  # Already in line.
     if is_processing(prescription, now):
         raise ApiError(
             409, "EXTRACTION_IN_PROGRESS", "Reading this prescription is still in progress."
@@ -361,29 +454,48 @@ async def _extract_cloud(
     # Phase 1: quota check, claim and image read, then commit. No model call inside.
     await lock_user(session, user_id)
     limit = get_settings().cloud_extraction_daily_limit
-    if await count_cloud_uses_today(session, user_id, now) >= limit:
+    total_limit = get_settings().cloud_extraction_total_daily_limit
+    if (
+        await count_cloud_uses_today(session, now, user_id=user_id) >= limit
+        or await count_cloud_uses_today(session, now) >= total_limit
+    ):
         await session.rollback()
         raise ApiError(
             429, "EXTRACTION_RATE_LIMITED", "The daily cloud reading limit has been reached."
         )
 
-    token = uuid4()
-    prescription.status = "processing"
-    prescription.processing_token = token
-    prescription.processing_started_at = now
-    prescription.cloud_consent_at = now
     session.add(CloudExtractionUsage(id=uuid4(), user_id=user_id, prescription_id=prescription.id))
-    store = build_store(prescription.image_storage)
-    image = await store.load(session, prescription.id)
-    if image is None:
-        prescription.status = "failed"
+    prescription.cloud_consent_at = now
+    if not payload.wait:
+        # The phone asks again later. One page takes about a minute, so several people at
+        # once must stand in a line instead of all running out of time.
+        prescription.status = "queued"
         prescription.processing_token = None
         prescription.processing_started_at = None
         await session.commit()
+        return await _prescription_detail(session, prescription)
+    if not await _read_claimed(session, prescription, extractor, now):
         raise ApiError(
             502, "EXTRACTION_FAILED", "The photo could not be read. Enter the medicines manually."
         )
+    return await _prescription_detail(session, prescription)
+
+
+async def _read_claimed(
+    session: AsyncSession, prescription: Prescription, extractor: CloudExtractor, now: datetime
+) -> bool:
+    """Reads one locked prescription. False when it could not be read; that is saved too."""
+    token = uuid4()
+    prescription_id = prescription.id
+    prescription.status = "processing"
+    prescription.processing_token = token
+    prescription.processing_started_at = now
+    store = build_store(prescription.image_storage)
+    image = await store.load(session, prescription_id)
     await session.commit()
+    if image is None:
+        await _mark_failed_if_token(session, prescription_id, token)
+        return False
 
     # Phase 2: model call with no open transaction or connection checked out.
     try:
@@ -391,20 +503,20 @@ async def _extract_cloud(
     except Exception:
         # Any failure, including CloudExtractionError, releases the claim. A crash
         # that skips this block is reclaimed by the stale window instead.
-        await _mark_failed_if_token(session, prescription.id, token)
-        raise ApiError(
-            502, "EXTRACTION_FAILED", "The photo could not be read. Enter the medicines manually."
-        ) from None
+        await _mark_failed_if_token(session, prescription_id, token)
+        return False
 
     # Phase 3: write results only if this run still owns the claim.
     await session.rollback()
     current = await session.scalar(
-        select(Prescription).where(Prescription.id == prescription.id).with_for_update()
+        select(Prescription)
+        .where(Prescription.id == prescription_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if current is None or current.processing_token != token:
-        raise ApiError(
-            502, "EXTRACTION_FAILED", "The photo could not be read. Enter the medicines manually."
-        )
+        await session.rollback()
+        return False
 
     items = _cloud_results_as_parsed(result)
     current.status = "needs_review"
@@ -417,7 +529,35 @@ async def _extract_cloud(
     await _replace_unconfirmed_extractions(session, current, "cloud", items)
     await _recompute_status(session, current)
     await session.commit()
-    return await _prescription_detail(session, current)
+    return True
+
+
+async def read_next_in_line(
+    session: AsyncSession, extractor: CloudExtractor, now: datetime
+) -> bool:
+    """Reads the photo that has waited longest. False when nobody waits."""
+    # A server that stopped while reading leaves its photo behind. The person hears that it
+    # failed and can try again; reading it by itself again could stop the server again.
+    await session.execute(
+        update(Prescription)
+        .where(
+            Prescription.status == "processing",
+            Prescription.processing_started_at <= now - STALE_PROCESSING_AFTER,
+        )
+        .values(status="failed", processing_token=None, processing_started_at=None)
+    )
+    prescription = await session.scalar(
+        select(Prescription)
+        .where(Prescription.status == "queued")
+        .order_by(Prescription.cloud_consent_at, Prescription.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if prescription is None:
+        await session.commit()
+        return False
+    await _read_claimed(session, prescription, extractor, now)
+    return True
 
 
 async def _mark_failed_if_token(session: AsyncSession, prescription_id: UUID, token: UUID) -> None:

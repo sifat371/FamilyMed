@@ -6,6 +6,10 @@ import 'package:familymed/features/today/domain/today_member_group.dart';
 /// asks what happened instead.
 const Duration lateAfter = Duration(hours: 1);
 
+/// The shortest time after which the family can be told. From then on, Home must
+/// not say that nothing is left to do.
+const Duration openElsewhereAfter = Duration(minutes: 15);
+
 enum DoseMoment { taken, missed, due, late, later }
 
 /// One person's day, sorted by what each dose needs from the reader.
@@ -39,11 +43,13 @@ class PersonDay {
       final isDue =
           waiting <= lateAfter && dueMedicines.add(dose.memberMedicationId);
       _moments[dose.id] = isDue ? DoseMoment.due : DoseMoment.late;
+      if (waiting >= openElsewhereAfter) _waitsLong = true;
     }
   }
 
   final TodayMemberGroup group;
   final Map<String, DoseMoment> _moments = {};
+  bool _waitsLong = false;
 
   late final List<DoseProjection> doses = [...group.doses]
     ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
@@ -60,7 +66,17 @@ class PersonDay {
   late final List<DoseProjection> later = _only(DoseMoment.later)
     ..sort((a, b) => a.effectiveReminderAt.compareTo(b.effectiveReminderAt));
 
-  bool get isSelf => isSelfRelationship(group.relationship);
+  /// Whether this phone should ask for the answer when it is time. A person who
+  /// uses their own phone is asked there.
+  bool get isAskedHere => group.canChange && !group.hasOwnPhone;
+
+  /// Open for a while, and not this phone's to ask about.
+  bool get isUnmarkedElsewhere =>
+      !isAskedHere && _waitsLong && (due.isNotEmpty || late_.isNotEmpty);
+
+  /// The reader is this person, so the app says "you".
+  bool get isSelf =>
+      group.myRole == 'self' || isSelfRelationship(group.relationship);
 }
 
 bool isSelfRelationship(String relationship) =>
@@ -82,12 +98,14 @@ class HomePicture {
       if (index > 0) ordered.insert(0, ordered.removeAt(index));
     }
     for (final person in ordered) {
-      if (person.due.isNotEmpty) {
+      final tapped = person.doses.any((dose) => dose.id == focusDoseId);
+      if (person.due.isNotEmpty &&
+          (person.isAskedHere || (tapped && person.group.canChange))) {
         return HomePicture._(people, HomeMoment.due, person, null);
       }
     }
     for (final person in ordered) {
-      if (person.late_.isNotEmpty) {
+      if (person.late_.isNotEmpty && person.group.canChange) {
         return HomePicture._(
           people,
           HomeMoment.late,
@@ -104,7 +122,13 @@ class HomePicture {
   final PersonDay? person;
   final DoseProjection? lateDose;
 
-  bool get anyMissed => people.any((person) => person.missed.isNotEmpty);
+  /// Not everything went as planned, or something is still open elsewhere.
+  bool get anyMissed => people.any(
+    (person) =>
+        person.missed.isNotEmpty ||
+        person.due.isNotEmpty ||
+        person.late_.isNotEmpty,
+  );
 }
 
 /// Doses of one person at one time, for the "coming up" list.

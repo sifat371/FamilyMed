@@ -7,6 +7,7 @@ import 'package:familymed/features/family/data/family_repository.dart';
 import 'package:familymed/features/medications/presentation/medicine_name_sheet.dart';
 import 'package:familymed/features/prescriptions/data/prescription_image_picker.dart';
 import 'package:familymed/features/prescriptions/data/prescription_repository.dart';
+import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:familymed/features/prescriptions/presentation/cloud_consent_sheet.dart';
 import 'package:familymed/features/setup/data/setup_controller.dart';
 import 'package:familymed/features/setup/presentation/person_chooser.dart';
@@ -18,7 +19,7 @@ import 'package:go_router/go_router.dart';
 /// A photo taken just before Android closed the app, handed over at start-up.
 final lostPhotoProvider = StateProvider<String?>((ref) => null);
 
-/// Photograph a prescription, or type a name. The first screen after sign-in.
+/// Photograph a prescription, or type a name.
 class AddMedicineScreen extends ConsumerStatefulWidget {
   const AddMedicineScreen({super.key, this.memberId});
 
@@ -30,6 +31,7 @@ class AddMedicineScreen extends ConsumerStatefulWidget {
 
 class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
   bool _picking = false;
+  bool _asking = false;
   bool _whoMissing = false;
   String? _error;
 
@@ -92,8 +94,26 @@ class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
   }
 
   Future<void> _read(String path) async {
-    final found = await ref.read(setupProvider.notifier).readPhoto(path);
+    final found = await ref
+        .read(setupProvider.notifier)
+        .readPhoto(path, askCloud: _askCloud);
     if (found && mounted) unawaited(context.push('/add/check'));
+  }
+
+  /// The cloud AI reads handwriting and Bangla, which the phone cannot. It is
+  /// offered first, and this photo is sent only after a yes.
+  Future<bool> _askCloud() async {
+    var able = await ref.read(scanCapabilitiesProvider.future);
+    if (identical(able, ScanCapabilities.unavailable)) {
+      // No answer, which is not a no: the server may have been waking up.
+      if (!mounted) return false;
+      able = await ref.refresh(scanCapabilitiesProvider.future);
+    }
+    if (!able.cloudExtraction || !mounted) return false;
+    setState(() => _asking = true);
+    final agreed = await confirmCloudExtraction(context, phoneInstead: true);
+    if (mounted) setState(() => _asking = false);
+    return agreed;
   }
 
   Future<void> _again({bool withCloud = false}) async {
@@ -127,6 +147,8 @@ class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final setup = ref.watch(setupProvider);
+    // Asked early, so a sleeping server is awake when the photo is ready.
+    ref.watch(scanCapabilitiesProvider);
     final problem = setup.readProblem;
     final picker = ref.read(prescriptionImagePickerProvider);
     final photo = ref.read(setupProvider.notifier).photoPath ?? _keptPhoto;
@@ -161,20 +183,37 @@ class _AddMedicineScreenState extends ConsumerState<AddMedicineScreen> {
                         const SizedBox(height: 16),
                       ],
                       Expanded(
-                        child: _PhotoFrame(path: photo, reading: setup.reading),
+                        child: _PhotoFrame(
+                          path: photo,
+                          reading: setup.reading && !_asking,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       if (setup.reading)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 40, top: 6),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              l10n.readingPhoto,
-                              key: const Key('readingPhoto'),
-                              textAlign: TextAlign.center,
-                              style: text.titleLarge,
-                            ),
+                          child: Column(
+                            children: [
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  l10n.readingPhoto,
+                                  key: const Key('readingPhoto'),
+                                  textAlign: TextAlign.center,
+                                  style: text.titleLarge,
+                                ),
+                              ),
+                              // The phone's own reading ends when one leaves.
+                              if (setup.prescriptionId != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  l10n.readingCanLeave,
+                                  key: const Key('readingCanLeave'),
+                                  textAlign: TextAlign.center,
+                                  style: text.bodyMedium,
+                                ),
+                              ],
+                            ],
                           ),
                         )
                       else if (problem != null)
@@ -277,7 +316,8 @@ class _ReadProblem extends ConsumerWidget {
         problem == ReadProblem.unread &&
         (ref.watch(scanCapabilitiesProvider).valueOrNull?.cloudExtraction ??
             false);
-    final retakeFirst = problem == ReadProblem.unread && !cloud;
+    // The same photo gives the same answer, so a retry is not offered.
+    final typeFirst = problem == ReadProblem.unread && !cloud;
     return Column(
       key: const Key('readProblem'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,29 +335,30 @@ class _ReadProblem extends ConsumerWidget {
           const SizedBox(height: 6),
         ] else
           FilledButton(
-            key: const Key('readAgain'),
-            onPressed: retakeFirst ? onRetake : onAgain,
-            child: Text(retakeFirst ? l10n.takeAgain : l10n.retry),
+            key: Key(typeFirst ? 'typeName' : 'readAgain'),
+            onPressed: typeFirst ? onType : onAgain,
+            child: Text(typeFirst ? l10n.typeName : l10n.retry),
           ),
         const SizedBox(height: 6),
-        ButtonPair(
-          retakeFirst
-              ? TextButton(
-                  key: const Key('readSame'),
-                  onPressed: onAgain,
-                  child: Text(l10n.retry),
-                )
-              : TextButton(
-                  key: const Key('retake'),
-                  onPressed: onRetake,
-                  child: Text(l10n.takeAgain),
-                ),
+        if (typeFirst)
           TextButton(
-            key: const Key('typeName'),
-            onPressed: onType,
-            child: Text(l10n.typeName),
+            key: const Key('retake'),
+            onPressed: onRetake,
+            child: Text(l10n.takeAgain),
+          )
+        else
+          ButtonPair(
+            TextButton(
+              key: const Key('retake'),
+              onPressed: onRetake,
+              child: Text(l10n.takeAgain),
+            ),
+            TextButton(
+              key: const Key('typeName'),
+              onPressed: onType,
+              child: Text(l10n.typeName),
+            ),
           ),
-        ),
       ],
     );
   }

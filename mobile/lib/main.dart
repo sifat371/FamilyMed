@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:familymed/app/app.dart';
 import 'package:familymed/core/api/api_config.dart';
 import 'package:familymed/core/notifications/reminder_background.dart';
+import 'package:familymed/core/problems/problem_reports.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +33,10 @@ void main() {
       ),
     );
     return;
+  }
+  if (kReleaseMode) {
+    final problems = ProblemReports()..listen();
+    unawaited(problems.start());
   }
   // Reminders already set keep working without it, so never block the start.
   unawaited(startReminderTopUp().catchError((Object _) {}));

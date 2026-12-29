@@ -86,6 +86,12 @@ class MedicinePlan {
 
   String get defaultUnit => unitForForm(form);
 
+  /// Null when the times are measured in different ways.
+  String? get sharedUnit {
+    final units = {for (final time in times) time.unit.trim().toLowerCase()};
+    return units.length == 1 ? times.first.unit.trim() : null;
+  }
+
   bool hasTime(String localTime) =>
       times.any((time) => time.localTime == localTime);
 

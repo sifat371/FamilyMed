@@ -6,6 +6,8 @@ Future<T?> showFamilyMedSheet<T>(
   required WidgetBuilder builder,
 }) => showModalBottomSheet<T>(
   context: context,
+  // Above the tabs, so a tab cannot be changed underneath an open sheet.
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,

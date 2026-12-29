@@ -1,3 +1,4 @@
+import 'package:familymed/features/family/domain/family_circle.dart';
 import 'package:familymed/features/prescriptions/data/prescription_image_picker.dart';
 import 'package:familymed/features/prescriptions/domain/prescription.dart';
 import 'package:flutter/material.dart';
@@ -92,9 +93,14 @@ void main() {
       await small(tester, app);
       await scrollThrough(tester);
       for (final page in [
+        '/medicines',
+        '/family',
+        '/families/family-1/invite',
+        '/join',
         '/family/member-1',
         '/family/member-1/edit',
         '/family/member-1/history',
+        '/family/member-1/doctor',
         '/family/member-1/prescriptions',
         '/prescriptions/rx-1',
         '/doses/dose-1/correct?status=taken',
@@ -117,6 +123,80 @@ void main() {
         await tester.pumpAndSettle();
         await scrollThrough(tester, page);
       }
+    });
+
+    testWidgets('[$language] the family pages fit', (tester) async {
+      const name = 'Mst. Rahima Khatun Chowdhury';
+      final app = build();
+      app.sharing
+        ..families = [
+          FamilyCircle(
+            id: 'family-1',
+            name: name,
+            myRole: 'owner',
+            people: const [
+              CirclePerson(userId: 'user-1', name: name, role: 'owner'),
+              CirclePerson(userId: 'user-2', name: name, role: 'caregiver'),
+            ],
+            invitations: [
+              Invitation(
+                id: 'i',
+                role: 'viewer',
+                expiresAt: DateTime.now().add(const Duration(days: 1)),
+              ),
+            ],
+          ),
+        ]
+        ..invitation = const InvitationPreview(
+          familyName: name,
+          invitedBy: name,
+          role: 'self',
+          people: [name],
+          seenBy: [name, name],
+        );
+      await small(tester, app, at: '/family');
+      await scrollThrough(tester, 'family');
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await tester.tapKey('account-user-2');
+      await scrollThrough(tester, 'person sheet');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('alert-member-1')),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tapKey('alert-member-1');
+      await tester.tapKey('tell-user-2');
+      await scrollThrough(tester, 'alert sheet');
+      app.go('/families/family-1/invite');
+      await tester.pumpAndSettle();
+      await tester.tapKey('invite-member-1');
+      await tester.tapKey('makeCode');
+      await scrollThrough(tester, 'code');
+      app.go('/join');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('joinCode')), 'K7QM4TXH');
+      await tester.pump();
+      await tester.tapKey('lookAtInvitation');
+      await scrollThrough(tester, 'terms');
+    });
+
+    testWidgets('[$language] the simple screen fits', (tester) async {
+      final app = build();
+      app.family.myRole = 'self';
+      await small(tester, app);
+      expect(find.byKey(const Key('simpleHome')), findsOneWidget);
+      await scrollThrough(tester, 'due');
+      await tester.tapKey('notNow');
+      await scrollThrough(tester, 'not now');
+      await tester.tapKey('willNotTake');
+      await scrollThrough(tester, 'late');
+      await tester.tapKey('lateNo');
+      await scrollThrough(tester, 'late note');
+      await tester.tapKey('lateNoteOk');
+      await scrollThrough(tester, 'calm');
     });
 
     testWidgets('[$language] sheets fit', (tester) async {
@@ -156,6 +236,8 @@ void main() {
       await scrollThrough(tester);
       app.picker.captureError = null;
       await tester.tapKey('takePhoto');
+      await scrollThrough(tester);
+      await tester.tapKey('cloudConsentCancel');
       expect(find.byKey(const Key('readProblem')), findsOneWidget);
       await tester.tapKey('typeName');
       await tester.enterText(find.byKey(const Key('medicineNameField')), _long);

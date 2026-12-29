@@ -238,7 +238,21 @@ void main() {
     await tester.tap(find.byKey(const Key('welcomeGoogle')));
     await tester.pumpAndSettle();
     expect(container.read(authControllerProvider).user?.email, 'sifat@example.com');
-    expect(currentPath(container), '/add');
+    expect(currentPath(container), '/today');
+  });
+
+  testWidgets('Google is also offered beside the email forms', (tester) async {
+    for (final page in ['welcomeEmail', 'welcomeLogin']) {
+      final container = makeContainer(googleEnabled: true);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester, container);
+      await tester.tap(find.byKey(Key(page)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('authGoogle')));
+      await tester.pumpAndSettle();
+      expect(currentPath(container), '/today', reason: page);
+    }
   });
 
   testWidgets('a failed Google sign-in says so and changes nothing', (
@@ -378,7 +392,7 @@ void main() {
     expect(authRepository.loginCalls, 1);
   });
 
-  testWidgets('register success routes to the first photo', (tester) async {
+  testWidgets('register success opens home', (tester) async {
     final container = makeContainer();
     addTearDown(container.dispose);
     await pumpApp(tester, container);
@@ -397,10 +411,10 @@ void main() {
     await tester.tap(createAccountButton());
     await tester.pumpAndSettle();
 
-    expect(currentPath(container), '/add');
+    expect(currentPath(container), '/today');
   });
 
-  testWidgets('login with no members routes to the first photo', (tester) async {
+  testWidgets('login with no members opens home', (tester) async {
     final container = makeContainer();
     addTearDown(container.dispose);
     await pumpApp(tester, container);
@@ -418,7 +432,7 @@ void main() {
     await tester.tap(signInButton());
     await tester.pumpAndSettle();
 
-    expect(currentPath(container), '/add');
+    expect(currentPath(container), '/today');
   });
 
   testWidgets('login with an existing member routes to today', (tester) async {
@@ -453,7 +467,7 @@ void main() {
     expect(currentPath(container), '/welcome');
   });
 
-  testWidgets('restored authenticated session with no members routes to the first photo', (tester) async {
+  testWidgets('restored authenticated session with no members opens home', (tester) async {
     final container = makeContainer(
       tokenStore: FakeTokenStore(
         const AuthTokens(accessToken: 'access', refreshToken: 'refresh'),
@@ -462,7 +476,7 @@ void main() {
     addTearDown(container.dispose);
     await pumpApp(tester, container);
 
-    expect(currentPath(container), '/add');
+    expect(currentPath(container), '/today');
   });
 
   testWidgets('restored authenticated session leaves welcome for today', (tester) async {

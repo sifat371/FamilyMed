@@ -9,6 +9,7 @@ import 'package:familymed/core/auth/token_store.dart';
 import 'package:familymed/features/auth/data/auth_repository.dart';
 import 'package:familymed/features/auth/domain/auth_session.dart';
 import 'package:familymed/features/auth/domain/current_user.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const user = CurrentUser(
@@ -249,6 +250,98 @@ void main() {
       expect(store.profile, isNull);
     });
   });
+
+  group('the phone cannot give back the saved session at start', () {
+    Future<AuthController> restore(TokenStore store) async {
+      final events = SessionEvents();
+      addTearDown(events.dispose);
+      final controller = AuthController(
+        repository: FakeAuthRepository(),
+        tokenStore: store,
+        sessionEvents: events,
+        storageWait: const Duration(milliseconds: 20),
+      );
+      addTearDown(controller.dispose);
+      await controller.restore();
+      return controller;
+    }
+
+    test('a lost key asks the user to sign in, and signing in works', () async {
+      final store = _BrokenTokenStore(failures: 99);
+      final controller = await restore(store);
+      expect(controller.state.status, AuthStatus.unauthenticated);
+      expect(store.clearCount, 1);
+
+      await controller.login(email: 'a@example.com', password: 'password123');
+      expect(controller.state.status, AuthStatus.authenticated);
+    });
+
+    test('it opens even when the storage cannot be cleared', () async {
+      final store = _BrokenTokenStore(failures: 99, clearFails: true);
+      final controller = await restore(store);
+      expect(controller.state.status, AuthStatus.unauthenticated);
+    });
+
+    test('one failed read does not sign the user out', () async {
+      final store = _BrokenTokenStore(failures: 1);
+      final controller = await restore(store);
+      expect(controller.state.status, AuthStatus.authenticated);
+      expect(store.clearCount, 0);
+    });
+
+    test('storage that never answers is left alone but not waited for',
+        () async {
+      final store = _BrokenTokenStore(hangs: true);
+      final controller = await restore(store);
+      expect(controller.state.status, AuthStatus.unauthenticated);
+      expect(store.clearCount, 0);
+    });
+
+    test('an answer that cannot be read still opens the app', () async {
+      final events = SessionEvents();
+      addTearDown(events.dispose);
+      final controller = AuthController(
+        repository: _UnreadableAuthRepository(),
+        tokenStore: FakeTokenStore(
+          const AuthTokens(accessToken: 'access', refreshToken: 'refresh'),
+        ),
+        sessionEvents: events,
+      );
+      addTearDown(controller.dispose);
+      await controller.restore();
+      expect(controller.state.status, AuthStatus.unauthenticated);
+    });
+  });
+}
+
+class _BrokenTokenStore extends FakeTokenStore {
+  _BrokenTokenStore({
+    this.failures = 0,
+    this.hangs = false,
+    this.clearFails = false,
+  }) : super(const AuthTokens(accessToken: 'access', refreshToken: 'refresh'));
+
+  int failures;
+  final bool hangs;
+  final bool clearFails;
+
+  @override
+  Future<AuthTokens?> read() async {
+    if (hangs) return Completer<AuthTokens?>().future;
+    if (failures-- > 0) throw PlatformException(code: 'BadPaddingException');
+    return super.read();
+  }
+
+  @override
+  Future<void> clear() async {
+    if (clearFails) throw PlatformException(code: 'Exception encountered');
+    await super.clear();
+  }
+}
+
+class _UnreadableAuthRepository extends FakeAuthRepository {
+  @override
+  Future<CurrentUser> me() async => throw const FormatException('not a user');
 }
 
 class _HangingAuthRepository extends FakeAuthRepository {

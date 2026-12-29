@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import EmailStr, Field, SecretStr, model_validator
+from pydantic import EmailStr, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_DATABASE_URL = "postgresql+asyncpg://familymed:familymed@localhost:5432/familymed"
@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     cors_origins: str = "http://localhost:3000"
+    # Raises alerts and prepares coming doses while nobody has the app open.
+    worker_enabled: bool = True
     support_email: EmailStr | None = None
     # Public OAuth client identifier (not a client secret); unset disables Google sign-in.
     google_web_client_id: str = ""
@@ -30,10 +32,11 @@ class Settings(BaseSettings):
     # in prescription_images (free-tier beta without a persistent disk).
     prescription_storage: Literal["local", "database"] = "local"
     prescription_local_dir: str = "storage/prescriptions"
-    # Cloud (vision) extraction is unavailable unless a key is configured.
-    anthropic_api_key: SecretStr | None = None
-    extraction_model: str = "claude-opus-5-6"
+    # FamilyMed's own reading model (infra/server). Empty turns server reading off.
+    reader_url: str = ""
     cloud_extraction_daily_limit: int = Field(default=20, ge=0, le=1000)
+    # Everyone together, so made-up accounts cannot keep the reader busy.
+    cloud_extraction_total_daily_limit: int = Field(default=100, ge=0, le=100_000)
 
     @property
     def cors_origin_list(self) -> list[str]:

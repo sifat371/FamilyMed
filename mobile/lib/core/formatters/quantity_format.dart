@@ -20,18 +20,24 @@ String banglaDigits(String value) => value.replaceAllMapped(
 String doseAmount(String quantity, String unit, String languageCode) {
   final amount = _halves(compactQuantity(quantity));
   if (languageCode != 'bn') return '$amount ${_plural(amount, unit.trim())}';
-  final word = switch (unit.trim().toLowerCase()) {
-    'tablet' || 'tablets' || 'tab' => 'টি ট্যাবলেট',
-    'capsule' || 'capsules' || 'cap' => 'টি ক্যাপসুল',
-    'dose' || 'doses' => 'টি ডোজ',
-    'ml' => ' মি.লি.',
-    'drop' || 'drops' => ' ফোঁটা',
-    'puff' || 'puffs' => ' পাফ',
-    'spoon' || 'teaspoon' || 'tsp' => ' চামচ',
-    _ => ' $unit',
-  };
-  return '${banglaDigits(amount)}$word';
+  final word = unitName(unit, languageCode);
+  final counted = const {'ট্যাবলেট', 'ক্যাপসুল', 'ডোজ'}.contains(word);
+  return '${banglaDigits(amount)}${counted ? 'টি' : ''} $word';
 }
+
+/// "tablets", or "ট্যাবলেট".
+String unitName(String unit, String languageCode) => languageCode != 'bn'
+    ? _plural('2', unit.trim())
+    : switch (unit.trim().toLowerCase()) {
+        'tablet' || 'tablets' || 'tab' => 'ট্যাবলেট',
+        'capsule' || 'capsules' || 'cap' => 'ক্যাপসুল',
+        'dose' || 'doses' => 'ডোজ',
+        'ml' => 'মি.লি.',
+        'drop' || 'drops' => 'ফোঁটা',
+        'puff' || 'puffs' => 'পাফ',
+        'spoon' || 'teaspoon' || 'tsp' => 'চামচ',
+        _ => unit,
+      };
 
 /// "½" and "1½", as people write them.
 String _halves(String amount) => amount == '0.5'

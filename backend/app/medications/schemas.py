@@ -1,8 +1,16 @@
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 DisplayName = Annotated[
     str,
@@ -76,6 +84,26 @@ class MedicineSearchItem(BaseModel):
     manufacturer: str | None
 
 
+class StockCount(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quantity: Annotated[Decimal, Field(ge=0, le=10000, max_digits=8, decimal_places=3)]
+    unit: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
+    ]
+
+
+class StockResponse(BaseModel):
+    unit: str
+    counted_at: datetime
+    # Empty when the count cannot be right any more: count again.
+    left: Decimal | None
+    # The day of the first dose there is not enough for. Empty when it lasts for
+    # everything planned in the coming weeks.
+    runs_out_on: date | None
+    buy_soon: bool
+
+
 class MemberMedicationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -92,3 +120,12 @@ class MemberMedicationResponse(BaseModel):
     extraction_id: UUID | None = None
     raw_instruction: str | None = None
     meal_relation: str | None = None
+    stock: StockResponse | None = None
+
+
+class RunningLowItem(BaseModel):
+    medication_id: UUID
+    family_member_id: UUID
+    display_name: str
+    strength: str | None
+    stock: StockResponse
