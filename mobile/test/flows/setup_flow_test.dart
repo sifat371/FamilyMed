@@ -381,7 +381,9 @@ void main() {
     await tester.tapKey('takePhoto');
     await tester.tapKey('cloudConsentAgree');
     expect(find.byKey(const Key('question-duplicate')), findsNothing);
-    expect(find.textContaining('From '), findsOneWidget);
+    // Only the second step is checked: the first also says "From" while the
+    // person's day is ahead of the phone's (Dhaka against UTC).
+    expect(find.textContaining('1 dose · After food · From '), findsOneWidget);
     await tester.tapKey('startReminders');
 
     final [first, second] = app.family.medicines;
