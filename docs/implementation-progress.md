@@ -184,3 +184,8 @@ Somebody counts a medicine once, in its sheet. The app then shows about how many
 - People who may only look can see it, not change it.
 - Checked: backend 391 passed, migration up, down and up again; mobile 308 passed; pictures in both languages, normal and small with large text.
 - **Not covered:** no notification for "buy soon", only the screens. The simple screen does not show it. Counting needs a connection.
+
+## 2026-12-30: closed-testing build 1.0.0+3 prepared (not merged, not deployed, not uploaded)
+- Steps: `docs/release/CLOSED_TEST_UPLOAD.md`. The privacy page now offers AI reading only where the server has a reader.
+- **Checked:** backend 393 passed, mobile 308 passed (1 opt-in skipped), analyze and Ruff clean. The production image upgraded a database at `main`'s schema within 512 MB and 0.1 CPU and passed `infra/check_server.py`. The signed build has the same key as 1.0.0+2, installed over it on the Motorola and opened on the welcome screen.
+- **Not checked:** this build signed in against the deployed server, two real phones, the Play forms as they look today.
