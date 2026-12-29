@@ -29,6 +29,23 @@ def _page(title: str, body: str) -> HTMLResponse:
 @router.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
 async def privacy() -> HTMLResponse:
     email = escape(str(get_settings().support_email or "support email not yet configured"))
+    after_reading = (
+        "text is recognised on your phone, and the recognised text is sent to FamilyMed's "
+        "server together with the photo, which is stored as described above. "
+    )
+    if get_settings().reader_url:
+        reading = (
+            "For each photo the app asks whether AI may read it. This is optional. If you "
+            "agree for that photo, an AI model that runs on FamilyMed's own server reads it. "
+            "The photo is not sent to any AI company and is not used to train AI. If you do "
+            "not agree, " + after_reading
+        )
+    else:
+        reading = (
+            "No AI reads your photo: " + after_reading + "The photo is not sent to any AI "
+            "company and is not used to train AI. "
+        )
+    reading += "Readings are suggestions: you confirm every medicine before it is saved."
     body = (
         "<h1>FamilyMed Privacy Policy</h1>"
         "<p>Effective: December 2026</p>"
@@ -47,12 +64,7 @@ async def privacy() -> HTMLResponse:
         "that was read. The photo is re-saved as a JPEG with location and camera metadata "
         "removed. Manual entry of medicines is always available without a photo.</p>"
         "<h2>How prescriptions are read</h2>"
-        "<p>For each photo the app asks whether AI may read it. This is optional. If you agree "
-        "for that photo, an AI model that runs on FamilyMed's own server reads it. The photo is "
-        "not sent to any AI company and is not used to train AI. If you do not agree, text is "
-        "recognised on your phone, and the recognised text is sent to FamilyMed's server "
-        "together with the photo, which is stored as described above. "
-        "Readings are suggestions: you confirm every medicine before it is saved.</p>"
+        f"<p>{reading}</p>"
         "<h2>Problem reports</h2>"
         "<p>When the app fails, it sends FamilyMed the kind of error, the place in the program "
         "and the app version. This holds no name, account, medicine or error text, and is "

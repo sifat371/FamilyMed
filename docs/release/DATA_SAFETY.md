@@ -22,6 +22,8 @@ Location, contacts, financial info, advertising IDs and device-wide browsing. No
 - Data is not sold.
 
 ## AI reading on our own server
+**Off in the closed test:** the public server has no reading model, so the app reads printed text on the phone and asks no AI question. The photo and the recognised text are still stored on the server. The rest of this section applies when the model is switched on.
+
 After every photo the app asks whether AI may read it. If the user agrees, an open model on FamilyMed's own server reads the photo. **No AI company receives it**, so answer "no third-party sharing" for Photos and Health info. A hosting company that only runs our server is a service provider, which the form does not count as sharing. Check this again if the server moves.
 
 ## Sharing inside a family

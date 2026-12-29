@@ -11,7 +11,7 @@
 2. Accept the tester invitation, then install FamilyMed from the Play Store page.
 3. Create an account with a fictional name and email. Use a password you do not reuse.
 4. Add a fictional family member, add a fictional medicine, set a routine for a time a few minutes ahead, and allow notifications when asked.
-5. Open the **Me** tab, read the **Reminder check** section, and tap **Send a test reminder**.
+5. Open the account picture at the top, open the reminder help, and send a test reminder.
 6. Keep the app for the full test period and open it at least once a day.
 7. Send feedback using the checklist below.
 
@@ -29,6 +29,7 @@
 - [ ] Did "Mark as taken" update Today and History?
 - [ ] Did snooze move the reminder?
 - [ ] Did the home screen and "Reminders not ringing?" show the right state after you changed the notification or alarm setting?
+- [ ] With a second tester: could you share a family by code, and did one see what the other marked?
 - [ ] Did medicine suggestions appear while typing, and could you type your own name when offline?
 - [ ] Did the text fit on screen with your phone's large-text setting?
 - [ ] Bangla: is every screen translated and natural?

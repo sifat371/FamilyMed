@@ -12,16 +12,19 @@ Limits checked against Play Console text fields: app name 30 characters, short d
 
 ## Full description (en)
 
-FamilyMed helps you look after the medicines of the people you love, all on your own phone.
+FamilyMed helps you look after the medicines of the people you love.
 
 Add the people you care for, photograph a prescription or type the medicine names, check every line, and start the reminders. Each reminder says whose medicine it is, which one and how much. When a dose is taken or skipped, one tap keeps the record.
 
 What it does
 - Add family members and set a care timezone for each person.
 - Photograph a prescription and check what was read, or type the names yourself.
-- With your permission for each photo, AI can read handwriting and Bangla. It can make mistakes, so you check every line.
+- Photo reading works best on clear printed English. For handwriting or Bangla, type the names.
 - Set reminder times for every day, chosen weekdays or every few days. Reminders can be snoozed.
 - See today's doses, mark them as taken or skipped, and review history.
+- Share a family with a code. A parent can use their own phone with one large button, and one chosen person is told when a dose is not marked. This message can arrive late.
+- Count a medicine once and see about when it will run out.
+- Show or send a page for the doctor.
 - Reminders keep working for you: the app shows whether notifications and on-time alarms are allowed on your phone, and you can send a test reminder.
 
 Your control
@@ -32,20 +35,23 @@ Your control
 Important
 FamilyMed is a reminder and record tool. It is not medical advice, does not diagnose, and does not recommend doses. Always follow your doctor or pharmacist, and check the medicine label before taking anything.
 
-Privacy: health information is stored on the FamilyMed server. If you agree for a photo, FamilyMed's own AI reads it on our server. It is not sent to any AI company. See the privacy policy linked in the listing.
+Privacy: health information is stored on the FamilyMed server. A prescription photo you add is stored there and is not sent to any AI company. See the privacy policy linked in the listing.
 
 ## Full description (bn)
 
-আপনজনদের ওষুধের খেয়াল রাখুন আপনার নিজের ফোন থেকেই।
+আপনজনদের ওষুধের খেয়াল রাখুন।
 
 যাঁদের যত্ন নেন তাঁদের যোগ করুন, প্রেসক্রিপশনের ছবি তুলুন বা ওষুধের নাম লিখুন, প্রতিটি লাইন মিলিয়ে নিন, তারপর রিমাইন্ডার চালু করুন। প্রতিটি রিমাইন্ডারে লেখা থাকে কার, কোন ওষুধ, কতটুকু। ডোজ খাওয়া হলে বা বাদ গেলে এক চাপেই রেকর্ড থাকে।
 
 যা যা করা যায়
 - পরিবারের সদস্য যোগ করুন এবং প্রত্যেকের যত্নের সময় অঞ্চল ঠিক করুন।
 - প্রেসক্রিপশনের ছবি তুলে কী পড়া হলো মিলিয়ে নিন, অথবা নাম নিজে লিখুন।
-- প্রতিটি ছবির জন্য আপনি অনুমতি দিলে এআই হাতের লেখা ও বাংলা পড়তে পারে। ভুল হতে পারে, তাই প্রতিটি লাইন মিলিয়ে নিন।
+- পরিষ্কার ছাপানো ইংরেজি লেখা ছবি থেকে সবচেয়ে ভালো পড়া যায়। হাতের লেখা বা বাংলা হলে নাম লিখে দিন।
 - প্রতিদিন, বাছাই করা বার বা কয়েক দিন পরপর রিমাইন্ডারের সময় ঠিক করুন। রিমাইন্ডার পরে আবার জানাতে বলা যায়।
 - আজকের ডোজ দেখুন, খাওয়া বা বাদ হিসেবে চিহ্নিত করুন, এবং ইতিহাস দেখুন।
+- কোড দিয়ে পরিবার শেয়ার করুন। বাবা-মা নিজের ফোনে একটি বড় বোতামে উত্তর দিতে পারেন, আর কোনো ডোজ চিহ্নিত না হলে বাছাই করা একজনকে জানানো হয়। এই খবর দেরিতে পৌঁছাতে পারে।
+- ওষুধ একবার গুনে রাখলে কবে নাগাদ শেষ হবে তা দেখা যায়।
+- ডাক্তারের জন্য একটি পাতা দেখান বা পাঠান।
 - ফোনে নোটিফিকেশন ও ঠিক সময়ের অ্যালার্ম অনুমতি আছে কিনা তা অ্যাপ দেখায়, এবং একটি পরীক্ষামূলক রিমাইন্ডার পাঠানো যায়।
 
 আপনার নিয়ন্ত্রণ
@@ -56,7 +62,7 @@ Privacy: health information is stored on the FamilyMed server. If you agree for 
 গুরুত্বপূর্ণ
 FamilyMed একটি রিমাইন্ডার ও রেকর্ড রাখার অ্যাপ। এটি চিকিৎসা পরামর্শ নয়, রোগ নির্ণয় করে না এবং ওষুধের মাত্রা সুপারিশ করে না। সবসময় ডাক্তার বা ফার্মাসিস্টের নির্দেশ মানুন এবং ওষুধ খাওয়ার আগে লেবেল দেখুন।
 
-গোপনীয়তা: স্বাস্থ্য সংক্রান্ত তথ্য FamilyMed সার্ভারে সংরক্ষিত হয়। আপনি রাজি হলে FamilyMed-এর নিজস্ব এআই আমাদের সার্ভারেই ছবিটি পড়ে। ছবি কোনো এআই কোম্পানির কাছে যায় না। বিস্তারিত গোপনীয়তা নীতিতে আছে।
+গোপনীয়তা: স্বাস্থ্য সংক্রান্ত তথ্য FamilyMed সার্ভারে সংরক্ষিত হয়। আপনার যোগ করা প্রেসক্রিপশনের ছবিও সেখানে রাখা হয়; ছবি কোনো এআই কোম্পানির কাছে যায় না। বিস্তারিত গোপনীয়তা নীতিতে আছে।
 
 ## Category, contact and assets
 - Category: Medical (or Health & Fitness, confirm in Console). Choose the category the Console recommends after reading the health declaration.
